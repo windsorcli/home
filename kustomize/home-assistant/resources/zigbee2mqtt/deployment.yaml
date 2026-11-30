@@ -21,7 +21,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: zigbee2mqtt
-          # renovate: datasource=docker depName=ghcr.io/koenkk/zigbee2mqtt package=ghcr.io/koenkk/zigbee2mqtt
+          # artifact: type=image name=ghcr.io/koenkk/zigbee2mqtt
           image: ghcr.io/koenkk/zigbee2mqtt:2.14.3@sha256:fb4a6b0f6868ad1cd6a9996479802b2420e599c3463b62bbff8c8cd9a908f43a
           ports:
             - name: http

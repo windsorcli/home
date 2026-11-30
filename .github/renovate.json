@@ -200,6 +200,18 @@
       "datasourceTemplate": "{{datasource}}",
       "packageNameTemplate": "{{package}}",
       "depNameTemplate": "{{depName}}"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^kustomize\\/.*\\.ya?ml$/"
+      ],
+      "description": "Parse artifact tags for images",
+      "matchStrings": [
+        "(?:#|//)[ \\t]*artifact:[ \\t]+type=image[ \\t]+name=(?<depName>\\S+)[^\\n]*\\n(?:[ \\t]*(?:(?:#|//)[^\\n]*)?\\n)*[^\\n]*?(?<currentValue>[^\\s@\"':,]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?[\"',]?[ \\t]*(?:\\n|$)",
+        "[\\s:='\"](?<depName>[a-z0-9][^\\s@\"':]*/[^\\s@\"']+):(?<currentValue>[^\\s@\"':,]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?[\"',]?[ \\t]*(?:#|//)[ \\t]*artifact:[ \\t]+type=image[ \\t]*(?:\\n|$)"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "platformAutomerge": true,

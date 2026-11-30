@@ -21,6 +21,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: config
+          # artifact: type=image name=ghcr.io/home-assistant/home-assistant
           image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
           env:
             - name: TRUSTED_PROXIES
@@ -71,6 +72,7 @@ spec:
             - name: config
               mountPath: /config
         - name: mqtt-entry
+          # artifact: type=image name=ghcr.io/home-assistant/home-assistant
           image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
           env:
             - name: MQTT_PASSWORD
@@ -121,7 +123,7 @@ spec:
               mountPath: /config
       containers:
         - name: home-assistant
-          # renovate: datasource=docker depName=ghcr.io/home-assistant/home-assistant package=ghcr.io/home-assistant/home-assistant
+          # artifact: type=image name=ghcr.io/home-assistant/home-assistant
           image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
           ports:
             - name: http
