@@ -22,6 +22,21 @@ properties:
           - external
           - both
         description: Gateway that carries each Home Assistant route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
+      trusted_proxies:
+        type: array
+        items:
+          type: string
+        default:
+          - 10.244.0.0/16
+        description: Addresses or CIDRs of the reverse proxies allowed to set X-Forwarded-For. Set it to the pod CIDR of the cluster, because the gateway proxies from a pod address.
+      secret_ttl_days:
+        type: integer
+        minimum: 0
+        default: 0
+        description: Days before each generated secret regenerates. 0 never expires them. A workload that reads a secret at start needs a restart after it changes.
+      secret_rotation:
+        type: string
+        description: Any new value regenerates every generated secret at the next apply.
       zigbee2mqtt:
         type: object
         properties:
@@ -35,7 +50,7 @@ properties:
           auth_token:
             type: string
             sensitive: true
-            description: Token that the Zigbee2MQTT web UI requires. Unset generates one, and the zigbee2mqtt-frontend Secret holds it.
+            description: Token for the Zigbee2MQTT web UI, stored in the zigbee2mqtt-frontend Secret. Generated when unset.
         additionalProperties: false
       mqtt:
         type: object
@@ -43,11 +58,15 @@ properties:
           homeassistant_password:
             type: string
             sensitive: true
-            description: Password of the Mosquitto user homeassistant. Unset generates one, and the mqtt-homeassistant Secret holds it.
+            description: Password of the Mosquitto user homeassistant, stored in the mqtt-homeassistant Secret. Generated when unset.
           zigbee2mqtt_password:
             type: string
             sensitive: true
-            description: Password of the Mosquitto user zigbee2mqtt. Unset generates one, and the mqtt-zigbee2mqtt Secret holds it.
+            description: Password of the Mosquitto user zigbee2mqtt, stored in the mqtt-zigbee2mqtt Secret. Generated when unset.
+          frigate_password:
+            type: string
+            sensitive: true
+            description: Password of the Mosquitto user frigate, stored in the mqtt-frigate Secret. Generated when unset. The user exists only when frigate.enabled is true, and the frigate facet reads the same value.
         additionalProperties: false
       storage_class:
         type: string

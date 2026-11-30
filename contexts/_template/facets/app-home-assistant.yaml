@@ -29,16 +29,32 @@ config:
 terraform:
   # Generates the Home Assistant MQTT password unless set by home_assistant.mqtt.homeassistant_password.
   - name: home-assistant-mqtt-password
-    path: home-assistant/generated-secret
+    path: generated-secret
     when: (home_assistant.mqtt.homeassistant_password ?? '') == ''
+    inputs:
+      rotation: "${home_assistant.secret_rotation ?? ''}"
+      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
   # Generates the Zigbee2MQTT MQTT password unless set by home_assistant.mqtt.zigbee2mqtt_password.
   - name: zigbee2mqtt-mqtt-password
-    path: home-assistant/generated-secret
+    path: generated-secret
     when: (home_assistant.mqtt.zigbee2mqtt_password ?? '') == ''
+    inputs:
+      rotation: "${home_assistant.secret_rotation ?? ''}"
+      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
+  # Generates the Frigate MQTT password unless set by home_assistant.mqtt.frigate_password.
+  - name: frigate-mqtt-password
+    path: generated-secret
+    when: frigate.enabled == true && (home_assistant.mqtt.frigate_password ?? '') == ''
+    inputs:
+      rotation: "${home_assistant.secret_rotation ?? ''}"
+      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
   # Generates the Zigbee2MQTT frontend token unless set by home_assistant.zigbee2mqtt.auth_token.
   - name: zigbee2mqtt-auth-token
-    path: home-assistant/generated-secret
+    path: generated-secret
     when: (home_assistant.zigbee2mqtt.auth_token ?? '') == ''
+    inputs:
+      rotation: "${home_assistant.secret_rotation ?? ''}"
+      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
 
 # Flux
 # =============================================================================
@@ -53,10 +69,13 @@ flux:
           - home-assistant
           - mosquitto
           - zigbee2mqtt
+          - "${frigate.enabled == true ? 'mosquitto-frigate' : ''}"
           - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
           - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
         timeout: 10m
         interval: 5m
+        substitutions:
+          home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
       - name: routes
         components:
           - gateway
@@ -100,3 +119,15 @@ flux:
       zigbee2mqtt-frontend:
         data:
           auth-token: ${terraform_output('zigbee2mqtt-auth-token', 'value')}
+  - name: home-assistant
+    when: frigate.enabled == true && (home_assistant.mqtt.frigate_password ?? '') != ''
+    secrets:
+      mqtt-frigate:
+        data:
+          password: ${home_assistant.mqtt.frigate_password}
+  - name: home-assistant
+    when: frigate.enabled == true && (home_assistant.mqtt.frigate_password ?? '') == ''
+    secrets:
+      mqtt-frigate:
+        data:
+          password: ${terraform_output('frigate-mqtt-password', 'value')}

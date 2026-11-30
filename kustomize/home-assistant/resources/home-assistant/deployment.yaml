@@ -19,6 +19,106 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: config
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+          env:
+            - name: TRUSTED_PROXIES
+              value: "${home_assistant_trusted_proxies:=10.244.0.0/16}"
+          command:
+            - python3
+            - -c
+            - |
+              import ipaddress, json, os, datetime
+              path = "/config/.storage/http"
+              proxies = [str(ipaddress.ip_network(p.strip())) for p in os.environ["TRUSTED_PROXIES"].split(",") if p.strip()]
+              os.makedirs("/config/.storage", exist_ok=True)
+              try:
+                  with open(path) as f:
+                      store = json.load(f)
+              except FileNotFoundError:
+                  store = {
+                      "version": 3,
+                      "minor_version": 1,
+                      "key": "http",
+                      "data": {
+                          "stable": {
+                              "server_port": 8123,
+                              "cors_allowed_origins": ["https://cast.home-assistant.io"],
+                              "login_attempts_threshold": -1,
+                              "ip_ban_enabled": True,
+                              "ssl_profile": "intermediate_v6",
+                              "use_x_frame_options": True,
+                              "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                              "error": None,
+                              "error_message": None,
+                          },
+                          "pending": None,
+                          "yaml_migration_done": True,
+                      },
+                  }
+              for slot in ("stable", "pending"):
+                  cfg = store["data"].get(slot)
+                  if cfg is not None:
+                      cfg["use_x_forwarded_for"] = bool(proxies)
+                      cfg["trusted_proxies"] = proxies
+              with open(path + ".tmp", "w") as f:
+                  json.dump(store, f, indent=2)
+              os.replace(path + ".tmp", path)
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: config
+              mountPath: /config
+        - name: mqtt-entry
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+          env:
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-homeassistant
+                  key: password
+          command:
+            - python3
+            - -c
+            - |
+              import datetime, json, os, sys, uuid
+              path = "/config/.storage/core.config_entries"
+              now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+              data = {"broker": "mosquitto", "port": 1883, "username": "homeassistant", "password": os.environ["MQTT_PASSWORD"]}
+              try:
+                  with open(path) as f:
+                      store = json.load(f)
+              except FileNotFoundError:
+                  store = {"version": 1, "minor_version": 5, "key": "core.config_entries", "data": {"entries": []}}
+              if store["version"] != 1:
+                  sys.exit("unsupported core.config_entries version %s; set the MQTT broker in the UI" % store["version"])
+              entries = store["data"]["entries"]
+              entry = next((e for e in entries if e["domain"] == "mqtt"), None)
+              if entry is None:
+                  entries.append({
+                      "created_at": now, "data": data, "disabled_by": None, "discovery_keys": {},
+                      "domain": "mqtt", "entry_id": uuid.uuid4().hex.upper()[:26], "minor_version": 1,
+                      "modified_at": now, "options": {}, "pref_disable_new_entities": False,
+                      "pref_disable_polling": False, "source": "user", "subentries": [],
+                      "title": "mosquitto", "unique_id": None, "version": 2,
+                  })
+              elif entry["version"] != 2:
+                  sys.exit("unsupported mqtt entry version %s; set the MQTT broker in the UI" % entry["version"])
+              elif {k: entry["data"].get(k) for k in data} != data:
+                  entry["data"].update(data)
+                  entry["modified_at"] = now
+              else:
+                  sys.exit(0)
+              os.makedirs("/config/.storage", exist_ok=True)
+              with open(path + ".tmp", "w") as f:
+                  json.dump(store, f, indent=2)
+              os.replace(path + ".tmp", path)
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: home-assistant
           # renovate: datasource=docker depName=ghcr.io/home-assistant/home-assistant package=ghcr.io/home-assistant/home-assistant

@@ -337,11 +337,11 @@ cases:
     expect:
       terraform:
         - name: home-assistant-mqtt-password
-          path: home-assistant/generated-secret
+          path: generated-secret
         - name: zigbee2mqtt-mqtt-password
-          path: home-assistant/generated-secret
+          path: generated-secret
         - name: zigbee2mqtt-auth-token
-          path: home-assistant/generated-secret
+          path: generated-secret
       flux:
         - name: home-assistant
           secrets:
@@ -401,9 +401,9 @@ cases:
     expect:
       terraform:
         - name: home-assistant-mqtt-password
-          path: home-assistant/generated-secret
+          path: generated-secret
         - name: zigbee2mqtt-mqtt-password
-          path: home-assistant/generated-secret
+          path: generated-secret
     exclude:
       terraform:
         - name: zigbee2mqtt-auth-token
@@ -429,3 +429,137 @@ cases:
         mqtt:
           anonymous: true
     expectError: true
+
+  - name: adds the frigate mqtt client when frigate is enabled
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+      frigate:
+        enabled: true
+    terraformOutputs:
+      frigate-mqtt-password:
+        value: generated-frigate
+    expect:
+      terraform:
+        - name: frigate-mqtt-password
+          path: generated-secret
+      flux:
+        - name: home-assistant
+          path: home-assistant
+          resources:
+            - components:
+                - common
+                - home-assistant
+                - mosquitto
+                - zigbee2mqtt
+                - mosquitto-frigate
+        - name: home-assistant
+          secrets:
+            mqtt-frigate:
+              data:
+                password: "${terraform_output('frigate-mqtt-password', 'value')}"
+
+  - name: uses a supplied frigate password and generates none
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        mqtt:
+          frigate_password: "${home_assistant.mqtt.frigate_password}"
+      frigate:
+        enabled: true
+    expect:
+      flux:
+        - name: home-assistant
+          secrets:
+            mqtt-frigate:
+              data:
+                password: "${home_assistant.mqtt.frigate_password}"
+    exclude:
+      terraform:
+        - name: frigate-mqtt-password
+
+  - name: omits the frigate mqtt client when frigate is disabled
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    exclude:
+      terraform:
+        - name: frigate-mqtt-password
+      flux:
+        - name: home-assistant
+          secrets:
+            mqtt-frigate: {}
+
+  - name: trusts the default pod cidr as a reverse proxy
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    expect:
+      flux:
+        - name: home-assistant
+          path: home-assistant
+          resources:
+            - timeout: 10m
+              interval: 5m
+              components:
+                - common
+                - home-assistant
+                - mosquitto
+                - zigbee2mqtt
+              substitutions:
+                home_assistant_trusted_proxies: 10.244.0.0/16
+
+  - name: joins the configured trusted proxies
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        trusted_proxies:
+          - 10.42.0.0/16
+          - 192.168.1.5
+    expect:
+      flux:
+        - name: home-assistant
+          path: home-assistant
+          resources:
+            - timeout: 10m
+              interval: 5m
+              components:
+                - common
+                - home-assistant
+                - mosquitto
+                - zigbee2mqtt
+              substitutions:
+                home_assistant_trusted_proxies: 10.42.0.0/16, 192.168.1.5
+
+  - name: passes the secret ttl and rotation to each generated secret
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        secret_ttl_days: 90
+        secret_rotation: "2"
+    terraformOutputs:
+      home-assistant-mqtt-password:
+        value: generated-ha
+      zigbee2mqtt-mqtt-password:
+        value: generated-z2m
+      zigbee2mqtt-auth-token:
+        value: generated-token
+    expect:
+      terraform:
+        - name: zigbee2mqtt-auth-token
+          path: generated-secret
+          inputs:
+            rotation: "2"
+            ttl_days: 90

@@ -30,10 +30,14 @@ spec:
             - sh
             - -c
             - |
-              cp /mosquitto/config/acl /mosquitto/auth/acl
+              cat /mosquitto/config/acl /mosquitto/frigate/acl > /mosquitto/auth/acl 2>/dev/null \
+                || cp /mosquitto/config/acl /mosquitto/auth/acl
               chmod 600 /mosquitto/auth/acl
               mosquitto_passwd -b -c /mosquitto/auth/passwd homeassistant "$HOMEASSISTANT_PASSWORD"
               mosquitto_passwd -b /mosquitto/auth/passwd zigbee2mqtt "$ZIGBEE2MQTT_PASSWORD"
+              if [ -n "$FRIGATE_PASSWORD" ]; then
+                mosquitto_passwd -b /mosquitto/auth/passwd frigate "$FRIGATE_PASSWORD"
+              fi
           env:
             - name: HOMEASSISTANT_PASSWORD
               valueFrom:
@@ -45,6 +49,12 @@ spec:
                 secretKeyRef:
                   name: mqtt-zigbee2mqtt
                   key: password
+            - name: FRIGATE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-frigate
+                  key: password
+                  optional: true
           resources:
             requests:
               cpu: 10m
@@ -61,6 +71,8 @@ spec:
             - name: config
               mountPath: /mosquitto/config/acl
               subPath: acl
+            - name: frigate
+              mountPath: /mosquitto/frigate
             - name: auth
               mountPath: /mosquitto/auth
             - name: tmp
@@ -100,6 +112,10 @@ spec:
         - name: config
           configMap:
             name: mosquitto
+        - name: frigate
+          configMap:
+            name: mosquitto-frigate
+            optional: true
         - name: auth
           emptyDir:
             medium: Memory
