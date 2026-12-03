@@ -2,47 +2,26 @@
 # The facet deploys the workload, its GPU request, its internal route, and its volumes.
 
 cases:
-  - name: deploys the workload and the internal route
+  - name: deploys the workload on the resources layer
     values:
       dns:
         private_domain: home.example.com
       jellyfin:
         enabled: true
     expect:
-      kustomize:
-        - name: app-jellyfin
+      flux:
+        - name: jellyfin
           path: jellyfin
-          components:
-            - route
-          substitutions:
-            jellyfin_domain: home.example.com
-    exclude:
-      kustomize:
-        - name: app-jellyfin-external
+          install:
+            timeout: 5m
+            interval: 5m
+          resources:
+            - timeout: 10m
+              interval: 5m
+              components:
+                - jellyfin
 
-  - name: omits the workload when jellyfin is disabled
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: false
-    exclude:
-      kustomize:
-        - name: app-jellyfin
-
-  - name: leaves the storage class out when unset
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-    expect:
-      kustomize:
-        - name: app-jellyfin
-          components:
-            - route
-
-  - name: sets the storage class on each volume when single
+  - name: adds the single storage class to each volume
     values:
       dns:
         private_domain: home.example.com
@@ -50,15 +29,14 @@ cases:
         enabled: true
         storage_class: single
     expect:
-      kustomize:
-        - name: app-jellyfin
-          components:
-            - storage-class
-            - route
-          substitutions:
-            jellyfin_storage_class: single
+      flux:
+        - name: jellyfin
+          resources:
+            - components:
+                - jellyfin
+                - storage/single
 
-  - name: sets the storage class on each volume when replicated
+  - name: adds the replicated storage class to each volume
     values:
       cluster:
         storage:
@@ -69,13 +47,38 @@ cases:
         enabled: true
         storage_class: replicated
     expect:
-      kustomize:
-        - name: app-jellyfin
-          components:
-            - storage-class
-            - route
-          substitutions:
-            jellyfin_storage_class: replicated
+      flux:
+        - name: jellyfin
+          resources:
+            - components:
+                - jellyfin
+                - storage/replicated
+
+  - name: publishes the route under the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          resources:
+            - name: routes
+              components:
+                - jellyfin/gateway
+              substitutions:
+                jellyfin_domain: home.example.com
+
+  - name: deploys nothing when jellyfin is disabled
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: false
+    exclude:
+      flux:
+        - name: jellyfin
 
   - name: accepts jellyfin.enabled with a private domain
     values:

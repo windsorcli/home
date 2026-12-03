@@ -3,8 +3,7 @@ kind: Component
 patches:
   - target:
       kind: PersistentVolumeClaim
-      name: jellyfin-.*
     patch: |-
       - op: add
         path: /spec/storageClassName
-        value: ${jellyfin_storage_class}
+        value: replicated

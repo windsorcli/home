@@ -19,14 +19,25 @@ config:
   - name: jellyfin_gateway
     value: "${jellyfin.gateway ?? 'internal'}"
 
-kustomize:
-  - name: app-jellyfin
+# Flux
+# =============================================================================
+# Core installs before home, so the csi and gateway layers exist when these apply.
+# Jellyfin needs devices.enabled and devices.gpu.drivers with intel in core.
+flux:
+  - name: jellyfin
     path: jellyfin
-    components:
-      - "${jellyfin.storage_class != null ? 'storage-class' : ''}"
-      - route
-    substitutions:
-      jellyfin_domain: ${dns.private_domain}
-      jellyfin_storage_class: "${jellyfin.storage_class ?? ''}"
-    timeout: 10m
-    interval: 5m
+    install:
+      timeout: 5m
+      interval: 5m
+    resources:
+      - components:
+          - jellyfin
+          - "${jellyfin.storage_class == 'single' ? 'storage/single' : ''}"
+          - "${jellyfin.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        timeout: 10m
+        interval: 5m
+      - name: routes
+        components:
+          - jellyfin/gateway
+        substitutions:
+          jellyfin_domain: ${dns.private_domain}
