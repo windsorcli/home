@@ -253,8 +253,8 @@ cases:
               components:
                 - common
                 - home-assistant
-                - mosquitto
-                - zigbee2mqtt
+                - home-assistant/mosquitto
+                - home-assistant/zigbee2mqtt
 
   - name: adds the single storage class to each volume
     values:
@@ -270,8 +270,8 @@ cases:
             - components:
                 - common
                 - home-assistant
-                - mosquitto
-                - zigbee2mqtt
+                - home-assistant/mosquitto
+                - home-assistant/zigbee2mqtt
                 - storage/single
 
   - name: adds the replicated storage class to each volume
@@ -291,8 +291,8 @@ cases:
             - components:
                 - common
                 - home-assistant
-                - mosquitto
-                - zigbee2mqtt
+                - home-assistant/mosquitto
+                - home-assistant/zigbee2mqtt
                 - storage/replicated
 
   - name: publishes the routes under the private domain
@@ -452,9 +452,9 @@ cases:
             - components:
                 - common
                 - home-assistant
-                - mosquitto
-                - zigbee2mqtt
-                - mosquitto-frigate
+                - home-assistant/mosquitto
+                - home-assistant/zigbee2mqtt
+                - home-assistant/mosquitto-frigate
         - name: home-assistant
           secrets:
             mqtt-frigate:
@@ -512,8 +512,8 @@ cases:
               components:
                 - common
                 - home-assistant
-                - mosquitto
-                - zigbee2mqtt
+                - home-assistant/mosquitto
+                - home-assistant/zigbee2mqtt
               substitutions:
                 home_assistant_trusted_proxies: 10.244.0.0/16
 
@@ -536,8 +536,8 @@ cases:
               components:
                 - common
                 - home-assistant
-                - mosquitto
-                - zigbee2mqtt
+                - home-assistant/mosquitto
+                - home-assistant/zigbee2mqtt
               substitutions:
                 home_assistant_trusted_proxies: 10.42.0.0/16, 192.168.1.5
 
