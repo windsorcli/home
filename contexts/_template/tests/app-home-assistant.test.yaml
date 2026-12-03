@@ -453,7 +453,7 @@ cases:
                 - home-assistant
                 - home-assistant/mosquitto
                 - home-assistant/zigbee2mqtt
-                - home-assistant/mosquitto-frigate
+                - home-assistant/mosquitto/frigate
         - name: home-assistant
           secrets:
             mqtt-frigate:

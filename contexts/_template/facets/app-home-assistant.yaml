@@ -71,7 +71,7 @@ flux:
           - home-assistant
           - home-assistant/mosquitto
           - home-assistant/zigbee2mqtt
-          - "${frigate.enabled == true ? 'home-assistant/mosquitto-frigate' : ''}"
+          - "${frigate.enabled == true ? 'home-assistant/mosquitto/frigate' : ''}"
           - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
           - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
         timeout: 10m
