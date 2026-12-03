@@ -63,9 +63,11 @@ terraform:
 flux:
   - name: home-assistant
     path: home-assistant
+    install:
+      timeout: 5m
+      interval: 5m
     resources:
       - components:
-          - common
           - home-assistant
           - home-assistant/mosquitto
           - home-assistant/zigbee2mqtt

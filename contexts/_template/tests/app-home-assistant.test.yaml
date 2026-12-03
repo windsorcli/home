@@ -237,7 +237,7 @@ cases:
         gateway: external
     expectError: true
 
-  - name: deploys the three workloads with the common component
+  - name: deploys the three workloads on the resources layer
     values:
       dns:
         private_domain: home.example.com
@@ -247,11 +247,13 @@ cases:
       flux:
         - name: home-assistant
           path: home-assistant
+          install:
+            timeout: 5m
+            interval: 5m
           resources:
             - timeout: 10m
               interval: 5m
               components:
-                - common
                 - home-assistant
                 - home-assistant/mosquitto
                 - home-assistant/zigbee2mqtt
@@ -268,7 +270,6 @@ cases:
         - name: home-assistant
           resources:
             - components:
-                - common
                 - home-assistant
                 - home-assistant/mosquitto
                 - home-assistant/zigbee2mqtt
@@ -289,7 +290,6 @@ cases:
         - name: home-assistant
           resources:
             - components:
-                - common
                 - home-assistant
                 - home-assistant/mosquitto
                 - home-assistant/zigbee2mqtt
@@ -450,7 +450,6 @@ cases:
           path: home-assistant
           resources:
             - components:
-                - common
                 - home-assistant
                 - home-assistant/mosquitto
                 - home-assistant/zigbee2mqtt
@@ -510,7 +509,6 @@ cases:
             - timeout: 10m
               interval: 5m
               components:
-                - common
                 - home-assistant
                 - home-assistant/mosquitto
                 - home-assistant/zigbee2mqtt
@@ -534,7 +532,6 @@ cases:
             - timeout: 10m
               interval: 5m
               components:
-                - common
                 - home-assistant
                 - home-assistant/mosquitto
                 - home-assistant/zigbee2mqtt
