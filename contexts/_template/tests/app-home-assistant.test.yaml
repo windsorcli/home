@@ -307,7 +307,7 @@ cases:
           resources:
             - name: routes
               components:
-                - gateway
+                - home-assistant/gateway
               substitutions:
                 home_assistant_domain: home.example.com
 

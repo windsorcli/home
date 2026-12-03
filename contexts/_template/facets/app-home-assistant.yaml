@@ -80,7 +80,7 @@ flux:
           home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
       - name: routes
         components:
-          - gateway
+          - home-assistant/gateway
         substitutions:
           home_assistant_domain: ${dns.private_domain}
 
