@@ -12,9 +12,37 @@ tasks:
     silent: true
     cmds:
       - task: test:blueprint
+      - task: test:manifests
 
   test:blueprint:
     desc: Run Windsor blueprint tests
     silent: true
     cmds:
       - windsor test
+
+  test:manifests:
+    desc: Build the Jellyfin manifests and check the GPU request and volumes
+    silent: true
+    cmds:
+      - |
+        set -euo pipefail
+        for class in single replicated; do
+          dir=$(mktemp -d ./.kcheck.XXXXXX)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' \
+            'resources:' '  - ../kustomize/jellyfin/install' \
+            'components:' \
+            '  - ../kustomize/jellyfin/resources/jellyfin' \
+            '  - ../kustomize/jellyfin/resources/jellyfin/gateway' \
+            "  - ../kustomize/jellyfin/resources/storage/$class" \
+            > "$dir/kustomization.yaml"
+          out=$(kubectl kustomize "$dir")
+          dep='select(.kind == "Deployment" and .metadata.name == "jellyfin")'
+          [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].resources.limits[\"gpu.intel.com/i915\"]")" = "1" ]
+          [ "$(echo "$out" | yq "$dep | .spec.template.spec.nodeSelector")" = "null" ]
+          [ "$(echo "$out" | yq "$dep | .spec.template.spec.volumes[].nfs" | grep -vc '^null$' || true)" = "0" ]
+          [ "$(echo "$out" | yq -N 'select(.kind == "PersistentVolumeClaim") | .spec.storageClassName' | grep -vc "^$class$" || true)" = "0" ]
+          [ "$(echo "$out" | yq -N 'select(.kind == "PersistentVolumeClaim") | .metadata.name' | grep -c .)" = "3" ]
+          rm -rf "$dir"
+          echo "jellyfin manifests ok: $class"
+        done
