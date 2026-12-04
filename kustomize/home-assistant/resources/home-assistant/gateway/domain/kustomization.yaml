@@ -7,4 +7,4 @@ patches:
     patch: |-
       - op: add
         path: /spec/hostnames/-
-        value: ${home_assistant_domain}
+        value: ${home_assistant_host}
