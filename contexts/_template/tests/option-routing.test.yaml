@@ -1,0 +1,55 @@
+# option-routing.yaml facet tests
+# The facet redirects the bare private domain to default_app, which MUST be enabled.
+
+cases:
+  - name: redirects the bare private domain to home assistant
+    values:
+      default_app: home_assistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    expect:
+      flux:
+        - name: routing
+          path: routing
+          resources:
+            - name: default-app
+              components:
+                - default-app
+              substitutions:
+                routing_domain: home.example.com
+                default_app_subdomain: home-assistant
+
+  - name: deploys no routing when default_app is unset
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    exclude:
+      flux:
+        - name: routing
+
+  - name: fails composition when default_app names a disabled app
+    values:
+      default_app: home_assistant
+      dns:
+        private_domain: home.example.com
+    expectError: true
+
+  - name: fails composition without dns.private_domain
+    values:
+      default_app: home_assistant
+      home_assistant:
+        enabled: true
+    expectError: true
+
+  - name: rejects a default_app outside the enum
+    values:
+      default_app: jellyfin
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expectError: true

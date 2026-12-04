@@ -12,7 +12,7 @@ properties:
     type: string
     enum:
       - home_assistant
-    description: App that the bare dns.private_domain redirects to. Unset, or set to an app that is not enabled, leaves the bare domain on the gateway 404.
+    description: App that the bare dns.private_domain redirects to. Unset leaves the bare domain on the gateway 404. The app MUST be enabled.
 
   home_assistant:
     type: object

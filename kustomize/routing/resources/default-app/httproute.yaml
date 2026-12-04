@@ -1,10 +1,10 @@
 ---
-# Redirects the bare private domain to Home Assistant; 302 so a later change is not cached.
+# Redirects the bare private domain to the default app; 302 so a later change is not cached.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: default-app
-  namespace: home-assistant
+  namespace: routing
 spec:
   parentRefs:
     - kind: Gateway
@@ -12,10 +12,10 @@ spec:
       namespace: system-gateway
       sectionName: web-https
   hostnames:
-    - ${home_assistant_domain}
+    - ${routing_domain}
   rules:
     - filters:
         - type: RequestRedirect
           requestRedirect:
-            hostname: home-assistant.${home_assistant_domain}
+            hostname: ${default_app_subdomain}.${routing_domain}
             statusCode: 302

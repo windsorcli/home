@@ -81,7 +81,6 @@ flux:
       - name: routes
         components:
           - home-assistant/gateway
-          - "${default_app == 'home_assistant' ? 'home-assistant/gateway/default-app' : ''}"
         substitutions:
           home_assistant_domain: ${dns.private_domain}
 
