@@ -599,3 +599,12 @@ cases:
             - name: routes
               components:
                 - home-assistant/gateway/default-app
+
+  - name: rejects a default_app outside the enum
+    values:
+      default_app: jellyfin
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    expectError: true
