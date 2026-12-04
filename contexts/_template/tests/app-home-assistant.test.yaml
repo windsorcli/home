@@ -561,13 +561,13 @@ cases:
             rotation: "2"
             ttl_days: 90
 
-  - name: routes the private domain apex to home assistant when home_assistant.apex is true
+  - name: redirects the bare private domain when default_app is home_assistant
     values:
+      default_app: home_assistant
       dns:
         private_domain: home.example.com
       home_assistant:
         enabled: true
-        apex: true
     expect:
       flux:
         - name: home-assistant
@@ -575,11 +575,11 @@ cases:
             - name: routes
               components:
                 - home-assistant/gateway
-                - home-assistant/gateway/apex
+                - home-assistant/gateway/default-app
               substitutions:
                 home_assistant_domain: home.example.com
 
-  - name: leaves the private domain apex unrouted by default
+  - name: leaves the bare private domain unrouted when default_app is unset
     values:
       dns:
         private_domain: home.example.com
@@ -598,13 +598,4 @@ cases:
           resources:
             - name: routes
               components:
-                - home-assistant/gateway/apex
-
-  - name: rejects a non-boolean home_assistant.apex
-    values:
-      dns:
-        private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        apex: "yes"
-    expectError: true
+                - home-assistant/gateway/default-app

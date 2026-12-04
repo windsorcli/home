@@ -8,6 +8,12 @@ type: object
 
 properties:
 
+  default_app:
+    type: string
+    enum:
+      - home_assistant
+    description: App that the bare dns.private_domain redirects to. Unset leaves the bare domain on the gateway 404. The app MUST be enabled.
+
   home_assistant:
     type: object
     properties:
@@ -22,10 +28,6 @@ properties:
           - external
           - both
         description: Gateway that carries each Home Assistant route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
-      apex:
-        type: boolean
-        default: false
-        description: Also route the bare dns.private_domain to Home Assistant. Only one app can own this host name.
       trusted_proxies:
         type: array
         items:
