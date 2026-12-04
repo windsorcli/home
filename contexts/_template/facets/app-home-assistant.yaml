@@ -16,6 +16,12 @@ requires:
     message: home_assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.gateway to internal, or remove it.
   - when: (home_assistant.zigbee2mqtt.gateway ?? 'internal') == 'external' || (home_assistant.zigbee2mqtt.gateway ?? 'internal') == 'both'
     message: home_assistant.zigbee2mqtt.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.zigbee2mqtt.gateway to internal, or remove it.
+  - when: >-
+      (home_assistant.domain ?? '') != '' && home_assistant.domain != dns.private_domain &&
+      !(hasSuffix(home_assistant.domain, '.' + dns.private_domain) &&
+      trimSuffix(home_assistant.domain, '.' + dns.private_domain) != '' &&
+      !(trimSuffix(home_assistant.domain, '.' + dns.private_domain) contains '.'))
+    message: home_assistant.domain MUST be dns.private_domain or one label under it, because the gateway certificate covers only those names.
 
 config:
   - name: home_assistant_gateway
@@ -81,8 +87,10 @@ flux:
       - name: routes
         components:
           - home-assistant/gateway
+          - "${(home_assistant.domain ?? '') not in ['', 'home-assistant.' + dns.private_domain] ? 'home-assistant/gateway/domain' : ''}"
         substitutions:
           home_assistant_domain: ${dns.private_domain}
+          home_assistant_host: ${home_assistant.domain ?? ''}
 
   # Secrets, from the user's value or the generated one.
   - name: home-assistant

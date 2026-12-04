@@ -560,3 +560,93 @@ cases:
           inputs:
             rotation: "2"
             ttl_days: 90
+
+  - name: serves home assistant at home_assistant.domain when it is the bare private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        domain: home.example.com
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - name: routes
+              components:
+                - home-assistant/gateway
+                - home-assistant/gateway/domain
+              substitutions:
+                home_assistant_domain: home.example.com
+                home_assistant_host: home.example.com
+
+  - name: accepts a home_assistant.domain one label under the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        domain: ha.home.example.com
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - name: routes
+              components:
+                - home-assistant/gateway/domain
+              substitutions:
+                home_assistant_host: ha.home.example.com
+
+  - name: adds no host when home_assistant.domain is unset
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - name: routes
+              components:
+                - home-assistant/gateway
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - name: routes
+              components:
+                - home-assistant/gateway/domain
+
+  - name: adds no host when home_assistant.domain is the default host name
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        domain: home-assistant.home.example.com
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - name: routes
+              components:
+                - home-assistant/gateway/domain
+
+  - name: rejects a home_assistant.domain outside the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        domain: home.other.com
+    expectError: true
+
+  - name: rejects a home_assistant.domain two labels under the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        domain: a.b.home.example.com
+    expectError: true

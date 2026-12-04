@@ -22,6 +22,9 @@ properties:
           - external
           - both
         description: Gateway that carries each Home Assistant route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
+      domain:
+        type: string
+        description: Main host name of Home Assistant, such as the bare dns.private_domain. It MUST be dns.private_domain or one label under it. home-assistant.<dns.private_domain> also stays.
       trusted_proxies:
         type: array
         items:

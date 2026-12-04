@@ -19,6 +19,8 @@ Each app is off until you turn it on in `values.yaml`.
 
 The facets are placeholders. They declare the `enabled` key of each app and no workloads yet.
 
+To give Home Assistant another host name, such as the bare private domain, set `home_assistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
+
 ## What Core provides
 
 Home does not rebuild these layers. Each app uses them.
