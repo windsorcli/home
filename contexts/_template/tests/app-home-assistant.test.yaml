@@ -560,3 +560,51 @@ cases:
           inputs:
             rotation: "2"
             ttl_days: 90
+
+  - name: serves home assistant at the bare private domain when home_assistant.bare_domain is true
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        bare_domain: true
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - name: routes
+              components:
+                - home-assistant/gateway
+                - home-assistant/gateway/bare-domain
+              substitutions:
+                home_assistant_domain: home.example.com
+
+  - name: leaves the bare private domain unrouted by default
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - name: routes
+              components:
+                - home-assistant/gateway
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - name: routes
+              components:
+                - home-assistant/gateway/bare-domain
+
+  - name: rejects a non-boolean home_assistant.bare_domain
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        bare_domain: "yes"
+    expectError: true

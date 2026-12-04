@@ -19,7 +19,7 @@ Each app is off until you turn it on in `values.yaml`.
 
 The facets are placeholders. They declare the `enabled` key of each app and no workloads yet.
 
-To open an app at the bare private domain, set `default_app` to its value key. The gateway then redirects `dns.private_domain` to that app's host name. Only `home_assistant` supports this now.
+To serve Home Assistant at the bare private domain, set `home_assistant.bare_domain` to `true`. Home Assistant then answers at `dns.private_domain` and at `home-assistant.<dns.private_domain>`.
 
 ## What Core provides
 
