@@ -1,9 +1,12 @@
 # app-frigate.yaml facet tests
-# The facet takes optional storage_class and gateway keys and needs dns.private_domain for its host name.
+# The facet takes optional storage_class and gateway keys, needs dns.private_domain for its host name,
+# and needs the Home Assistant facet for its MQTT broker.
 
 cases:
   - name: accepts frigate.enabled with a private domain
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -11,6 +14,8 @@ cases:
 
   - name: accepts a frigate.storage_class override
     values:
+      home_assistant:
+        enabled: true
       cluster:
         storage:
           driver: mayastor
@@ -22,6 +27,8 @@ cases:
 
   - name: accepts frigate.storage_class single
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -30,6 +37,8 @@ cases:
 
   - name: rejects a frigate.storage_class outside the enum
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -39,6 +48,8 @@ cases:
 
   - name: rejects an unknown frigate key
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -49,6 +60,8 @@ cases:
 
   - name: fails composition without dns.private_domain
     values:
+      home_assistant:
+        enabled: true
       frigate:
         enabled: true
     expectError: true
@@ -60,6 +73,8 @@ cases:
 
   - name: accepts frigate.gateway internal
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -68,6 +83,8 @@ cases:
 
   - name: rejects frigate.gateway outside the enum
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -77,6 +94,8 @@ cases:
 
   - name: fails composition when frigate.gateway is external
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -86,6 +105,8 @@ cases:
 
   - name: fails composition when frigate.gateway is both
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -95,6 +116,8 @@ cases:
 
   - name: skips the gateway check when frigate is disabled
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -103,6 +126,8 @@ cases:
 
   - name: fails composition for frigate.storage_class replicated on the default driver
     values:
+      home_assistant:
+        enabled: true
       dns:
         private_domain: home.example.com
       frigate:
@@ -112,6 +137,8 @@ cases:
 
   - name: fails composition for frigate.storage_class replicated on longhorn without ha
     values:
+      home_assistant:
+        enabled: true
       cluster:
         storage:
           driver: longhorn
@@ -124,6 +151,8 @@ cases:
 
   - name: accepts frigate.storage_class replicated on longhorn with ha
     values:
+      home_assistant:
+        enabled: true
       topology: ha
       cluster:
         storage:
@@ -136,6 +165,8 @@ cases:
 
   - name: accepts frigate.storage_class replicated on mayastor
     values:
+      home_assistant:
+        enabled: true
       cluster:
         storage:
           driver: mayastor
@@ -147,6 +178,8 @@ cases:
 
   - name: fails composition for frigate.storage_class replicated on openebs
     values:
+      home_assistant:
+        enabled: true
       cluster:
         storage:
           driver: openebs
@@ -156,3 +189,146 @@ cases:
         enabled: true
         storage_class: replicated
     expectError: true
+
+  - name: fails composition without home_assistant.enabled
+    values:
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+    expectError: true
+
+  - name: skips the home_assistant check when frigate is disabled
+    values:
+      frigate:
+        enabled: false
+
+  - name: deploys the workload, its volumes, and the broker settings
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+    expect:
+      flux:
+        - name: frigate
+          path: frigate
+          resources:
+            - timeout: 10m
+              interval: 5m
+              components:
+                - common
+                - frigate
+              substitutions:
+                frigate_mqtt_host: mosquitto.home-assistant.svc
+                frigate_mqtt_port: "1883"
+                frigate_mqtt_user: frigate
+                frigate_mqtt_secret: mqtt-frigate
+
+  - name: adds the single storage class to each volume
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        storage_class: single
+    expect:
+      flux:
+        - name: frigate
+          resources:
+            - components:
+                - common
+                - frigate
+                - storage/single
+
+  - name: adds the replicated storage class to each volume
+    values:
+      home_assistant:
+        enabled: true
+      cluster:
+        storage:
+          driver: mayastor
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        storage_class: replicated
+    expect:
+      flux:
+        - name: frigate
+          resources:
+            - components:
+                - common
+                - frigate
+                - storage/replicated
+
+  - name: publishes the route under the private domain
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+    expect:
+      flux:
+        - name: frigate
+          resources:
+            - name: routes
+              components:
+                - gateway
+              substitutions:
+                frigate_domain: home.example.com
+
+  - name: deploys nothing when frigate is disabled
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: false
+    exclude:
+      flux:
+        - name: frigate
+
+  - name: creates the mqtt secret from the generated password
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+    terraformOutputs:
+      frigate-mqtt-password:
+        value: generated-frigate
+    expect:
+      flux:
+        - name: frigate
+          secrets:
+            mqtt-frigate:
+              data:
+                password: ${terraform_output('frigate-mqtt-password', 'value')}
+
+  - name: creates the mqtt secret from home_assistant.mqtt.frigate_password
+    values:
+      home_assistant:
+        enabled: true
+        mqtt:
+          frigate_password: user-set
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+    expect:
+      flux:
+        - name: frigate
+          secrets:
+            mqtt-frigate:
+              data:
+                password: ${home_assistant.mqtt.frigate_password}
