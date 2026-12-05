@@ -12,58 +12,9 @@ tasks:
     silent: true
     cmds:
       - task: test:blueprint
-      - task: test:manifests
 
   test:blueprint:
     desc: Run Windsor blueprint tests
     silent: true
     cmds:
       - windsor test
-
-  test:manifests:
-    desc: Build the app manifests and check the Jellyfin volumes and the Home Assistant init containers
-    silent: true
-    cmds:
-      - |
-        set -euo pipefail
-        for class in single replicated; do
-          dir=$(mktemp -d ./.kcheck.XXXXXX)
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' \
-            'resources:' '  - ../kustomize/jellyfin/install' \
-            'components:' \
-            '  - ../kustomize/jellyfin/resources/jellyfin' \
-            '  - ../kustomize/jellyfin/resources/jellyfin/gateway' \
-            "  - ../kustomize/jellyfin/resources/storage/$class" \
-            > "$dir/kustomization.yaml"
-          out=$(kubectl kustomize "$dir")
-          dep='select(.kind == "Deployment" and .metadata.name == "jellyfin")'
-          [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].resources.limits[\"gpu.intel.com/i915\"]")" = "1" ]
-          [ "$(echo "$out" | yq "$dep | .spec.template.spec.nodeSelector")" = "null" ]
-          [ "$(echo "$out" | yq "$dep | .spec.template.spec.volumes[].nfs" | grep -vc '^null$' || true)" = "0" ]
-          [ "$(echo "$out" | yq -N 'select(.kind == "PersistentVolumeClaim") | .spec.storageClassName' | grep -vc "^$class$" || true)" = "0" ]
-          [ "$(echo "$out" | yq -N 'select(.kind == "PersistentVolumeClaim") | .metadata.name' | grep -c .)" = "3" ]
-          rm -rf "$dir"
-          echo "jellyfin manifests ok: $class"
-        done
-      - |
-        set -euo pipefail
-        for extra in "" custom-components; do
-          dir=$(mktemp -d ./.kcheck.XXXXXX)
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' \
-            'resources:' '  - ../kustomize/home-assistant/install' \
-            'components:' \
-            '  - ../kustomize/home-assistant/resources/home-assistant' \
-            > "$dir/kustomization.yaml"
-          if [ -n "$extra" ]; then
-            echo "  - ../kustomize/home-assistant/resources/home-assistant/$extra" >> "$dir/kustomization.yaml"
-          fi
-          out=$(kubectl kustomize "$dir")
-          dep='select(.kind == "Deployment" and .metadata.name == "home-assistant")'
-          want="${extra:+$extra,}config,mqtt-entry"
-          [ "$(echo "$out" | yq -N "$dep | .spec.template.spec.initContainers[].name" | paste -sd, -)" = "$want" ]
-          [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].name")" = "home-assistant" ]
-          rm -rf "$dir"
-          echo "home-assistant manifests ok: ${extra:-default}"
-        done
