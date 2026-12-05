@@ -21,14 +21,25 @@ config:
   - name: immich_gateway
     value: "${immich.gateway ?? 'internal'}"
 
-kustomize:
-  - name: app-immich
+# Flux
+# =============================================================================
+# Core installs before home, so the csi, gateway, and database layers exist when these apply.
+# Immich needs database.postgres.enabled in core for the CloudNativePG operator.
+flux:
+  - name: immich
     path: immich
-    components:
-      - "${immich.storage_class != null ? 'storage-class' : ''}"
-      - route
-    substitutions:
-      immich_domain: ${dns.private_domain}
-      immich_storage_class: "${immich.storage_class ?? ''}"
-    timeout: 15m
-    interval: 5m
+    install:
+      timeout: 5m
+      interval: 5m
+    resources:
+      - components:
+          - immich
+          - "${immich.storage_class == 'single' ? 'storage/single' : ''}"
+          - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        timeout: 15m
+        interval: 5m
+      - name: routes
+        components:
+          - immich/gateway
+        substitutions:
+          immich_domain: ${dns.private_domain}
