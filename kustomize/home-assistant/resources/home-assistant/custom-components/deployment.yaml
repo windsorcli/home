@@ -1,0 +1,76 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-assistant
+  namespace: home-assistant
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: custom-components
+          # artifact: type=image name=ghcr.io/home-assistant/home-assistant
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+          env:
+            - name: CUSTOM_COMPONENTS
+              value: "${home_assistant_custom_components}"
+          command:
+            - python3
+            - -c
+            - |
+              import glob, hashlib, json, os, shutil, sys, tarfile, tempfile, urllib.parse, urllib.request
+              root = "/config/custom_components"
+              manifest = "/config/.custom_components.json"
+              try:
+                  with open(manifest) as f:
+                      owned = json.load(f)["pins"]
+              except FileNotFoundError:
+                  owned = {}
+              os.makedirs(root, exist_ok=True)
+              pins = {}
+              # Owned pins whose directories exist need no download, so a restart does not need GitHub.
+              for pin in os.environ["CUSTOM_COMPONENTS"].split():
+                  repo, _, ref = pin.partition("@")
+                  tag, _, digest = ref.partition("#")
+                  if pin in owned and all(os.path.isdir(os.path.join(root, d)) for d in owned[pin]):
+                      pins[pin] = owned[pin]
+                      continue
+                  work = tempfile.mkdtemp(dir="/config")
+                  try:
+                      url = "https://github.com/%s/archive/refs/tags/%s.tar.gz" % (repo, urllib.parse.quote(tag, safe="/"))
+                      print("download %s" % url, flush=True)
+                      with urllib.request.urlopen(url, timeout=120) as r, open(os.path.join(work, "src.tar.gz"), "wb") as f:
+                          shutil.copyfileobj(r, f)
+                      if digest:
+                          with open(os.path.join(work, "src.tar.gz"), "rb") as f:
+                              got = hashlib.file_digest(f, "sha256").hexdigest()
+                          if got != digest:
+                              sys.exit("%s: archive sha256 is %s, not %s" % (pin, got, digest))
+                      with tarfile.open(os.path.join(work, "src.tar.gz")) as tar:
+                          tar.extractall(os.path.join(work, "src"), filter="data")
+                      found = sorted(p for p in glob.glob(os.path.join(work, "src", "*", "custom_components", "*")) if os.path.isdir(p))
+                      if not found:
+                          sys.exit("%s has no custom_components/<domain> directory" % pin)
+                      for src in found:
+                          domain = os.path.basename(src)
+                          dest = os.path.join(root, domain)
+                          old = os.path.join(work, "old-" + domain)
+                          if os.path.lexists(dest):
+                              os.rename(dest, old)
+                          os.rename(src, dest)
+                          print("install %s from %s" % (domain, pin), flush=True)
+                      pins[pin] = [os.path.basename(p) for p in found]
+                  finally:
+                      shutil.rmtree(work, ignore_errors=True)
+              listed = {d for ds in pins.values() for d in ds}
+              for d in {d for ds in owned.values() for d in ds} - listed:
+                  print("remove %s" % d, flush=True)
+                  shutil.rmtree(os.path.join(root, d), ignore_errors=True)
+              with open(manifest + ".tmp", "w") as f:
+                  json.dump({"pins": pins}, f, indent=2)
+              os.replace(manifest + ".tmp", manifest)
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: config
+              mountPath: /config

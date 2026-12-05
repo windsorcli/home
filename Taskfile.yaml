@@ -21,7 +21,7 @@ tasks:
       - windsor test
 
   test:manifests:
-    desc: Build the Jellyfin manifests and check the GPU request and volumes
+    desc: Build the app manifests and check the Jellyfin volumes and the Home Assistant init containers
     silent: true
     cmds:
       - |
@@ -45,4 +45,25 @@ tasks:
           [ "$(echo "$out" | yq -N 'select(.kind == "PersistentVolumeClaim") | .metadata.name' | grep -c .)" = "3" ]
           rm -rf "$dir"
           echo "jellyfin manifests ok: $class"
+        done
+      - |
+        set -euo pipefail
+        for extra in "" custom-components; do
+          dir=$(mktemp -d ./.kcheck.XXXXXX)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' \
+            'resources:' '  - ../kustomize/home-assistant/install' \
+            'components:' \
+            '  - ../kustomize/home-assistant/resources/home-assistant' \
+            > "$dir/kustomization.yaml"
+          if [ -n "$extra" ]; then
+            echo "  - ../kustomize/home-assistant/resources/home-assistant/$extra" >> "$dir/kustomization.yaml"
+          fi
+          out=$(kubectl kustomize "$dir")
+          dep='select(.kind == "Deployment" and .metadata.name == "home-assistant")'
+          want="${extra:+$extra,}config,mqtt-entry"
+          [ "$(echo "$out" | yq -N "$dep | .spec.template.spec.initContainers[].name" | paste -sd, -)" = "$want" ]
+          [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].name")" = "home-assistant" ]
+          rm -rf "$dir"
+          echo "home-assistant manifests ok: ${extra:-default}"
         done

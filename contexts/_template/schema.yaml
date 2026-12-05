@@ -32,6 +32,29 @@ properties:
         default:
           - 10.244.0.0/16
         description: Addresses or CIDRs of the reverse proxies allowed to set X-Forwarded-For. Set it to the pod CIDR of the cluster, because the gateway proxies from a pod address.
+      custom_components:
+        type: array
+        items:
+          type: object
+          properties:
+            repo:
+              type: string
+              pattern: ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
+              description: GitHub repository of the integration, as owner/name.
+            version:
+              type: string
+              pattern: ^[A-Za-z0-9_.+-][A-Za-z0-9_.+/-]*$
+              description: Release tag to install.
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: SHA-256 digest of the tag source archive. When it is set, the init container fails if the downloaded archive has a different digest.
+          required:
+            - repo
+            - version
+          additionalProperties: false
+        default: []
+        description: Custom integrations to install from GitHub release tags. An init container copies custom_components/<domain> of each tag archive into /config/custom_components and removes the directories it installed that the list no longer has. It does not change other directories, such as one that HACS installed.
       secret_ttl_days:
         type: integer
         minimum: 0

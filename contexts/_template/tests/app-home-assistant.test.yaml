@@ -650,3 +650,116 @@ cases:
         enabled: true
         domain: a.b.home.example.com
     expectError: true
+
+  - name: installs each pinned custom component
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        custom_components:
+          - repo: make-all/tuya-local
+            version: 2026.11.2
+          - repo: example/other-integration
+            version: v1.0.0
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant
+                - home-assistant/mosquitto
+                - home-assistant/zigbee2mqtt
+                - home-assistant/custom-components
+              substitutions:
+                home_assistant_custom_components: make-all/tuya-local@2026.11.2 example/other-integration@v1.0.0
+
+  - name: adds no custom components init container when the list is unset
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/custom-components
+
+  - name: adds no custom components init container when the list is empty
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        custom_components: []
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/custom-components
+
+  - name: rejects a custom component without a version
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        custom_components:
+          - repo: make-all/tuya-local
+    expectError: true
+
+  - name: rejects a custom component repo that is not owner/name
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        custom_components:
+          - repo: https://github.com/make-all/tuya-local
+            version: 2026.11.2
+    expectError: true
+
+  - name: rejects a custom component version with a space
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        custom_components:
+          - repo: make-all/tuya-local
+            version: 2026.11.2 latest
+    expectError: true
+
+  - name: appends the archive sha256 to a custom component pin
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        custom_components:
+          - repo: make-all/tuya-local
+            version: 2026.11.2
+            sha256: cb9885c448ebff3697815f29ffa70e92959d8ace279a5471e84365f218c6076f
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/custom-components
+              substitutions:
+                home_assistant_custom_components: make-all/tuya-local@2026.11.2#cb9885c448ebff3697815f29ffa70e92959d8ace279a5471e84365f218c6076f
+
+  - name: rejects a custom component sha256 that is not a hex digest
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        custom_components:
+          - repo: make-all/tuya-local
+            version: 2026.11.2
+            sha256: not-a-digest
+    expectError: true
