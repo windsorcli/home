@@ -33,7 +33,7 @@ home_assistant:
       version: 2026.11.2
 ```
 
-An init container downloads the source archive of each tag from GitHub. It copies each `custom_components/<domain>` directory of the archive into `/config/custom_components/<domain>` and replaces the directory that is there. If a download or an extract fails, the init container fails and Home Assistant does not start.
+An init container downloads the source archive of each tag from GitHub. It copies each `custom_components/<domain>` directory of the archive into `/config/custom_components/<domain>` and replaces the directory that is there. If a download or an extract fails, the init container fails and Home Assistant does not start. GitHub can move a tag, so the archive of a tag can change. To fail on a changed archive, set `sha256` to the SHA-256 digest of the archive. Renovate does not update `sha256`, so update it with each new `version`.
 
 The init container records the directories that it installs in `/config/.custom_components.json`. When you remove an entry from the list, it removes the directories of that entry. It does not change other directories, such as the ones that you install by hand or with HACS. When the list is empty, the Deployment has no init container for custom integrations, so the last directories stay. Remove them by hand.
 

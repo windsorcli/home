@@ -45,6 +45,10 @@ properties:
               type: string
               pattern: ^[A-Za-z0-9_.+-][A-Za-z0-9_.+/-]*$
               description: Release tag to install.
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: SHA-256 digest of the tag source archive. When it is set, the init container fails if the downloaded archive has a different digest.
           required:
             - repo
             - version

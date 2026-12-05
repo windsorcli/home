@@ -85,7 +85,7 @@ flux:
         interval: 5m
         substitutions:
           home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
-          home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version), ' ')}"
+          home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
       - name: routes
         components:
           - home-assistant/gateway
