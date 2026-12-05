@@ -39,6 +39,28 @@ The init container records the directories that it installs in `/config/.custom_
 
 The `# renovate:` comment above `version` lets Renovate open a PR for each new release. The repository that holds `values.yaml` MUST have a Renovate regex manager that reads the comment, such as the "Parse non-helm renovate annotations" manager in [`.github/renovate.json`](.github/renovate.json).
 
+### Home Assistant config
+
+To keep the Home Assistant config in Git, set `home_assistant.config.enabled` to `true`. Then add a kustomization of your own that creates these objects in the `home-assistant` namespace:
+
+| Kind | Name | Key | Mount |
+| --- | --- | --- | --- |
+| ConfigMap | `home-assistant-config` | `configuration.yaml` | `/config/configuration.yaml` |
+| Secret | `home-assistant-secrets` | `secrets.yaml` | `/config/secrets.yaml` |
+| ConfigMap | `home-assistant-packages` | one file for each package | `/config/packages` |
+
+The ConfigMap and the Secret are required, and Home Assistant does not start until both exist. The packages ConfigMap is optional. Each mount is read-only, so changes from the UI to these files fail. The other files on the volume, such as `.storage`, stay.
+
+Home Assistant reads the files only at start. To restart it when a file changes, set `home_assistant.config.checksum` to a hash of the files. Each new value restarts the pod.
+
+### Zigbee2MQTT devices and groups
+
+To keep the Zigbee2MQTT device and group names in Git, set `home_assistant.zigbee2mqtt.config.enabled` to `true`. Then add a kustomization of your own that creates the ConfigMap `zigbee2mqtt-config` in the `home-assistant` namespace, with the keys `devices.yaml` and `groups.yaml`. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing key counts as an empty map.
+
+Before each start, an init container merges the two files into `configuration.yaml` on the Zigbee2MQTT volume. For each IEEE address or group ID in your files, each key of your entry replaces the same key on the volume. Devices, groups and keys that only the volume has stay, such as a device that you paired after the last change. The merge does not change other keys, such as the network key, and it fails if a change to one of them would occur. Before it writes, it copies the last file to `configuration.yaml.windsor-backup`. On the first start the volume has no `configuration.yaml` yet, so your names apply from the next start.
+
+To merge again when a file changes, set `home_assistant.zigbee2mqtt.config.checksum` to a hash of the files. Each new value restarts the pod.
+
 ## What Core provides
 
 Home does not rebuild these layers. Each app uses them.
