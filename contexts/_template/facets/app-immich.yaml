@@ -14,8 +14,6 @@ requires:
     message: immich.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove immich.storage_class.
   - when: (immich.gateway ?? 'internal') == 'external' || (immich.gateway ?? 'internal') == 'both'
     message: immich.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set immich.gateway to internal, or remove it.
-  - when: database.postgres.enabled != true
-    message: Immich stores its data in a CloudNativePG cluster, which the core database layer runs only when database.postgres.enabled is true. Set database.postgres.enabled to true.
 
 config:
   - name: immich_gateway

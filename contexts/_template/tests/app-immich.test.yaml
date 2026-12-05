@@ -4,17 +4,6 @@
 cases:
   - name: deploys the workloads and database on the resources layer
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -34,17 +23,6 @@ cases:
 
   - name: publishes the route under the private domain
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -69,38 +47,8 @@ cases:
       flux:
         - name: immich
 
-  - name: fails composition without the core postgres service
-    values:
-      dns:
-        private_domain: home.example.com
-      immich:
-        enabled: true
-    expectError: true
-
-  - name: fails composition when database.postgres.enabled is false
-    values:
-      database:
-        postgres:
-          enabled: false
-      dns:
-        private_domain: home.example.com
-      immich:
-        enabled: true
-    expectError: true
-
   - name: adds the single storage class to each volume and the database
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -117,18 +65,8 @@ cases:
   - name: adds the replicated storage class to each volume and the database
     values:
       cluster:
-        driver: talos
         storage:
           driver: mayastor
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
       dns:
         private_domain: home.example.com
       immich:
@@ -144,17 +82,6 @@ cases:
 
   - name: accepts immich.enabled with a private domain
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -162,17 +89,7 @@ cases:
 
   - name: accepts an immich.storage_class override
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
       cluster:
-        driver: talos
         storage:
           driver: mayastor
       dns:
@@ -183,17 +100,6 @@ cases:
 
   - name: accepts immich.storage_class single
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -202,17 +108,6 @@ cases:
 
   - name: rejects a immich.storage_class outside the enum
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -222,17 +117,6 @@ cases:
 
   - name: rejects an unknown immich key
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -243,50 +127,17 @@ cases:
 
   - name: fails composition without dns.private_domain
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       immich:
         enabled: true
     expectError: true
 
   - name: skips the domain check when immich is disabled
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       immich:
         enabled: false
 
   - name: accepts immich.gateway internal
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -295,17 +146,6 @@ cases:
 
   - name: rejects immich.gateway outside the enum
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -315,17 +155,6 @@ cases:
 
   - name: fails composition when immich.gateway is external
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -335,17 +164,6 @@ cases:
 
   - name: fails composition when immich.gateway is both
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -355,17 +173,6 @@ cases:
 
   - name: skips the gateway check when immich is disabled
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -374,17 +181,6 @@ cases:
 
   - name: fails composition for immich.storage_class replicated on the default driver
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
-      cluster:
-        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -394,17 +190,7 @@ cases:
 
   - name: fails composition for immich.storage_class replicated on longhorn without ha
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
       cluster:
-        driver: talos
         storage:
           driver: longhorn
       dns:
@@ -416,18 +202,8 @@ cases:
 
   - name: accepts immich.storage_class replicated on longhorn with ha
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
       topology: ha
       cluster:
-        driver: talos
         storage:
           driver: longhorn
       dns:
@@ -438,17 +214,7 @@ cases:
 
   - name: accepts immich.storage_class replicated on mayastor
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
       cluster:
-        driver: talos
         storage:
           driver: mayastor
       dns:
@@ -459,17 +225,7 @@ cases:
 
   - name: fails composition for immich.storage_class replicated on openebs
     values:
-      database:
-        postgres:
-          enabled: true
-      telemetry:
-        logs:
-          enabled: false
-        metrics:
-          enabled: false
-      platform: metal
       cluster:
-        driver: talos
         storage:
           driver: openebs
       dns:
