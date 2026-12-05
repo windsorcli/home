@@ -1,7 +1,85 @@
 # app-immich.yaml facet tests
-# The facet takes optional storage_class and gateway keys and needs dns.private_domain for its host name.
+# The facet deploys the workloads, the vector database, the internal route, and the volumes.
 
 cases:
+  - name: deploys the workloads and database on the resources layer
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+    expect:
+      flux:
+        - name: immich
+          path: immich
+          install:
+            timeout: 5m
+            interval: 5m
+          resources:
+            - timeout: 15m
+              interval: 5m
+              components:
+                - immich
+
+  - name: publishes the route under the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+    expect:
+      flux:
+        - name: immich
+          resources:
+            - name: routes
+              components:
+                - immich/gateway
+              substitutions:
+                immich_domain: home.example.com
+
+  - name: omits the workloads when immich is disabled
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: false
+    exclude:
+      flux:
+        - name: immich
+
+  - name: adds the single storage class to each volume and the database
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        storage_class: single
+    expect:
+      flux:
+        - name: immich
+          resources:
+            - components:
+                - immich
+                - storage/single
+
+  - name: adds the replicated storage class to each volume and the database
+    values:
+      cluster:
+        storage:
+          driver: mayastor
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        storage_class: replicated
+    expect:
+      flux:
+        - name: immich
+          resources:
+            - components:
+                - immich
+                - storage/replicated
+
   - name: accepts immich.enabled with a private domain
     values:
       dns:

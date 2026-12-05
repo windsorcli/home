@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-immich
-  description: Immich photo library (placeholder, opt-in)
+  description: Immich photo library with a CloudNativePG vector database (opt-in)
 
 when: immich.enabled == true
 
@@ -18,3 +18,26 @@ requires:
 config:
   - name: immich_gateway
     value: "${immich.gateway ?? 'internal'}"
+
+# Flux
+# =============================================================================
+# Core installs before home, so the csi, gateway, and database layers exist when these apply.
+# Immich needs database.postgres.enabled in core for the CloudNativePG operator.
+flux:
+  - name: immich
+    path: immich
+    install:
+      timeout: 5m
+      interval: 5m
+    resources:
+      - components:
+          - immich
+          - "${immich.storage_class == 'single' ? 'storage/single' : ''}"
+          - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        timeout: 15m
+        interval: 5m
+      - name: routes
+        components:
+          - immich/gateway
+        substitutions:
+          immich_domain: ${dns.private_domain}
