@@ -12,6 +12,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -39,6 +42,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -92,6 +98,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -108,6 +117,7 @@ cases:
   - name: adds the replicated storage class to each volume and the database
     values:
       cluster:
+        driver: talos
         storage:
           driver: mayastor
       database:
@@ -118,6 +128,7 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
       dns:
         private_domain: home.example.com
       immich:
@@ -141,6 +152,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -156,7 +170,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
       cluster:
+        driver: talos
         storage:
           driver: mayastor
       dns:
@@ -175,6 +191,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -191,6 +210,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -208,6 +230,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -226,6 +251,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       immich:
         enabled: true
     expectError: true
@@ -240,6 +268,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       immich:
         enabled: false
 
@@ -253,6 +284,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -269,6 +303,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -286,6 +323,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -303,6 +343,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -320,6 +363,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -336,6 +382,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
+      cluster:
+        driver: talos
       dns:
         private_domain: home.example.com
       immich:
@@ -353,7 +402,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
       cluster:
+        driver: talos
         storage:
           driver: longhorn
       dns:
@@ -373,8 +424,10 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
       topology: ha
       cluster:
+        driver: talos
         storage:
           driver: longhorn
       dns:
@@ -393,7 +446,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
       cluster:
+        driver: talos
         storage:
           driver: mayastor
       dns:
@@ -412,7 +467,9 @@ cases:
           enabled: false
         metrics:
           enabled: false
+      platform: metal
       cluster:
+        driver: talos
         storage:
           driver: openebs
       dns:
