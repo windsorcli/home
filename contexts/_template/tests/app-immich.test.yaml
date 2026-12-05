@@ -7,6 +7,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -29,6 +34,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -77,6 +87,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -98,6 +113,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -116,6 +136,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -126,6 +151,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       cluster:
         storage:
           driver: mayastor
@@ -140,6 +170,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -151,6 +186,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -163,6 +203,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -176,6 +221,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       immich:
         enabled: true
     expectError: true
@@ -185,6 +235,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       immich:
         enabled: false
 
@@ -193,6 +248,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -204,6 +264,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -216,6 +281,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -228,6 +298,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -240,6 +315,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -251,6 +331,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       dns:
         private_domain: home.example.com
       immich:
@@ -263,6 +348,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       cluster:
         storage:
           driver: longhorn
@@ -278,6 +368,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       topology: ha
       cluster:
         storage:
@@ -293,6 +388,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       cluster:
         storage:
           driver: mayastor
@@ -307,6 +407,11 @@ cases:
       database:
         postgres:
           enabled: true
+      telemetry:
+        logs:
+          enabled: false
+        metrics:
+          enabled: false
       cluster:
         storage:
           driver: openebs
