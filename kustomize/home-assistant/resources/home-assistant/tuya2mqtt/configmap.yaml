@@ -1,0 +1,23 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tuya2mqtt-config
+  namespace: home-assistant
+data:
+  tuya2mqtt.yaml: |
+    mqtt:
+      host: mosquitto.home-assistant.svc
+      port: 1883
+      user: tuya2mqtt
+      client_id: tuya2mqtt
+      password_file: /run/secrets/mqtt/password
+      tls:
+        enabled: false
+    base_topic: tuya2mqtt
+    homeassistant:
+      enabled: true
+    devices_file: /run/secrets/devices/devices.json
+    profiles_dir: /run/profiles
+    metrics:
+      enabled: ${tuya2mqtt_metrics_enabled:=false}

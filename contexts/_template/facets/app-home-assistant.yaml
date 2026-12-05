@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-home-assistant
-  description: Home Assistant, Mosquitto, and Zigbee2MQTT (opt-in)
+  description: Home Assistant, Mosquitto, Zigbee2MQTT, and tuya2mqtt (opt-in)
 
 when: home_assistant.enabled == true
 
@@ -16,6 +16,8 @@ requires:
     message: home_assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.gateway to internal, or remove it.
   - when: (home_assistant.zigbee2mqtt.gateway ?? 'internal') == 'external' || (home_assistant.zigbee2mqtt.gateway ?? 'internal') == 'both'
     message: home_assistant.zigbee2mqtt.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.zigbee2mqtt.gateway to internal, or remove it.
+  - when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.devices ?? []) == 0
+    message: home_assistant.tuya2mqtt.enabled is true, but home_assistant.tuya2mqtt.devices is empty. Add at least one device, or set enabled to false.
   - when: >-
       (home_assistant.domain ?? '') != '' && home_assistant.domain != dns.private_domain &&
       !(hasSuffix(home_assistant.domain, '.' + dns.private_domain) &&
@@ -54,6 +56,13 @@ terraform:
     inputs:
       rotation: "${home_assistant.secret_rotation ?? ''}"
       ttl_days: ${home_assistant.secret_ttl_days ?? 0}
+  # Generates the tuya2mqtt MQTT password unless set by home_assistant.mqtt.tuya2mqtt_password.
+  - name: tuya2mqtt-mqtt-password
+    path: generated-secret
+    when: home_assistant.tuya2mqtt.enabled == true && (home_assistant.mqtt.tuya2mqtt_password ?? '') == ''
+    inputs:
+      rotation: "${home_assistant.secret_rotation ?? ''}"
+      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
   # Generates the Zigbee2MQTT frontend token unless set by home_assistant.zigbee2mqtt.auth_token.
   - name: zigbee2mqtt-auth-token
     path: generated-secret
@@ -78,6 +87,9 @@ flux:
           - home-assistant/mosquitto
           - home-assistant/zigbee2mqtt
           - "${frigate.enabled == true ? 'home-assistant/mosquitto/frigate' : ''}"
+          - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/mosquitto/tuya2mqtt' : ''}"
+          - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/tuya2mqtt' : ''}"
+          - "${home_assistant.tuya2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/tuya2mqtt/prometheus' : ''}"
           - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
           - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
           - "${len(home_assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
@@ -85,6 +97,8 @@ flux:
         interval: 5m
         substitutions:
           home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
+          tuya2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
+          tuya2mqtt_device_egress: "${'[' + join(map(home_assistant.tuya2mqtt.devices ?? [], '{\"ipBlock\":{\"cidr\":\"' + #.ip + '/32\"}}'), ',') + ']'}"
           home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
       - name: routes
         components:
@@ -143,3 +157,70 @@ flux:
       mqtt-frigate:
         data:
           password: ${terraform_output('frigate-mqtt-password', 'value')}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && (home_assistant.mqtt.tuya2mqtt_password ?? '') != ''
+    secrets:
+      mqtt-tuya2mqtt:
+        data:
+          password: ${home_assistant.mqtt.tuya2mqtt_password}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && (home_assistant.mqtt.tuya2mqtt_password ?? '') == ''
+    secrets:
+      mqtt-tuya2mqtt:
+        data:
+          password: ${terraform_output('tuya2mqtt-mqtt-password', 'value')}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true
+    secrets:
+      tuya2mqtt-devices:
+        data:
+          devices.json: ${toJSON(home_assistant.tuya2mqtt.devices)}
+  # One entry for each slot of the schema maxItems on home_assistant.tuya2mqtt.profiles.
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 0
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-1.yaml: ${home_assistant.tuya2mqtt.profiles[0]}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 1
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-2.yaml: ${home_assistant.tuya2mqtt.profiles[1]}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 2
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-3.yaml: ${home_assistant.tuya2mqtt.profiles[2]}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 3
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-4.yaml: ${home_assistant.tuya2mqtt.profiles[3]}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 4
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-5.yaml: ${home_assistant.tuya2mqtt.profiles[4]}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 5
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-6.yaml: ${home_assistant.tuya2mqtt.profiles[5]}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 6
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-7.yaml: ${home_assistant.tuya2mqtt.profiles[6]}
+  - name: home-assistant
+    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 7
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-8.yaml: ${home_assistant.tuya2mqtt.profiles[7]}

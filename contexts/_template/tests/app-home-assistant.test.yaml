@@ -763,3 +763,118 @@ cases:
             version: 2026.11.2
             sha256: not-a-digest
     expectError: true
+
+  - name: adds the tuya2mqtt components when home_assistant.tuya2mqtt.enabled is true
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+              version: "3.4"
+          profiles:
+            - |
+              name: Fake profile
+              products: [fakeproduct0001]
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/mosquitto/tuya2mqtt
+                - home-assistant/tuya2mqtt
+                - home-assistant/tuya2mqtt/prometheus
+              substitutions:
+                tuya2mqtt_metrics_enabled: "true"
+                tuya2mqtt_device_egress: '[{"ipBlock":{"cidr":"192.168.50.21/32"}}]'
+
+  - name: leaves out the tuya2mqtt metrics component when telemetry.metrics.enabled is false
+    values:
+      dns:
+        private_domain: home.example.com
+      telemetry:
+        metrics:
+          enabled: false
+      home_assistant:
+        enabled: true
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/tuya2mqtt
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/tuya2mqtt/prometheus
+
+  - name: leaves out the tuya2mqtt components when home_assistant.tuya2mqtt.enabled is unset
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/tuya2mqtt
+                - home-assistant/mosquitto/tuya2mqtt
+                - home-assistant/tuya2mqtt/prometheus
+
+  - name: rejects home_assistant.tuya2mqtt.enabled with no devices
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        tuya2mqtt:
+          enabled: true
+    expectError: true
+
+  - name: accepts a home_assistant.mqtt.tuya2mqtt_password
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        mqtt:
+          tuya2mqtt_password: fake-mqtt-password
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+
+  - name: rejects a home_assistant.tuya2mqtt device ip that is not an IPv4 address
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: "192.168.1"
+    expectError: true
