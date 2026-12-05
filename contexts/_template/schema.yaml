@@ -130,7 +130,7 @@ properties:
       enabled:
         type: boolean
         default: false
-        description: Deploy Immich.
+        description: Deploy Immich. It needs database.postgres.enabled in core, which runs the CloudNativePG operator.
       gateway:
         type: string
         enum:
