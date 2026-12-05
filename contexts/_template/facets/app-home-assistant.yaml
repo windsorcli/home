@@ -80,10 +80,12 @@ flux:
           - "${frigate.enabled == true ? 'home-assistant/mosquitto/frigate' : ''}"
           - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
           - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+          - "${len(home_assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
         timeout: 10m
         interval: 5m
         substitutions:
           home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
+          home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version), ' ')}"
       - name: routes
         components:
           - home-assistant/gateway

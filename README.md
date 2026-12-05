@@ -21,6 +21,24 @@ The facets are placeholders. They declare the `enabled` key of each app and no w
 
 To give Home Assistant another host name, such as the bare private domain, set `home_assistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
 
+### Home Assistant custom integrations
+
+To install a custom integration, add its GitHub repository and a release tag to `home_assistant.custom_components`:
+
+```yaml
+home_assistant:
+  custom_components:
+    - repo: make-all/tuya-local
+      # renovate: datasource=github-releases depName=make-all/tuya-local package=make-all/tuya-local
+      version: 2026.11.2
+```
+
+An init container downloads the source archive of each tag from GitHub. It copies each `custom_components/<domain>` directory of the archive into `/config/custom_components/<domain>` and replaces the directory that is there. If a download or an extract fails, the init container fails and Home Assistant does not start.
+
+The init container records the directories that it installs in `/config/.custom_components.json`. When you remove an entry from the list, it removes the directories of that entry. It does not change other directories, such as the ones that you install by hand or with HACS. When the list is empty, the Deployment has no init container for custom integrations, so the last directories stay. Remove them by hand.
+
+The `# renovate:` comment above `version` lets Renovate open a PR for each new release. The repository that holds `values.yaml` MUST have a Renovate regex manager that reads the comment, such as the "Parse non-helm renovate annotations" manager in [`.github/renovate.json`](.github/renovate.json).
+
 ## What Core provides
 
 Home does not rebuild these layers. Each app uses them.
