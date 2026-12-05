@@ -3,7 +3,7 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: tuya2mqtt
-  namespace: tuya2mqtt
+  namespace: home-assistant
   labels:
     app.kubernetes.io/name: tuya2mqtt
 spec:

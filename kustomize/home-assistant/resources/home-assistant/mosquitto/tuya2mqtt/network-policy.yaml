@@ -12,10 +12,7 @@ spec:
     - Ingress
   ingress:
     - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: tuya2mqtt
-          podSelector:
+        - podSelector:
             matchLabels:
               app.kubernetes.io/name: tuya2mqtt
       ports:
