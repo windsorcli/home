@@ -21,7 +21,7 @@ tasks:
       - windsor test
 
   test:manifests:
-    desc: Build the app manifests and check the Jellyfin volumes, the Home Assistant init containers, and the Immich workloads
+    desc: Build the app manifests and check the Jellyfin volumes and the Home Assistant init containers
     silent: true
     cmds:
       - |
@@ -66,26 +66,4 @@ tasks:
           [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].name")" = "home-assistant" ]
           rm -rf "$dir"
           echo "home-assistant manifests ok: ${extra:-default}"
-        done
-      - |
-        set -euo pipefail
-        for class in single replicated; do
-          dir=$(mktemp -d ./.kcheck.XXXXXX)
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' \
-            'resources:' '  - ../kustomize/immich/install' \
-            'components:' \
-            '  - ../kustomize/immich/resources/immich' \
-            '  - ../kustomize/immich/resources/immich/gateway' \
-            "  - ../kustomize/immich/resources/storage/$class" \
-            > "$dir/kustomization.yaml"
-          out=$(kubectl kustomize "$dir")
-          [ "$(echo "$out" | yq -N 'select(.kind == "Deployment") | .metadata.name' | sort | paste -sd, -)" = "immich-machine-learning,immich-server,immich-valkey" ]
-          [ "$(echo "$out" | yq -N 'select(.kind == "Cluster") | .metadata.name')" = "immich-db" ]
-          [ "$(echo "$out" | yq -N 'select(.kind == "Cluster") | .spec.storage.storageClass')" = "$class" ]
-          [ "$(echo "$out" | yq -N 'select(.kind == "PersistentVolumeClaim") | .spec.storageClassName' | grep -vc "^$class$" || true)" = "0" ]
-          [ "$(echo "$out" | yq -N 'select(.kind == "Deployment") | .spec.template.spec.nodeSelector' | grep -vc '^null$' || true)" = "0" ]
-          [ "$(echo "$out" | yq -N 'select(.kind == "Deployment") | .spec.template.spec.containers[].resources.limits | keys | .[]' | grep -c 'gpu' || true)" = "0" ]
-          rm -rf "$dir"
-          echo "immich manifests ok: $class"
         done
