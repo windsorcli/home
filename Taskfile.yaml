@@ -12,9 +12,21 @@ tasks:
     silent: true
     cmds:
       - task: test:blueprint
+      - task: test:zigbee2mqtt-merge
 
   test:blueprint:
     desc: Run Windsor blueprint tests
     silent: true
     cmds:
       - windsor test
+
+  test:zigbee2mqtt-merge:
+    desc: Run the Zigbee2MQTT merge script tests in the Zigbee2MQTT image
+    silent: true
+    vars:
+      DIR: kustomize/home-assistant/resources/home-assistant/zigbee2mqtt/config
+    cmds:
+      - |
+        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        docker run --rm --entrypoint node -e NODE_PATH=/app/node_modules \
+          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/merge.test.cjs

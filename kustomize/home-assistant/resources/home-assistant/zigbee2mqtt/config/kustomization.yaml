@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+configMapGenerator:
+  - name: zigbee2mqtt-merge
+    namespace: home-assistant
+    files:
+      - merge.cjs
+    options:
+      annotations:
+        # Flux substitution would rewrite the ${...} template strings in the script.
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+patches:
+  - path: deployment.yaml
