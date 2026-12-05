@@ -864,3 +864,17 @@ cases:
               key: fake-local-key-0001
               ip: 192.168.50.21
 
+  - name: rejects a home_assistant.tuya2mqtt device ip that is not an IPv4 address
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: "192.168.1"
+    expectError: true

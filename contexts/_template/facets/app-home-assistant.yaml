@@ -187,6 +187,7 @@ flux:
         namespaces: [tuya2mqtt]
         data:
           devices.json: ${toJSON(home_assistant.tuya2mqtt.devices)}
+  # One entry for each slot of the schema maxItems on home_assistant.tuya2mqtt.profiles.
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 0
     secrets:
