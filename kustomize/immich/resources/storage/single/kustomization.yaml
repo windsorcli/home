@@ -3,11 +3,10 @@ kind: Component
 patches:
   - target:
       kind: PersistentVolumeClaim
-      name: immich-.*
     patch: |-
       - op: add
         path: /spec/storageClassName
-        value: ${immich_storage_class}
+        value: single
   - target:
       group: postgresql.cnpg.io
       kind: Cluster
@@ -15,4 +14,4 @@ patches:
     patch: |-
       - op: add
         path: /spec/storage/storageClass
-        value: ${immich_storage_class}
+        value: single

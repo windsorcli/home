@@ -2,7 +2,7 @@
 # The facet deploys the workloads, the vector database, the internal route, and the volumes.
 
 cases:
-  - name: deploys the workloads, database, and internal route
+  - name: deploys the workloads and database on the resources layer
     values:
       database:
         postgres:
@@ -12,16 +12,36 @@ cases:
       immich:
         enabled: true
     expect:
-      kustomize:
-        - name: app-immich
+      flux:
+        - name: immich
           path: immich
-          components:
-            - route
-          substitutions:
-            immich_domain: home.example.com
-    exclude:
-      kustomize:
-        - name: app-immich-external
+          install:
+            timeout: 5m
+            interval: 5m
+          resources:
+            - timeout: 15m
+              interval: 5m
+              components:
+                - immich
+
+  - name: publishes the route under the private domain
+    values:
+      database:
+        postgres:
+          enabled: true
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+    expect:
+      flux:
+        - name: immich
+          resources:
+            - name: routes
+              components:
+                - immich/gateway
+              substitutions:
+                immich_domain: home.example.com
 
   - name: omits the workloads when immich is disabled
     values:
@@ -30,8 +50,8 @@ cases:
       immich:
         enabled: false
     exclude:
-      kustomize:
-        - name: app-immich
+      flux:
+        - name: immich
 
   - name: fails composition without the core postgres service
     values:
@@ -52,22 +72,7 @@ cases:
         enabled: true
     expectError: true
 
-  - name: leaves the storage class out when unset
-    values:
-      database:
-        postgres:
-          enabled: true
-      dns:
-        private_domain: home.example.com
-      immich:
-        enabled: true
-    expect:
-      kustomize:
-        - name: app-immich
-          components:
-            - route
-
-  - name: sets the storage class on each volume and the database when single
+  - name: adds the single storage class to each volume and the database
     values:
       database:
         postgres:
@@ -78,15 +83,14 @@ cases:
         enabled: true
         storage_class: single
     expect:
-      kustomize:
-        - name: app-immich
-          components:
-            - storage-class
-            - route
-          substitutions:
-            immich_storage_class: single
+      flux:
+        - name: immich
+          resources:
+            - components:
+                - immich
+                - storage/single
 
-  - name: sets the storage class on each volume and the database when replicated
+  - name: adds the replicated storage class to each volume and the database
     values:
       cluster:
         storage:
@@ -100,13 +104,12 @@ cases:
         enabled: true
         storage_class: replicated
     expect:
-      kustomize:
-        - name: app-immich
-          components:
-            - storage-class
-            - route
-          substitutions:
-            immich_storage_class: replicated
+      flux:
+        - name: immich
+          resources:
+            - components:
+                - immich
+                - storage/replicated
 
   - name: accepts immich.enabled with a private domain
     values:
