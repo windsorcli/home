@@ -108,118 +108,138 @@ flux:
           home_assistant_domain: ${dns.private_domain}
           home_assistant_host: ${home_assistant.domain ?? ''}
 
-  # Secrets, from the user's value or the generated one.
+  # Secrets, from the user's value or the generated one. The home-assistant kustomization also creates the tuya2mqtt namespace,
+  # so every Secret names its namespaces.
   - name: home-assistant
     when: (home_assistant.mqtt.homeassistant_password ?? '') != ''
     secrets:
       mqtt-homeassistant:
+        namespaces: [home-assistant]
         data:
           password: ${home_assistant.mqtt.homeassistant_password}
   - name: home-assistant
     when: (home_assistant.mqtt.homeassistant_password ?? '') == ''
     secrets:
       mqtt-homeassistant:
+        namespaces: [home-assistant]
         data:
           password: ${terraform_output('home-assistant-mqtt-password', 'value')}
   - name: home-assistant
     when: (home_assistant.mqtt.zigbee2mqtt_password ?? '') != ''
     secrets:
       mqtt-zigbee2mqtt:
+        namespaces: [home-assistant]
         data:
           password: ${home_assistant.mqtt.zigbee2mqtt_password}
   - name: home-assistant
     when: (home_assistant.mqtt.zigbee2mqtt_password ?? '') == ''
     secrets:
       mqtt-zigbee2mqtt:
+        namespaces: [home-assistant]
         data:
           password: ${terraform_output('zigbee2mqtt-mqtt-password', 'value')}
   - name: home-assistant
     when: (home_assistant.zigbee2mqtt.auth_token ?? '') != ''
     secrets:
       zigbee2mqtt-frontend:
+        namespaces: [home-assistant]
         data:
           auth-token: ${home_assistant.zigbee2mqtt.auth_token}
   - name: home-assistant
     when: (home_assistant.zigbee2mqtt.auth_token ?? '') == ''
     secrets:
       zigbee2mqtt-frontend:
+        namespaces: [home-assistant]
         data:
           auth-token: ${terraform_output('zigbee2mqtt-auth-token', 'value')}
   - name: home-assistant
     when: frigate.enabled == true && (home_assistant.mqtt.frigate_password ?? '') != ''
     secrets:
       mqtt-frigate:
+        namespaces: [home-assistant]
         data:
           password: ${home_assistant.mqtt.frigate_password}
   - name: home-assistant
     when: frigate.enabled == true && (home_assistant.mqtt.frigate_password ?? '') == ''
     secrets:
       mqtt-frigate:
+        namespaces: [home-assistant]
         data:
           password: ${terraform_output('frigate-mqtt-password', 'value')}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && (home_assistant.mqtt.tuya2mqtt_password ?? '') != ''
     secrets:
       mqtt-tuya2mqtt:
+        namespaces: [home-assistant, tuya2mqtt]
         data:
           password: ${home_assistant.mqtt.tuya2mqtt_password}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && (home_assistant.mqtt.tuya2mqtt_password ?? '') == ''
     secrets:
       mqtt-tuya2mqtt:
+        namespaces: [home-assistant, tuya2mqtt]
         data:
           password: ${terraform_output('tuya2mqtt-mqtt-password', 'value')}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true
     secrets:
       tuya2mqtt-devices:
+        namespaces: [tuya2mqtt]
         data:
           devices.json: ${toJSON(home_assistant.tuya2mqtt.devices)}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 0
     secrets:
       tuya2mqtt-profiles:
+        namespaces: [tuya2mqtt]
         data:
           profile-1.yaml: ${home_assistant.tuya2mqtt.profiles[0]}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 1
     secrets:
       tuya2mqtt-profiles:
+        namespaces: [tuya2mqtt]
         data:
           profile-2.yaml: ${home_assistant.tuya2mqtt.profiles[1]}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 2
     secrets:
       tuya2mqtt-profiles:
+        namespaces: [tuya2mqtt]
         data:
           profile-3.yaml: ${home_assistant.tuya2mqtt.profiles[2]}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 3
     secrets:
       tuya2mqtt-profiles:
+        namespaces: [tuya2mqtt]
         data:
           profile-4.yaml: ${home_assistant.tuya2mqtt.profiles[3]}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 4
     secrets:
       tuya2mqtt-profiles:
+        namespaces: [tuya2mqtt]
         data:
           profile-5.yaml: ${home_assistant.tuya2mqtt.profiles[4]}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 5
     secrets:
       tuya2mqtt-profiles:
+        namespaces: [tuya2mqtt]
         data:
           profile-6.yaml: ${home_assistant.tuya2mqtt.profiles[5]}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 6
     secrets:
       tuya2mqtt-profiles:
+        namespaces: [tuya2mqtt]
         data:
           profile-7.yaml: ${home_assistant.tuya2mqtt.profiles[6]}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 7
     secrets:
       tuya2mqtt-profiles:
+        namespaces: [tuya2mqtt]
         data:
           profile-8.yaml: ${home_assistant.tuya2mqtt.profiles[7]}
