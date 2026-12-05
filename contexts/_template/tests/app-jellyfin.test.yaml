@@ -1,7 +1,85 @@
 # app-jellyfin.yaml facet tests
-# The facet takes optional storage_class and gateway keys and needs dns.private_domain for its host name.
+# The facet deploys the workload, its GPU request, its internal route, and its volumes.
 
 cases:
+  - name: deploys the workload on the resources layer
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          path: jellyfin
+          install:
+            timeout: 5m
+            interval: 5m
+          resources:
+            - timeout: 10m
+              interval: 5m
+              components:
+                - jellyfin
+
+  - name: adds the single storage class to each volume
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+    expect:
+      flux:
+        - name: jellyfin
+          resources:
+            - components:
+                - jellyfin
+                - storage/single
+
+  - name: adds the replicated storage class to each volume
+    values:
+      cluster:
+        storage:
+          driver: mayastor
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: replicated
+    expect:
+      flux:
+        - name: jellyfin
+          resources:
+            - components:
+                - jellyfin
+                - storage/replicated
+
+  - name: publishes the route under the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          resources:
+            - name: routes
+              components:
+                - jellyfin/gateway
+              substitutions:
+                jellyfin_domain: home.example.com
+
+  - name: deploys nothing when jellyfin is disabled
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: false
+    exclude:
+      flux:
+        - name: jellyfin
+
   - name: accepts jellyfin.enabled with a private domain
     values:
       dns:
