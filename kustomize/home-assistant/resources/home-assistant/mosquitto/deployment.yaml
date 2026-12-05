@@ -15,6 +15,7 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: mosquitto
+      annotations: {}
     spec:
       securityContext:
         runAsNonRoot: true
@@ -31,13 +32,18 @@ spec:
             - sh
             - -c
             - |
-              cat /mosquitto/config/acl /mosquitto/frigate/acl > /mosquitto/auth/acl 2>/dev/null \
-                || cp /mosquitto/config/acl /mosquitto/auth/acl
+              cp /mosquitto/config/acl /mosquitto/auth/acl
+              for f in /mosquitto/frigate/acl /mosquitto/tuya2mqtt/acl; do
+                if [ -f "$f" ]; then cat "$f" >> /mosquitto/auth/acl; fi
+              done
               chmod 600 /mosquitto/auth/acl
               mosquitto_passwd -b -c /mosquitto/auth/passwd homeassistant "$HOMEASSISTANT_PASSWORD"
               mosquitto_passwd -b /mosquitto/auth/passwd zigbee2mqtt "$ZIGBEE2MQTT_PASSWORD"
               if [ -n "$FRIGATE_PASSWORD" ]; then
                 mosquitto_passwd -b /mosquitto/auth/passwd frigate "$FRIGATE_PASSWORD"
+              fi
+              if [ -n "$TUYA2MQTT_PASSWORD" ]; then
+                mosquitto_passwd -b /mosquitto/auth/passwd tuya2mqtt "$TUYA2MQTT_PASSWORD"
               fi
           env:
             - name: HOMEASSISTANT_PASSWORD
@@ -54,6 +60,12 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: mqtt-frigate
+                  key: password
+                  optional: true
+            - name: TUYA2MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-tuya2mqtt
                   key: password
                   optional: true
           resources:
@@ -74,6 +86,8 @@ spec:
               subPath: acl
             - name: frigate
               mountPath: /mosquitto/frigate
+            - name: tuya2mqtt
+              mountPath: /mosquitto/tuya2mqtt
             - name: auth
               mountPath: /mosquitto/auth
             - name: tmp
@@ -116,6 +130,10 @@ spec:
         - name: frigate
           configMap:
             name: mosquitto-frigate
+            optional: true
+        - name: tuya2mqtt
+          configMap:
+            name: mosquitto-tuya2mqtt
             optional: true
         - name: auth
           emptyDir:

@@ -67,3 +67,28 @@ tasks:
           rm -rf "$dir"
           echo "home-assistant manifests ok: ${extra:-default}"
         done
+      - |
+        set -euo pipefail
+        dir=$(mktemp -d ./.kcheck.XXXXXX)
+        trap 'rm -rf "$dir"' EXIT
+        base=../kustomize/home-assistant/resources/home-assistant
+        printf '%s\n' \
+          'resources:' '  - ../kustomize/home-assistant/install' \
+          'components:' \
+          "  - $base" "  - $base/mosquitto" "  - $base/mosquitto/frigate" \
+          "  - $base/mosquitto/tuya2mqtt" "  - $base/tuya2mqtt" "  - $base/tuya2mqtt/prometheus" \
+          > "$dir/kustomization.yaml"
+        out=$(kubectl kustomize "$dir")
+        dep='select(.kind == "Deployment" and .metadata.name == "tuya2mqtt")'
+        [ "$(echo "$out" | yq "$dep | .spec.strategy.type")" = "Recreate" ]
+        [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem")" = "true" ]
+        [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation")" = "false" ]
+        [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].securityContext.capabilities.drop[0]")" = "ALL" ]
+        [ "$(echo "$out" | yq "$dep | .spec.template.spec.containers[0].ports[0].containerPort")" = "9464" ]
+        echo "$out" | yq "$dep | .spec.template.spec.containers[0].image" | grep -q '@sha256:'
+        mq='select(.kind == "Deployment" and .metadata.name == "mosquitto")'
+        [ "$(echo "$out" | yq "$mq | .spec.template.metadata.annotations | keys | length")" = "2" ]
+        echo "$out" | yq "$mq | .spec.template.spec.initContainers[0].command[2]" | grep -q 'tuya2mqtt'
+        [ "$(echo "$out" | yq -N 'select(.kind == "ServiceMonitor") | .metadata.name')" = "tuya2mqtt" ]
+        rm -rf "$dir"
+        echo "tuya2mqtt manifests ok"

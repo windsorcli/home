@@ -9,6 +9,5 @@ patches:
       name: mosquitto
     patch: |-
       - op: add
-        path: /spec/template/metadata/annotations
-        value:
-          home.windsorcli.dev/mqtt-clients: frigate
+        path: /spec/template/metadata/annotations/home.windsorcli.dev~1mqtt-clients-frigate
+        value: frigate

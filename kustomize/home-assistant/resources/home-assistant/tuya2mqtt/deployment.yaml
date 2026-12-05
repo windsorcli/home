@@ -1,0 +1,89 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tuya2mqtt
+  namespace: home-assistant
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tuya2mqtt
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tuya2mqtt
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tuya2mqtt
+          # artifact: type=image name=ghcr.io/windsorcli/tuya2mqtt
+          image: ghcr.io/windsorcli/tuya2mqtt:v0.1.1@sha256:0c0b89c6f32d2ed6cae20c7c768172296aa065e10942ff732e12911ac61139b2
+          args:
+            - --config
+            - /run/config/tuya2mqtt.yaml
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            exec:
+              command: [python3, -m, tuya2mqtt, health, --live]
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            exec:
+              command: [python3, -m, tuya2mqtt, health, --live]
+            periodSeconds: 30
+          readinessProbe:
+            exec:
+              command: [python3, -m, tuya2mqtt, health, --ready]
+            periodSeconds: 30
+          volumeMounts:
+            - name: config
+              mountPath: /run/config
+              readOnly: true
+            - name: devices
+              mountPath: /run/secrets/devices
+              readOnly: true
+            - name: mqtt
+              mountPath: /run/secrets/mqtt
+              readOnly: true
+            - name: profiles
+              mountPath: /run/profiles
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: tuya2mqtt-config
+        - name: devices
+          secret:
+            secretName: tuya2mqtt-devices
+        - name: mqtt
+          secret:
+            secretName: mqtt-tuya2mqtt
+        - name: profiles
+          secret:
+            secretName: tuya2mqtt-profiles
+            optional: true
+        - name: tmp
+          emptyDir:
+            medium: Memory
