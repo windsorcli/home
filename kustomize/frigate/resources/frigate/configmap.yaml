@@ -1,0 +1,17 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frigate
+  namespace: frigate
+data:
+  config.yml: |
+    mqtt:
+      enabled: true
+      host: ${frigate_mqtt_host}
+      port: ${frigate_mqtt_port}
+      user: ${frigate_mqtt_user}
+      password: "{FRIGATE_MQTT_PASSWORD}"
+    ffmpeg:
+      hwaccel_args: preset-vaapi
+    cameras: {}

@@ -2,11 +2,13 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-frigate
-  description: Frigate camera recorder (placeholder, opt-in)
+  description: Frigate camera recorder (opt-in)
 
 when: frigate.enabled == true
 
 requires:
+  - when: home_assistant.enabled != true
+    message: Frigate publishes events to the Mosquitto broker that the Home Assistant facet deploys. Set home_assistant.enabled to true, or set frigate.enabled to false.
   - paths:
       - dns.private_domain
     message: Frigate publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
@@ -18,3 +20,50 @@ requires:
 config:
   - name: frigate_gateway
     value: "${frigate.gateway ?? 'internal'}"
+  # The one place that names the MQTT broker. The workload reads only these values.
+  - name: mqtt_effective
+    value:
+      host: mosquitto.home-assistant.svc
+      port: 1883
+      user: frigate
+      credentials_secret: mqtt-frigate
+
+# Flux
+# =============================================================================
+# Core installs before home, so the csi, gateway, and devices layers exist when this applies.
+# Frigate needs devices.enabled and devices.gpu.drivers with intel in core.
+flux:
+  - name: frigate
+    path: frigate
+    resources:
+      - components:
+          - common
+          - frigate
+          - "${frigate.storage_class == 'single' ? 'storage/single' : ''}"
+          - "${frigate.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        timeout: 10m
+        interval: 5m
+        substitutions:
+          frigate_mqtt_host: ${mqtt_effective.host}
+          frigate_mqtt_port: ${mqtt_effective.port}
+          frigate_mqtt_user: ${mqtt_effective.user}
+          frigate_mqtt_secret: ${mqtt_effective.credentials_secret}
+      - name: routes
+        components:
+          - gateway
+        substitutions:
+          frigate_domain: ${dns.private_domain}
+
+  # The MQTT password, from the user's value or the one the Home Assistant facet generates.
+  - name: frigate
+    when: (home_assistant.mqtt.frigate_password ?? '') != ''
+    secrets:
+      mqtt-frigate:
+        data:
+          password: ${home_assistant.mqtt.frigate_password}
+  - name: frigate
+    when: (home_assistant.mqtt.frigate_password ?? '') == ''
+    secrets:
+      mqtt-frigate:
+        data:
+          password: ${terraform_output('frigate-mqtt-password', 'value')}
