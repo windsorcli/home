@@ -27,17 +27,15 @@ flux:
   - name: immich
     path: immich
     install:
-      timeout: 5m
+      components:
+        - immich
+        - "${immich.storage_class == 'single' ? 'storage/single' : ''}"
+        - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+      timeout: 15m
       interval: 5m
     resources:
-      - components:
-          - immich
-          - "${immich.storage_class == 'single' ? 'storage/single' : ''}"
-          - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
-        timeout: 15m
-        interval: 5m
       - name: routes
         components:
-          - immich/gateway
+          - gateway
         substitutions:
           immich_domain: ${dns.private_domain}
