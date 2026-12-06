@@ -11,7 +11,7 @@ spec:
       namespace: system-gateway
       sectionName: web-https
   hostnames:
-    - frigate.${frigate_domain}
+    - ${frigate_hostname}
   rules:
     - backendRefs:
         - kind: Service

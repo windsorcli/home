@@ -16,6 +16,8 @@ requires:
     message: frigate.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove frigate.storage_class.
   - when: (frigate.gateway ?? 'internal') == 'external' || (frigate.gateway ?? 'internal') == 'both'
     message: frigate.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set frigate.gateway to internal, or remove it.
+  - when: (frigate.hostname ?? '') != '' && !(frigate.hostname endsWith ('.' + dns.private_domain))
+    message: frigate.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove frigate.hostname.
 
 config:
   - name: frigate_gateway
@@ -47,12 +49,15 @@ flux:
         frigate_mqtt_port: ${mqtt_effective.port}
         frigate_mqtt_user: ${mqtt_effective.user}
         frigate_mqtt_secret: ${mqtt_effective.credentials_secret}
+        frigate_config_size: ${frigate.config_size ?? '1Gi'}
+        frigate_media_size: ${frigate.media_size ?? '50Gi'}
+        frigate_node_selector: '${replace(toJSON(frigate.node_selector ?? {}), "\n", "")}'
     resources:
       - name: routes
         components:
           - gateway
         substitutions:
-          frigate_domain: ${dns.private_domain}
+          frigate_hostname: ${frigate.hostname ?? ('frigate.' + dns.private_domain)}
 
   # The MQTT password, from the user's value or the one the Home Assistant facet generates.
   - name: frigate

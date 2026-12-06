@@ -54,8 +54,7 @@ cases:
         private_domain: home.example.com
       frigate:
         enabled: true
-        node_selector:
-          disk: ssd
+        cpu_limit: 2
     expectError: true
 
   - name: fails composition without dns.private_domain
@@ -226,6 +225,127 @@ cases:
               frigate_mqtt_user: frigate
               frigate_mqtt_secret: mqtt-frigate
 
+  - name: sizes the volumes with the defaults
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+    expect:
+      flux:
+        - name: frigate
+          install:
+            substitutions:
+              frigate_config_size: 1Gi
+              frigate_media_size: 50Gi
+
+  - name: sizes the volumes from frigate size keys
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        config_size: 2Gi
+        media_size: 1Ti
+    expect:
+      flux:
+        - name: frigate
+          install:
+            substitutions:
+              frigate_config_size: 2Gi
+              frigate_media_size: 1Ti
+
+  - name: rejects a frigate.media_size that is not a quantity
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        media_size: big
+    expectError: true
+
+  - name: routes under the default frigate hostname with no node selector
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+    expect:
+      flux:
+        - name: frigate
+          install:
+            substitutions:
+              frigate_node_selector: '{}'
+          resources:
+            - name: routes
+              substitutions:
+                frigate_hostname: frigate.home.example.com
+
+  - name: routes under a frigate.hostname override
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        hostname: cameras.home.example.com
+    expect:
+      flux:
+        - name: frigate
+          resources:
+            - name: routes
+              substitutions:
+                frigate_hostname: cameras.home.example.com
+
+  - name: rejects a frigate.hostname that is not a hostname
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        hostname: Cameras
+    expectError: true
+
+  - name: fails composition for a frigate.hostname outside the private domain
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        hostname: cameras.other.io
+    expectError: true
+
+  - name: passes the node selector to the workload
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        node_selector:
+          disk: ssd
+          zone: a
+    expect:
+      flux:
+        - name: frigate
+          install:
+            substitutions:
+              frigate_node_selector: '{  "disk": "ssd",  "zone": "a"}'
+
   - name: adds the single storage class to each volume
     values:
       home_assistant:
@@ -279,7 +399,7 @@ cases:
               components:
                 - gateway
               substitutions:
-                frigate_domain: home.example.com
+                frigate_hostname: frigate.home.example.com
 
   - name: deploys nothing when frigate is disabled
     values:
