@@ -47,6 +47,8 @@ flux:
         frigate_mqtt_port: ${mqtt_effective.port}
         frigate_mqtt_user: ${mqtt_effective.user}
         frigate_mqtt_secret: ${mqtt_effective.credentials_secret}
+        frigate_config_size: ${frigate.config_size ?? '1Gi'}
+        frigate_media_size: ${frigate.media_size ?? '200Gi'}
     resources:
       - name: routes
         components:

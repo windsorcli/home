@@ -246,4 +246,12 @@ properties:
           - single
           - replicated
         description: StorageClass for each Frigate volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+      config_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size of the Frigate config volume, as a Kubernetes quantity such as 2Gi. Unset uses 1Gi.
+      media_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size of the Frigate recordings volume, as a Kubernetes quantity such as 1Ti. Unset uses 200Gi.
     additionalProperties: false
