@@ -240,7 +240,7 @@ cases:
           install:
             substitutions:
               frigate_config_size: 1Gi
-              frigate_media_size: 200Gi
+              frigate_media_size: 50Gi
 
   - name: sizes the volumes from frigate size keys
     values:

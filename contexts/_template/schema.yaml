@@ -253,5 +253,5 @@ properties:
       media_size:
         type: string
         pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size of the Frigate recordings volume, as a Kubernetes quantity such as 1Ti. Unset uses 200Gi.
+        description: Size of the Frigate recordings volume, as a Kubernetes quantity such as 1Ti. Unset uses 50Gi.
     additionalProperties: false
