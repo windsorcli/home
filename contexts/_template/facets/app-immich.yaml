@@ -12,6 +12,8 @@ requires:
     message: Immich publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
   - when: (immich.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: immich.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove immich.storage_class.
+  - when: (immich.hostname ?? '') != '' && !(immich.hostname endsWith ('.' + dns.private_domain))
+    message: immich.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove immich.hostname.
   - when: (immich.gateway ?? 'internal') == 'external' || (immich.gateway ?? 'internal') == 'both'
     message: immich.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set immich.gateway to internal, or remove it.
 
@@ -43,5 +45,4 @@ flux:
         components:
           - gateway
         substitutions:
-          immich_domain: ${dns.private_domain}
-          immich_subdomain: ${immich.subdomain ?? 'immich'}
+          immich_hostname: ${immich.hostname ?? ('immich.' + dns.private_domain)}

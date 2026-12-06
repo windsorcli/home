@@ -10,7 +10,7 @@ spec:
       namespace: system-gateway
       sectionName: web-https
   hostnames:
-    - ${immich_subdomain:=immich}.${immich_domain}
+    - ${immich_hostname}
   rules:
     - backendRefs:
         - kind: Service

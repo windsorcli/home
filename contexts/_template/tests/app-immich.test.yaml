@@ -32,8 +32,7 @@ cases:
               components:
                 - gateway
               substitutions:
-                immich_domain: home.example.com
-                immich_subdomain: immich
+                immich_hostname: immich.home.example.com
 
   - name: omits the workloads when immich is disabled
     values:
@@ -139,28 +138,37 @@ cases:
         library_size: big
     expectError: true
 
-  - name: routes under an immich.subdomain override
+  - name: routes under an immich.hostname override
     values:
       dns:
         private_domain: home.example.com
       immich:
         enabled: true
-        subdomain: photos
+        hostname: photos.home.example.com
     expect:
       flux:
         - name: immich
           resources:
             - name: routes
               substitutions:
-                immich_subdomain: photos
+                immich_hostname: photos.home.example.com
 
-  - name: rejects an immich.subdomain that is not a DNS label
+  - name: rejects an immich.hostname that is not a hostname
     values:
       dns:
         private_domain: home.example.com
       immich:
         enabled: true
-        subdomain: Photos.Home
+        hostname: Photos
+    expectError: true
+
+  - name: fails composition for an immich.hostname outside the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        hostname: photos.other.io
     expectError: true
 
   - name: passes the node selector to the workloads and database
