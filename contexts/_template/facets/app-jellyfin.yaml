@@ -27,17 +27,15 @@ flux:
   - name: jellyfin
     path: jellyfin
     install:
-      timeout: 5m
+      components:
+        - jellyfin
+        - "${jellyfin.storage_class == 'single' ? 'storage/single' : ''}"
+        - "${jellyfin.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+      timeout: 10m
       interval: 5m
     resources:
-      - components:
-          - jellyfin
-          - "${jellyfin.storage_class == 'single' ? 'storage/single' : ''}"
-          - "${jellyfin.storage_class == 'replicated' ? 'storage/replicated' : ''}"
-        timeout: 10m
-        interval: 5m
       - name: routes
         components:
-          - jellyfin/gateway
+          - gateway
         substitutions:
           jellyfin_domain: ${dns.private_domain}

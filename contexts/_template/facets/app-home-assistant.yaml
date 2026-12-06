@@ -79,35 +79,33 @@ flux:
   - name: home-assistant
     path: home-assistant
     install:
-      timeout: 5m
+      components:
+        - home-assistant
+        - home-assistant/mosquitto
+        - home-assistant/zigbee2mqtt
+        - "${frigate.enabled == true ? 'home-assistant/mosquitto/frigate' : ''}"
+        - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/mosquitto/tuya2mqtt' : ''}"
+        - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/tuya2mqtt' : ''}"
+        - "${home_assistant.tuya2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/tuya2mqtt/prometheus' : ''}"
+        - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
+        - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        - "${len(home_assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
+        - "${home_assistant.config.enabled == true ? 'home-assistant/config' : ''}"
+        - "${home_assistant.zigbee2mqtt.config.enabled == true ? 'home-assistant/zigbee2mqtt/config' : ''}"
+      timeout: 10m
       interval: 5m
+      substitutions:
+        home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
+        tuya2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
+        tuya2mqtt_device_egress: "${'[' + join(map(home_assistant.tuya2mqtt.devices ?? [], '{\"ipBlock\":{\"cidr\":\"' + #.ip + '/32\"}}'), ',') + ']'}"
+        home_assistant_config_checksum: "${home_assistant.config.checksum ?? ''}"
+        zigbee2mqtt_config_checksum: "${home_assistant.zigbee2mqtt.config.checksum ?? ''}"
+        home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
     resources:
-      - components:
-          - home-assistant
-          - home-assistant/mosquitto
-          - home-assistant/zigbee2mqtt
-          - "${frigate.enabled == true ? 'home-assistant/mosquitto/frigate' : ''}"
-          - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/mosquitto/tuya2mqtt' : ''}"
-          - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/tuya2mqtt' : ''}"
-          - "${home_assistant.tuya2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/tuya2mqtt/prometheus' : ''}"
-          - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
-          - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
-          - "${len(home_assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
-          - "${home_assistant.config.enabled == true ? 'home-assistant/config' : ''}"
-          - "${home_assistant.zigbee2mqtt.config.enabled == true ? 'home-assistant/zigbee2mqtt/config' : ''}"
-        timeout: 10m
-        interval: 5m
-        substitutions:
-          home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
-          tuya2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
-          tuya2mqtt_device_egress: "${'[' + join(map(home_assistant.tuya2mqtt.devices ?? [], '{\"ipBlock\":{\"cidr\":\"' + #.ip + '/32\"}}'), ',') + ']'}"
-          home_assistant_config_checksum: "${home_assistant.config.checksum ?? ''}"
-          zigbee2mqtt_config_checksum: "${home_assistant.zigbee2mqtt.config.checksum ?? ''}"
-          home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
       - name: routes
         components:
-          - home-assistant/gateway
-          - "${(home_assistant.domain ?? '') not in ['', 'home-assistant.' + dns.private_domain] ? 'home-assistant/gateway/domain' : ''}"
+          - gateway
+          - "${(home_assistant.domain ?? '') not in ['', 'home-assistant.' + dns.private_domain] ? 'gateway/domain' : ''}"
         substitutions:
           home_assistant_domain: ${dns.private_domain}
           home_assistant_host: ${home_assistant.domain ?? ''}

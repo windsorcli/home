@@ -237,7 +237,7 @@ cases:
         gateway: external
     expectError: true
 
-  - name: deploys the three workloads on the resources layer
+  - name: deploys the three workloads in the install tier
     values:
       dns:
         private_domain: home.example.com
@@ -248,15 +248,12 @@ cases:
         - name: home-assistant
           path: home-assistant
           install:
-            timeout: 5m
+            timeout: 10m
             interval: 5m
-          resources:
-            - timeout: 10m
-              interval: 5m
-              components:
-                - home-assistant
-                - home-assistant/mosquitto
-                - home-assistant/zigbee2mqtt
+            components:
+              - home-assistant
+              - home-assistant/mosquitto
+              - home-assistant/zigbee2mqtt
 
   - name: adds the single storage class to each volume
     values:
@@ -268,12 +265,12 @@ cases:
     expect:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant
-                - home-assistant/mosquitto
-                - home-assistant/zigbee2mqtt
-                - storage/single
+          install:
+            components:
+              - home-assistant
+              - home-assistant/mosquitto
+              - home-assistant/zigbee2mqtt
+              - storage/single
 
   - name: adds the replicated storage class to each volume
     values:
@@ -288,12 +285,12 @@ cases:
     expect:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant
-                - home-assistant/mosquitto
-                - home-assistant/zigbee2mqtt
-                - storage/replicated
+          install:
+            components:
+              - home-assistant
+              - home-assistant/mosquitto
+              - home-assistant/zigbee2mqtt
+              - storage/replicated
 
   - name: publishes the routes under the private domain
     values:
@@ -307,7 +304,7 @@ cases:
           resources:
             - name: routes
               components:
-                - home-assistant/gateway
+                - gateway
               substitutions:
                 home_assistant_domain: home.example.com
 
@@ -448,12 +445,12 @@ cases:
       flux:
         - name: home-assistant
           path: home-assistant
-          resources:
-            - components:
-                - home-assistant
-                - home-assistant/mosquitto
-                - home-assistant/zigbee2mqtt
-                - home-assistant/mosquitto/frigate
+          install:
+            components:
+              - home-assistant
+              - home-assistant/mosquitto
+              - home-assistant/zigbee2mqtt
+              - home-assistant/mosquitto/frigate
         - name: home-assistant
           secrets:
             mqtt-frigate:
@@ -505,15 +502,15 @@ cases:
       flux:
         - name: home-assistant
           path: home-assistant
-          resources:
-            - timeout: 10m
-              interval: 5m
-              components:
-                - home-assistant
-                - home-assistant/mosquitto
-                - home-assistant/zigbee2mqtt
-              substitutions:
-                home_assistant_trusted_proxies: 10.244.0.0/16
+          install:
+            timeout: 10m
+            interval: 5m
+            components:
+              - home-assistant
+              - home-assistant/mosquitto
+              - home-assistant/zigbee2mqtt
+            substitutions:
+              home_assistant_trusted_proxies: 10.244.0.0/16
 
   - name: joins the configured trusted proxies
     values:
@@ -528,15 +525,15 @@ cases:
       flux:
         - name: home-assistant
           path: home-assistant
-          resources:
-            - timeout: 10m
-              interval: 5m
-              components:
-                - home-assistant
-                - home-assistant/mosquitto
-                - home-assistant/zigbee2mqtt
-              substitutions:
-                home_assistant_trusted_proxies: 10.42.0.0/16, 192.168.1.5
+          install:
+            timeout: 10m
+            interval: 5m
+            components:
+              - home-assistant
+              - home-assistant/mosquitto
+              - home-assistant/zigbee2mqtt
+            substitutions:
+              home_assistant_trusted_proxies: 10.42.0.0/16, 192.168.1.5
 
   - name: passes the secret ttl and rotation to each generated secret
     values:
@@ -574,8 +571,8 @@ cases:
           resources:
             - name: routes
               components:
-                - home-assistant/gateway
-                - home-assistant/gateway/domain
+                - gateway
+                - gateway/domain
               substitutions:
                 home_assistant_domain: home.example.com
                 home_assistant_host: home.example.com
@@ -593,7 +590,7 @@ cases:
           resources:
             - name: routes
               components:
-                - home-assistant/gateway/domain
+                - gateway/domain
               substitutions:
                 home_assistant_host: ha.home.example.com
 
@@ -609,14 +606,14 @@ cases:
           resources:
             - name: routes
               components:
-                - home-assistant/gateway
+                - gateway
     exclude:
       flux:
         - name: home-assistant
           resources:
             - name: routes
               components:
-                - home-assistant/gateway/domain
+                - gateway/domain
 
   - name: adds no host when home_assistant.domain is the default host name
     values:
@@ -631,7 +628,7 @@ cases:
           resources:
             - name: routes
               components:
-                - home-assistant/gateway/domain
+                - gateway/domain
 
   - name: rejects a home_assistant.domain outside the private domain
     values:
@@ -665,14 +662,14 @@ cases:
     expect:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant
-                - home-assistant/mosquitto
-                - home-assistant/zigbee2mqtt
-                - home-assistant/custom-components
-              substitutions:
-                home_assistant_custom_components: make-all/tuya-local@2026.11.2 example/other-integration@v1.0.0
+          install:
+            components:
+              - home-assistant
+              - home-assistant/mosquitto
+              - home-assistant/zigbee2mqtt
+              - home-assistant/custom-components
+            substitutions:
+              home_assistant_custom_components: make-all/tuya-local@2026.11.2 example/other-integration@v1.0.0
 
   - name: adds no custom components init container when the list is unset
     values:
@@ -683,9 +680,9 @@ cases:
     exclude:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/custom-components
+          install:
+            components:
+              - home-assistant/custom-components
 
   - name: adds no custom components init container when the list is empty
     values:
@@ -697,9 +694,9 @@ cases:
     exclude:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/custom-components
+          install:
+            components:
+              - home-assistant/custom-components
 
   - name: rejects a custom component without a version
     values:
@@ -746,11 +743,11 @@ cases:
     expect:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/custom-components
-              substitutions:
-                home_assistant_custom_components: make-all/tuya-local@2026.11.2#cb9885c448ebff3697815f29ffa70e92959d8ace279a5471e84365f218c6076f
+          install:
+            components:
+              - home-assistant/custom-components
+            substitutions:
+              home_assistant_custom_components: make-all/tuya-local@2026.11.2#cb9885c448ebff3697815f29ffa70e92959d8ace279a5471e84365f218c6076f
 
   - name: rejects a custom component sha256 that is not a hex digest
     values:
@@ -785,14 +782,14 @@ cases:
     expect:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/mosquitto/tuya2mqtt
-                - home-assistant/tuya2mqtt
-                - home-assistant/tuya2mqtt/prometheus
-              substitutions:
-                tuya2mqtt_metrics_enabled: "true"
-                tuya2mqtt_device_egress: '[{"ipBlock":{"cidr":"192.168.50.21/32"}}]'
+          install:
+            components:
+              - home-assistant/mosquitto/tuya2mqtt
+              - home-assistant/tuya2mqtt
+              - home-assistant/tuya2mqtt/prometheus
+            substitutions:
+              tuya2mqtt_metrics_enabled: "true"
+              tuya2mqtt_device_egress: '[{"ipBlock":{"cidr":"192.168.50.21/32"}}]'
 
   - name: leaves out the tuya2mqtt metrics component when telemetry.metrics.enabled is false
     values:
@@ -813,15 +810,15 @@ cases:
     expect:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/tuya2mqtt
+          install:
+            components:
+              - home-assistant/tuya2mqtt
     exclude:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/tuya2mqtt/prometheus
+          install:
+            components:
+              - home-assistant/tuya2mqtt/prometheus
 
   - name: leaves out the tuya2mqtt components when home_assistant.tuya2mqtt.enabled is unset
     values:
@@ -832,11 +829,11 @@ cases:
     exclude:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/tuya2mqtt
-                - home-assistant/mosquitto/tuya2mqtt
-                - home-assistant/tuya2mqtt/prometheus
+          install:
+            components:
+              - home-assistant/tuya2mqtt
+              - home-assistant/mosquitto/tuya2mqtt
+              - home-assistant/tuya2mqtt/prometheus
 
   - name: rejects home_assistant.tuya2mqtt.enabled with no devices
     values:
@@ -891,11 +888,11 @@ cases:
     expect:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/config
-              substitutions:
-                home_assistant_config_checksum: abc123
+          install:
+            components:
+              - home-assistant/config
+            substitutions:
+              home_assistant_config_checksum: abc123
 
   - name: adds no user Home Assistant config when unset
     values:
@@ -906,10 +903,10 @@ cases:
     exclude:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/config
-                - home-assistant/zigbee2mqtt/config
+          install:
+            components:
+              - home-assistant/config
+              - home-assistant/zigbee2mqtt/config
 
   - name: adds no user Home Assistant config when disabled
     values:
@@ -923,9 +920,9 @@ cases:
     exclude:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/config
+          install:
+            components:
+              - home-assistant/config
 
   - name: merges the user Zigbee2MQTT config when enabled
     values:
@@ -940,12 +937,12 @@ cases:
     expect:
       flux:
         - name: home-assistant
-          resources:
-            - components:
-                - home-assistant/zigbee2mqtt
-                - home-assistant/zigbee2mqtt/config
-              substitutions:
-                zigbee2mqtt_config_checksum: def456
+          install:
+            components:
+              - home-assistant/zigbee2mqtt
+              - home-assistant/zigbee2mqtt/config
+            substitutions:
+              zigbee2mqtt_config_checksum: def456
 
   - name: rejects an unknown key in home_assistant.config
     values:
