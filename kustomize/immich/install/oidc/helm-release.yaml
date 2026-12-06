@@ -1,0 +1,58 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: immich
+  namespace: immich
+spec:
+  values:
+    server:
+      defaultPodOptions:
+        labels:
+          use-custom-ca: "true"
+      controllers:
+        main:
+          initContainers:
+            render-config:
+              image:
+                repository: alpine/k8s
+                # renovate: datasource=docker depName=kubectl package=alpine/k8s
+                tag: 1.37.0@sha256:b421c2e9419edb98db39b6ab641669f4db7bb2acf354f22450c6b7e7176d1ff4
+              command:
+                - /bin/sh
+                - -c
+                - jq --rawfile s /secret/client-secret '.oauth.clientSecret = ($s | rtrimstr("\n"))' /template/immich-config.json > /out/immich-config.json
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+          containers:
+            main:
+              env:
+                IMMICH_CONFIG_FILE: /oidc/immich-config.json
+                NODE_EXTRA_CA_CERTS: /usr/local/share/ca-certificates/ca.crt
+      persistence:
+        oidc-template:
+          type: configMap
+          name: immich-oidc-config
+          advancedMounts:
+            main:
+              render-config:
+                - path: /template
+        oidc-secret:
+          type: secret
+          name: immich-oidc
+          advancedMounts:
+            main:
+              render-config:
+                - path: /secret
+        oidc-config:
+          type: emptyDir
+          medium: Memory
+          advancedMounts:
+            main:
+              render-config:
+                - path: /out
+              main:
+                - path: /oidc

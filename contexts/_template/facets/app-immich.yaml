@@ -16,6 +16,14 @@ requires:
     message: immich.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove immich.hostname.
   - when: (immich.gateway ?? 'internal') == 'external' || (immich.gateway ?? 'internal') == 'both'
     message: immich.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set immich.gateway to internal, or remove it.
+  - when: immich.oidc.enabled == true && identity.enabled != true
+    message: immich.oidc.enabled is true, but identity is off. Set identity.enabled to true, or set immich.oidc.enabled to false.
+  - when: immich.oidc.enabled == true && (identity.driver ?? 'keycloak') == 'oidc' && (identity.oidc.issuer ?? '') == ''
+    message: immich.oidc.enabled is true, but identity.oidc.issuer is empty. Set the issuer of your provider.
+  - when: immich.oidc.enabled == true && (identity.driver ?? 'keycloak') == 'oidc' && (immich.oidc.client_secret ?? '') == ''
+    message: immich.oidc.enabled is true with identity.driver oidc, but immich.oidc.client_secret is empty. Register the client at your provider and set its secret.
+  - when: (identity.driver ?? 'keycloak') == 'keycloak' && (immich.oidc.client_secret ?? '') != ''
+    message: immich.oidc.client_secret is set, but core Keycloak generates the secret. Remove immich.oidc.client_secret.
 
 config:
   - name: immich_gateway
@@ -33,6 +41,7 @@ flux:
         - immich
         - "${immich.storage_class == 'single' ? 'storage/single' : ''}"
         - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        - "${immich.oidc.enabled == true ? 'oidc' : ''}"
       timeout: 15m
       interval: 5m
       substitutions:
@@ -40,9 +49,35 @@ flux:
         immich_model_cache_size: ${immich.model_cache_size ?? '5Gi'}
         immich_database_size: ${immich.database_size ?? '5Gi'}
         immich_node_selector: '${replace(toJSON(immich.node_selector ?? {}), "\n", "")}'
+        immich_oidc_issuer: ${identity_client.issuer ?? ''}
     resources:
       - name: routes
         components:
           - gateway
         substitutions:
           immich_hostname: ${immich.hostname ?? ('immich.' + dns.private_domain)}
+
+  # The client registration runs without dependsOn: the immich pod waits for its Secret.
+  - name: immich-oidc-client
+    when: immich.oidc.enabled == true && (identity.driver ?? 'keycloak') == 'keycloak'
+    path: oidc-client
+    install:
+      components:
+        - keycloak
+      timeout: 10m
+      interval: 1m
+      substitutions:
+        oidc_client_id: immich
+        oidc_client_namespace: immich
+        oidc_client_realm: ${identity_client.realm}
+        oidc_client_secret_name: immich-oidc
+        oidc_client_redirect_uris: https://${immich.hostname ?? ('immich.' + dns.private_domain)}/auth/login,https://${immich.hostname ?? ('immich.' + dns.private_domain)}/user-settings,app.immich:///oauth-callback
+        keycloak_admin_secret: ${identity_client.keycloak_admin_secret}
+
+  # The client secret of the external provider.
+  - name: immich
+    when: immich.oidc.enabled == true && (identity.driver ?? 'keycloak') == 'oidc'
+    secrets:
+      immich-oidc:
+        data:
+          client-secret: ${immich.oidc.client_secret}

@@ -245,6 +245,18 @@ properties:
         type: string
         pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
         description: Hostname of the Immich route. It must end in dns.private_domain. Unset uses immich.<dns.private_domain>.
+      oidc:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Register the immich OIDC client and turn on SSO sign-in. It needs identity.enabled in core. The local password login stays. Immich then reads its settings from a file, so the web UI cannot change them.
+          client_secret:
+            type: string
+            sensitive: true
+            description: Secret of the immich client at your provider. Set it only when identity.driver is oidc. With the keycloak driver, core Keycloak generates the secret.
+        additionalProperties: false
     additionalProperties: false
 
   frigate:

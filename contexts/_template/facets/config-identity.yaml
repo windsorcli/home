@@ -1,0 +1,27 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: identity-client
+  description: Resolves the realm and issuers that the OIDC clients of the home apps use
+
+when: identity.enabled == true
+
+config:
+  - name: identity_client
+    value:
+      realm: "${identity.keycloak.realm ?? 'platform'}"
+      # Core creates keycloak-bootstrap-admin with an admin password, which dev sets by default.
+      keycloak_admin_secret: >-
+        ${(identity.keycloak.admin.password ?? '') != '' || dev == true
+          ? 'keycloak-bootstrap-admin' : 'keycloak-initial-admin'}
+      # identity.oidc.issuer with the oidc driver. Else https://keycloak.<dns.private_domain>, unless identity.keycloak.hostname is set.
+      issuer: >-
+        ${(identity.driver ?? 'keycloak') == 'oidc' ? (identity.oidc.issuer ?? '') :
+        (((identity.keycloak.hostname ?? '') == '' ?
+        ('https://keycloak.' + (dns.private_domain ?? '')) :
+        identity.keycloak.hostname) +
+        '/realms/' + (identity.keycloak.realm ?? 'platform'))}
+      # Keycloak cluster Service, because the external URL does not resolve in the cluster.
+      backchannel_issuer: >-
+        ${(identity.driver ?? 'keycloak') == 'oidc' ? (identity.oidc.issuer ?? '') :
+        ('http://keycloak-service.system-identity:8080/realms/' + (identity.keycloak.realm ?? 'platform'))}
