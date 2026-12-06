@@ -2,7 +2,7 @@
 # The facet deploys the workload, its GPU request, its internal route, and its volumes.
 
 cases:
-  - name: deploys the workload on the resources layer
+  - name: deploys the workload in the install tier
     values:
       dns:
         private_domain: home.example.com
@@ -13,13 +13,10 @@ cases:
         - name: jellyfin
           path: jellyfin
           install:
-            timeout: 5m
+            timeout: 10m
             interval: 5m
-          resources:
-            - timeout: 10m
-              interval: 5m
-              components:
-                - jellyfin
+            components:
+              - jellyfin
 
   - name: adds the single storage class to each volume
     values:
@@ -31,10 +28,10 @@ cases:
     expect:
       flux:
         - name: jellyfin
-          resources:
-            - components:
-                - jellyfin
-                - storage/single
+          install:
+            components:
+              - jellyfin
+              - storage/single
 
   - name: adds the replicated storage class to each volume
     values:
@@ -49,10 +46,10 @@ cases:
     expect:
       flux:
         - name: jellyfin
-          resources:
-            - components:
-                - jellyfin
-                - storage/replicated
+          install:
+            components:
+              - jellyfin
+              - storage/replicated
 
   - name: publishes the route under the private domain
     values:
@@ -66,7 +63,7 @@ cases:
           resources:
             - name: routes
               components:
-                - jellyfin/gateway
+                - gateway
               substitutions:
                 jellyfin_domain: home.example.com
 
