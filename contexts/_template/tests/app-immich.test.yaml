@@ -33,6 +33,7 @@ cases:
                 - gateway
               substitutions:
                 immich_domain: home.example.com
+                immich_subdomain: immich
 
   - name: omits the workloads when immich is disabled
     values:
@@ -109,6 +110,7 @@ cases:
               immich_library_size: 50Gi
               immich_model_cache_size: 5Gi
               immich_database_size: 5Gi
+              immich_node_selector: '{}'
 
   - name: sizes the volumes from immich size keys
     values:
@@ -137,6 +139,46 @@ cases:
         library_size: big
     expectError: true
 
+  - name: routes under an immich.subdomain override
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        subdomain: photos
+    expect:
+      flux:
+        - name: immich
+          resources:
+            - name: routes
+              substitutions:
+                immich_subdomain: photos
+
+  - name: rejects an immich.subdomain that is not a DNS label
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        subdomain: Photos.Home
+    expectError: true
+
+  - name: passes the node selector to the workloads and database
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        node_selector:
+          disk: ssd
+          zone: a
+    expect:
+      flux:
+        - name: immich
+          install:
+            substitutions:
+              immich_node_selector: '{  "disk": "ssd",  "zone": "a"}'
+
   - name: accepts immich.storage_class single
     values:
       dns:
@@ -160,8 +202,7 @@ cases:
         private_domain: home.example.com
       immich:
         enabled: true
-        node_selector:
-          disk: ssd
+        replicas: 2
     expectError: true
 
   - name: fails composition without dns.private_domain
