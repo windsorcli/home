@@ -36,20 +36,18 @@ flux:
   - name: frigate
     path: frigate
     install:
-      timeout: 5m
+      components:
+        - frigate
+        - "${frigate.storage_class == 'single' ? 'storage/single' : ''}"
+        - "${frigate.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+      timeout: 10m
       interval: 5m
+      substitutions:
+        frigate_mqtt_host: ${mqtt_effective.host}
+        frigate_mqtt_port: ${mqtt_effective.port}
+        frigate_mqtt_user: ${mqtt_effective.user}
+        frigate_mqtt_secret: ${mqtt_effective.credentials_secret}
     resources:
-      - components:
-          - frigate
-          - "${frigate.storage_class == 'single' ? 'storage/single' : ''}"
-          - "${frigate.storage_class == 'replicated' ? 'storage/replicated' : ''}"
-        timeout: 10m
-        interval: 5m
-        substitutions:
-          frigate_mqtt_host: ${mqtt_effective.host}
-          frigate_mqtt_port: ${mqtt_effective.port}
-          frigate_mqtt_user: ${mqtt_effective.user}
-          frigate_mqtt_secret: ${mqtt_effective.credentials_secret}
       - name: routes
         components:
           - gateway

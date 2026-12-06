@@ -216,18 +216,15 @@ cases:
         - name: frigate
           path: frigate
           install:
-            timeout: 5m
+            timeout: 10m
             interval: 5m
-          resources:
-            - timeout: 10m
-              interval: 5m
-              components:
-                - frigate
-              substitutions:
-                frigate_mqtt_host: mosquitto.home-assistant.svc
-                frigate_mqtt_port: "1883"
-                frigate_mqtt_user: frigate
-                frigate_mqtt_secret: mqtt-frigate
+            components:
+              - frigate
+            substitutions:
+              frigate_mqtt_host: mosquitto.home-assistant.svc
+              frigate_mqtt_port: "1883"
+              frigate_mqtt_user: frigate
+              frigate_mqtt_secret: mqtt-frigate
 
   - name: adds the single storage class to each volume
     values:
@@ -241,10 +238,10 @@ cases:
     expect:
       flux:
         - name: frigate
-          resources:
-            - components:
-                - frigate
-                - storage/single
+          install:
+            components:
+              - frigate
+              - storage/single
 
   - name: adds the replicated storage class to each volume
     values:
@@ -261,10 +258,10 @@ cases:
     expect:
       flux:
         - name: frigate
-          resources:
-            - components:
-                - frigate
-                - storage/replicated
+          install:
+            components:
+              - frigate
+              - storage/replicated
 
   - name: publishes the route under the private domain
     values:
