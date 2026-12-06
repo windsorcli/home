@@ -1,0 +1,52 @@
+# Merges devices.yaml and groups.yaml of the user's zigbee2mqtt-config
+# ConfigMap into configuration.yaml on the volume before Zigbee2MQTT starts.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zigbee2mqtt
+  namespace: home-assistant
+spec:
+  template:
+    metadata:
+      annotations:
+        # The init container runs only at pod start; a new checksum restarts the pod.
+        windsorcli.dev/config-checksum: "${zigbee2mqtt_config_checksum:=}"
+    spec:
+      initContainers:
+        - name: merge-config
+          # artifact: type=image name=ghcr.io/koenkk/zigbee2mqtt
+          image: ghcr.io/koenkk/zigbee2mqtt:2.14.3@sha256:fb4a6b0f6868ad1cd6a9996479802b2420e599c3463b62bbff8c8cd9a908f43a
+          command:
+            - node
+            - /merge/merge.cjs
+            - /app/data/configuration.yaml
+            - /user/devices.yaml
+            - /user/groups.yaml
+          env:
+            - name: NODE_PATH
+              value: /app/node_modules
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: merge
+              mountPath: /merge
+              readOnly: true
+            - name: user-config
+              mountPath: /user
+              readOnly: true
+      volumes:
+        - name: merge
+          configMap:
+            name: zigbee2mqtt-merge
+        - name: user-config
+          configMap:
+            name: zigbee2mqtt-config

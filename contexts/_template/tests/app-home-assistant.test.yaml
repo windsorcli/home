@@ -878,3 +878,94 @@ cases:
               key: fake-local-key-0001
               ip: "192.168.1"
     expectError: true
+
+  - name: mounts the user Home Assistant config when enabled
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+          checksum: abc123
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/config
+              substitutions:
+                home_assistant_config_checksum: abc123
+
+  - name: adds no user Home Assistant config when unset
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/config
+                - home-assistant/zigbee2mqtt/config
+
+  - name: adds no user Home Assistant config when disabled
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: false
+          checksum: abc123
+    exclude:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/config
+
+  - name: merges the user Zigbee2MQTT config when enabled
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        zigbee2mqtt:
+          config:
+            enabled: true
+            checksum: def456
+    expect:
+      flux:
+        - name: home-assistant
+          resources:
+            - components:
+                - home-assistant/zigbee2mqtt
+                - home-assistant/zigbee2mqtt/config
+              substitutions:
+                zigbee2mqtt_config_checksum: def456
+
+  - name: rejects an unknown key in home_assistant.config
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+          path: /config
+    expectError: true
+
+  - name: rejects an unknown key in home_assistant.zigbee2mqtt.config
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        zigbee2mqtt:
+          config:
+            enabled: true
+            devices: {}
+    expectError: true
