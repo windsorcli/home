@@ -1,7 +1,82 @@
 # app-immich.yaml facet tests
-# The facet takes optional storage_class and gateway keys and needs dns.private_domain for its host name.
+# The facet deploys the workloads, the vector database, the internal route, and the volumes.
 
 cases:
+  - name: deploys the workloads and database on the install layer
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+    expect:
+      flux:
+        - name: immich
+          path: immich
+          install:
+            timeout: 15m
+            interval: 5m
+            components:
+              - immich
+
+  - name: publishes the route under the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+    expect:
+      flux:
+        - name: immich
+          resources:
+            - name: routes
+              components:
+                - gateway
+              substitutions:
+                immich_hostname: immich.home.example.com
+
+  - name: omits the workloads when immich is disabled
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: false
+    exclude:
+      flux:
+        - name: immich
+
+  - name: adds the single storage class to each volume and the database
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        storage_class: single
+    expect:
+      flux:
+        - name: immich
+          install:
+            components:
+              - immich
+              - storage/single
+
+  - name: adds the replicated storage class to each volume and the database
+    values:
+      cluster:
+        storage:
+          driver: mayastor
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        storage_class: replicated
+    expect:
+      flux:
+        - name: immich
+          install:
+            components:
+              - immich
+              - storage/replicated
+
   - name: accepts immich.enabled with a private domain
     values:
       dns:
@@ -19,6 +94,98 @@ cases:
       immich:
         enabled: true
         storage_class: replicated
+
+  - name: sizes the volumes with the defaults
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+    expect:
+      flux:
+        - name: immich
+          install:
+            substitutions:
+              immich_library_size: 50Gi
+              immich_model_cache_size: 5Gi
+              immich_database_size: 5Gi
+              immich_node_selector: '{}'
+
+  - name: sizes the volumes from immich size keys
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        library_size: 2Ti
+        model_cache_size: 20Gi
+        database_size: 50Gi
+    expect:
+      flux:
+        - name: immich
+          install:
+            substitutions:
+              immich_library_size: 2Ti
+              immich_model_cache_size: 20Gi
+              immich_database_size: 50Gi
+
+  - name: rejects an immich.library_size that is not a quantity
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        library_size: big
+    expectError: true
+
+  - name: routes under an immich.hostname override
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        hostname: photos.home.example.com
+    expect:
+      flux:
+        - name: immich
+          resources:
+            - name: routes
+              substitutions:
+                immich_hostname: photos.home.example.com
+
+  - name: rejects an immich.hostname that is not a hostname
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        hostname: Photos
+    expectError: true
+
+  - name: fails composition for an immich.hostname outside the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        hostname: photos.other.io
+    expectError: true
+
+  - name: passes the node selector to the workloads and database
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        node_selector:
+          disk: ssd
+          zone: a
+    expect:
+      flux:
+        - name: immich
+          install:
+            substitutions:
+              immich_node_selector: '{  "disk": "ssd",  "zone": "a"}'
 
   - name: accepts immich.storage_class single
     values:
@@ -43,8 +210,7 @@ cases:
         private_domain: home.example.com
       immich:
         enabled: true
-        node_selector:
-          disk: ssd
+        replicas: 2
     expectError: true
 
   - name: fails composition without dns.private_domain

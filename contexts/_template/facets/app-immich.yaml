@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-immich
-  description: Immich photo library (placeholder, opt-in)
+  description: Immich photo library with a CloudNativePG vector database (opt-in)
 
 when: immich.enabled == true
 
@@ -12,9 +12,37 @@ requires:
     message: Immich publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
   - when: (immich.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: immich.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove immich.storage_class.
+  - when: (immich.hostname ?? '') != '' && !(immich.hostname endsWith ('.' + dns.private_domain))
+    message: immich.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove immich.hostname.
   - when: (immich.gateway ?? 'internal') == 'external' || (immich.gateway ?? 'internal') == 'both'
     message: immich.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set immich.gateway to internal, or remove it.
 
 config:
   - name: immich_gateway
     value: "${immich.gateway ?? 'internal'}"
+
+# Flux
+# =============================================================================
+# Core installs before home, so the csi, gateway, and database layers exist when these apply.
+# Immich needs database.postgres.enabled in core for the CloudNativePG operator.
+flux:
+  - name: immich
+    path: immich
+    install:
+      components:
+        - immich
+        - "${immich.storage_class == 'single' ? 'storage/single' : ''}"
+        - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+      timeout: 15m
+      interval: 5m
+      substitutions:
+        immich_library_size: ${immich.library_size ?? '50Gi'}
+        immich_model_cache_size: ${immich.model_cache_size ?? '5Gi'}
+        immich_database_size: ${immich.database_size ?? '5Gi'}
+        immich_node_selector: '${replace(toJSON(immich.node_selector ?? {}), "\n", "")}'
+    resources:
+      - name: routes
+        components:
+          - gateway
+        substitutions:
+          immich_hostname: ${immich.hostname ?? ('immich.' + dns.private_domain)}
