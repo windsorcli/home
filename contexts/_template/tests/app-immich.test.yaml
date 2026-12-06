@@ -106,7 +106,7 @@ cases:
         - name: immich
           install:
             substitutions:
-              immich_library_size: 500Gi
+              immich_library_size: 200Gi
               immich_model_cache_size: 10Gi
               immich_database_size: 10Gi
 

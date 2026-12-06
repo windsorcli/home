@@ -227,7 +227,7 @@ properties:
       library_size:
         type: string
         pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size of the photo library volume, as a Kubernetes quantity such as 1Ti. Unset uses 500Gi.
+        description: Size of the photo library volume, as a Kubernetes quantity such as 1Ti. Unset uses 200Gi.
       model_cache_size:
         type: string
         pattern: ^[0-9]+(Mi|Gi|Ti)$
