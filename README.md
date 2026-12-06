@@ -47,9 +47,31 @@ Home does not rebuild these layers. Each app uses them.
 - Certificates: the `pki` layer gives named issuers.
 - Names: the `dns` layer gives private zones, and the `gateway` layer gives an `internal` Gateway. Each app publishes an HTTPRoute to it.
 
-## Limits at v1
+## Limits at v0.1.0
 
-- Hardware placement is manual. A user pins an app to the node that has its device, such as a Zigbee dongle or a camera decoder, with a node selector.
-- No backup path exists. Photos and camera footage are data that a home cannot recreate. Each app keeps its data on a volume of its StorageClass, and nothing copies that data elsewhere.
-- Remote access is not part of Home. Use your own solution.
-- Storage on a NAS needs an NFS driver in Core. Until Core has one, an app uses the StorageClasses that Core already provides.
+Home v0.1.0 ships with these limits. Each limit stays until Core adds the capability.
+
+- No NFS driver. An app cannot keep its data on a NAS. Each app uses the `single` or `replicated` StorageClass of Core, which keeps the data on the disks of the cluster nodes.
+- No backup path. Nothing copies the data of an app out of the cluster, so when you lose a volume, you lose its data. The next section shows the data that a home cannot recreate.
+- No remote access. Home publishes each app on the `internal` gateway only, so you can open an app only from the home network. To get access from outside, use your own solution.
+- No UPS shutdown. When the power fails, the nodes stop without a clean shutdown, and an app can lose the data that it did not write to disk.
+
+### Where each app keeps its data
+
+Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage_class` key of the app, such as `jellyfin.storage_class`, sets the StorageClass of each claim to `single` or `replicated`. When the key is unset, a claim uses the default StorageClass of the cluster.
+
+| App | Namespace | PVC | Mount path | Data | Can you recreate it? |
+| --- | --- | --- | --- | --- | --- |
+| Home Assistant | `home-assistant` | `home-assistant` | `/config` | Configuration, automations, and history | No |
+| Zigbee2MQTT | `home-assistant` | `zigbee2mqtt` | `/app/data` | Zigbee network settings and paired devices | No. You must pair each device again. |
+| Mosquitto | `home-assistant` | `mosquitto` | `/mosquitto/data` | Retained MQTT messages | Yes. The clients publish them again. |
+| Jellyfin | `jellyfin` | `jellyfin-config` | `/config` | Users, libraries, and watch history | No |
+| Jellyfin | `jellyfin` | `jellyfin-cache` | `/cache` | Transcodes and images | Yes |
+| Jellyfin | `jellyfin` | `jellyfin-media` | `/media` | Media files | Only from your own copy |
+| Immich | `app-immich` | `immich-library` | `/data` | Photos and videos | No |
+| Immich | `app-immich` | `immich-db-1` | | Albums, people, and photo metadata, in the `immich-db` PostgreSQL cluster | No |
+| Immich | `app-immich` | `immich-model-cache` | `/cache` | Machine learning models | Yes. Immich downloads them again. |
+| Frigate | `frigate` | `frigate-config` | `/config` | Event database | No |
+| Frigate | `frigate` | `frigate-media` | `/media/frigate` | Recordings, clips, and snapshots | No |
+
+tuya2mqtt has no volume. Its device list is in `home_assistant.tuya2mqtt.devices` in `values.yaml`.
