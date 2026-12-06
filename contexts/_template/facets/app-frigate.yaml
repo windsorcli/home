@@ -35,9 +35,11 @@ config:
 flux:
   - name: frigate
     path: frigate
+    install:
+      timeout: 5m
+      interval: 5m
     resources:
       - components:
-          - common
           - frigate
           - "${frigate.storage_class == 'single' ? 'storage/single' : ''}"
           - "${frigate.storage_class == 'replicated' ? 'storage/replicated' : ''}"

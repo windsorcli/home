@@ -215,11 +215,13 @@ cases:
       flux:
         - name: frigate
           path: frigate
+          install:
+            timeout: 5m
+            interval: 5m
           resources:
             - timeout: 10m
               interval: 5m
               components:
-                - common
                 - frigate
               substitutions:
                 frigate_mqtt_host: mosquitto.home-assistant.svc
@@ -241,7 +243,6 @@ cases:
         - name: frigate
           resources:
             - components:
-                - common
                 - frigate
                 - storage/single
 
@@ -262,7 +263,6 @@ cases:
         - name: frigate
           resources:
             - components:
-                - common
                 - frigate
                 - storage/replicated
 
