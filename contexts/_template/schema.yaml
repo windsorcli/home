@@ -254,4 +254,13 @@ properties:
         type: string
         pattern: ^[0-9]+(Mi|Gi|Ti)$
         description: Size of the Frigate recordings volume, as a Kubernetes quantity such as 1Ti. Unset uses 50Gi.
+      node_selector:
+        type: object
+        additionalProperties:
+          type: string
+        description: Node labels the Frigate pod must match, such as disk=ssd. Unset schedules on any node.
+      subdomain:
+        type: string
+        pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
+        description: Subdomain of dns.private_domain for the Frigate route. Unset uses frigate.
     additionalProperties: false

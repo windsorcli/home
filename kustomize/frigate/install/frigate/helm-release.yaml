@@ -58,6 +58,7 @@ spec:
         type: RuntimeDefault
     securityContext:
       allowPrivilegeEscalation: false
+    nodeSelector: ${frigate_node_selector:={}}
     resources:
       requests:
         cpu: 500m

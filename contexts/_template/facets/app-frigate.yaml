@@ -49,12 +49,14 @@ flux:
         frigate_mqtt_secret: ${mqtt_effective.credentials_secret}
         frigate_config_size: ${frigate.config_size ?? '1Gi'}
         frigate_media_size: ${frigate.media_size ?? '50Gi'}
+        frigate_node_selector: '${replace(toJSON(frigate.node_selector ?? {}), "\n", "")}'
     resources:
       - name: routes
         components:
           - gateway
         substitutions:
           frigate_domain: ${dns.private_domain}
+          frigate_subdomain: ${frigate.subdomain ?? 'frigate'}
 
   # The MQTT password, from the user's value or the one the Home Assistant facet generates.
   - name: frigate
