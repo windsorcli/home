@@ -106,9 +106,9 @@ cases:
         - name: immich
           install:
             substitutions:
-              immich_library_size: 200Gi
-              immich_model_cache_size: 10Gi
-              immich_database_size: 10Gi
+              immich_library_size: 50Gi
+              immich_model_cache_size: 5Gi
+              immich_database_size: 5Gi
 
   - name: sizes the volumes from immich size keys
     values:

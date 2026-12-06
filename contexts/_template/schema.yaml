@@ -227,15 +227,15 @@ properties:
       library_size:
         type: string
         pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size of the photo library volume, as a Kubernetes quantity such as 1Ti. Unset uses 200Gi.
+        description: Size of the photo library volume, as a Kubernetes quantity such as 1Ti. Unset uses 50Gi.
       model_cache_size:
         type: string
         pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size of the machine learning model cache volume. Unset uses 10Gi.
+        description: Size of the machine learning model cache volume. Unset uses 5Gi.
       database_size:
         type: string
         pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size of the Postgres volume. Unset uses 10Gi.
+        description: Size of the Postgres volume. Unset uses 5Gi.
     additionalProperties: false
 
   frigate:

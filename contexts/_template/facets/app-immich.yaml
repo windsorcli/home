@@ -34,9 +34,9 @@ flux:
       timeout: 15m
       interval: 5m
       substitutions:
-        immich_library_size: ${immich.library_size ?? '200Gi'}
-        immich_model_cache_size: ${immich.model_cache_size ?? '10Gi'}
-        immich_database_size: ${immich.database_size ?? '10Gi'}
+        immich_library_size: ${immich.library_size ?? '50Gi'}
+        immich_model_cache_size: ${immich.model_cache_size ?? '5Gi'}
+        immich_database_size: ${immich.database_size ?? '5Gi'}
     resources:
       - name: routes
         components:
