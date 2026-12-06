@@ -270,7 +270,7 @@ cases:
         media_size: big
     expectError: true
 
-  - name: routes under the default frigate subdomain with no node selector
+  - name: routes under the default frigate hostname with no node selector
     values:
       home_assistant:
         enabled: true
@@ -287,9 +287,9 @@ cases:
           resources:
             - name: routes
               substitutions:
-                frigate_subdomain: frigate
+                frigate_hostname: frigate.home.example.com
 
-  - name: routes under a frigate.subdomain override
+  - name: routes under a frigate.hostname override
     values:
       home_assistant:
         enabled: true
@@ -297,16 +297,16 @@ cases:
         private_domain: home.example.com
       frigate:
         enabled: true
-        subdomain: cameras
+        hostname: cameras.home.example.com
     expect:
       flux:
         - name: frigate
           resources:
             - name: routes
               substitutions:
-                frigate_subdomain: cameras
+                frigate_hostname: cameras.home.example.com
 
-  - name: rejects a frigate.subdomain that is not a DNS label
+  - name: rejects a frigate.hostname that is not a hostname
     values:
       home_assistant:
         enabled: true
@@ -314,7 +314,18 @@ cases:
         private_domain: home.example.com
       frigate:
         enabled: true
-        subdomain: Cameras.Home
+        hostname: Cameras
+    expectError: true
+
+  - name: fails composition for a frigate.hostname outside the private domain
+    values:
+      home_assistant:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+        hostname: cameras.other.io
     expectError: true
 
   - name: passes the node selector to the workload
@@ -388,7 +399,7 @@ cases:
               components:
                 - gateway
               substitutions:
-                frigate_domain: home.example.com
+                frigate_hostname: frigate.home.example.com
 
   - name: deploys nothing when frigate is disabled
     values:

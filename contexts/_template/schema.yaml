@@ -259,8 +259,8 @@ properties:
         additionalProperties:
           type: string
         description: Node labels the Frigate pod must match, such as disk=ssd. Unset schedules on any node.
-      subdomain:
+      hostname:
         type: string
-        pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
-        description: Subdomain of dns.private_domain for the Frigate route. Unset uses frigate.
+        pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
+        description: Hostname of the Frigate route. It must end in dns.private_domain. Unset uses frigate.<dns.private_domain>.
     additionalProperties: false
