@@ -1,0 +1,97 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: frigate
+  namespace: frigate
+spec:
+  interval: 5m
+  timeout: 10m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: frigate
+      # artifact: type=chart name=frigate repo=https://blakeblackshear.github.io/blakeshome-charts
+      version: 7.8.0
+      sourceRef:
+        kind: HelmRepository
+        name: frigate
+  # The chart has no way to read one secret key into one env var, so a patch adds it.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: frigate
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: frigate
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: frigate
+                        env:
+                          - name: FRIGATE_MQTT_PASSWORD
+                            valueFrom:
+                              secretKeyRef:
+                                name: ${frigate_mqtt_secret}
+                                key: password
+                        readinessProbe:
+                          httpGet:
+                            path: /api/version
+                          periodSeconds: 10
+  values:
+    image:
+      repository: ghcr.io/blakeblackshear/frigate
+      # artifact: type=image name=ghcr.io/blakeblackshear/frigate
+      tag: 0.18.3@sha256:d1a3e0008557bb3f3314d442ecd4ba68e9b16ab7872d64612649f7a6e5156635
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        memory: 4Gi
+        gpu.intel.com/i915: "1"
+    shmSize: 512Mi
+    tmpfs:
+      enabled: true
+      sizeLimit: 1Gi
+    probes:
+      liveness:
+        enabled: false
+      readiness:
+        enabled: true
+        initialDelaySeconds: 0
+        failureThreshold: 3
+        timeoutSeconds: 1
+    persistence:
+      config:
+        enabled: true
+        existingClaim: frigate-config
+        ephemeralWritableConfigYaml: false
+      media:
+        enabled: true
+        existingClaim: frigate-media
+    config: |
+      mqtt:
+        enabled: true
+        host: ${frigate_mqtt_host}
+        port: ${frigate_mqtt_port}
+        user: ${frigate_mqtt_user}
+        password: "{FRIGATE_MQTT_PASSWORD}"
+      ffmpeg:
+        hwaccel_args: preset-vaapi
+      cameras: {}
