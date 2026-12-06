@@ -33,6 +33,10 @@ flux:
         - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
       timeout: 15m
       interval: 5m
+      substitutions:
+        immich_library_size: ${immich.library_size ?? '500Gi'}
+        immich_model_cache_size: ${immich.model_cache_size ?? '10Gi'}
+        immich_database_size: ${immich.database_size ?? '10Gi'}
     resources:
       - name: routes
         components:

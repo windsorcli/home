@@ -95,6 +95,48 @@ cases:
         enabled: true
         storage_class: replicated
 
+  - name: sizes the volumes with the defaults
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+    expect:
+      flux:
+        - name: immich
+          install:
+            substitutions:
+              immich_library_size: 500Gi
+              immich_model_cache_size: 10Gi
+              immich_database_size: 10Gi
+
+  - name: sizes the volumes from immich size keys
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        library_size: 2Ti
+        model_cache_size: 20Gi
+        database_size: 50Gi
+    expect:
+      flux:
+        - name: immich
+          install:
+            substitutions:
+              immich_library_size: 2Ti
+              immich_model_cache_size: 20Gi
+              immich_database_size: 50Gi
+
+  - name: rejects an immich.library_size that is not a quantity
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        library_size: big
+    expectError: true
+
   - name: accepts immich.storage_class single
     values:
       dns:

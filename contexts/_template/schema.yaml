@@ -224,6 +224,18 @@ properties:
           - single
           - replicated
         description: StorageClass for the Immich library and model cache. The database always uses single, because CloudNativePG replicates it. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+      library_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size of the photo library volume, as a Kubernetes quantity such as 1Ti. Unset uses 500Gi.
+      model_cache_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size of the machine learning model cache volume. Unset uses 10Gi.
+      database_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size of the Postgres volume. Unset uses 10Gi.
     additionalProperties: false
 
   frigate:
