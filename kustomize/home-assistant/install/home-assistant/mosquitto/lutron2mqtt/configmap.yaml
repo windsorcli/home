@@ -1,0 +1,18 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-lutron2mqtt
+  namespace: home-assistant
+data:
+  acl: |
+
+    user lutron2mqtt
+    topic write lutron2mqtt/#
+    topic read lutron2mqtt/+/+/set
+    topic write homeassistant/+/lutron2mqtt/+/config
+    topic read homeassistant/status
+
+    user homeassistant
+    topic read lutron2mqtt/#
+    topic write lutron2mqtt/+/+/set

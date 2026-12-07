@@ -119,6 +119,10 @@ properties:
             type: string
             sensitive: true
             description: Password of the Mosquitto user tuya2mqtt, stored in the mqtt-tuya2mqtt Secret. Generated when unset. The user exists only when home_assistant.tuya2mqtt.enabled is true.
+          lutron2mqtt_password:
+            type: string
+            sensitive: true
+            description: Password of the Mosquitto user lutron2mqtt, stored in the mqtt-lutron2mqtt Secret. Generated when unset. The user exists only when home_assistant.lutron2mqtt.enabled is true.
         additionalProperties: false
       tuya2mqtt:
         type: object
@@ -173,6 +177,38 @@ properties:
             maxItems: 8 # the facet has one profile entry for each slot
             default: []
             description: Device profiles, each the YAML content of one profile file. They go to the tuya2mqtt-profiles Secret as profile-1.yaml to profile-8.yaml and mount at /run/profiles.
+        additionalProperties: false
+      lutron2mqtt:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Run the lutron2mqtt bridge next to Home Assistant. It connects to a Lutron Caseta hub on the LAN and publishes the devices to Mosquitto with Home Assistant discovery. Needs hub_ip, hub_fingerprint, and pairing.
+          hub_ip:
+            type: string
+            pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$
+            description: IP address of the hub, for example 192.0.2.10. Give the hub a fixed address. The NetworkPolicy of the bridge allows TCP 8081 to this address only.
+          hub_fingerprint:
+            type: string
+            description: Content of the hub.sha256 file that the lutron2mqtt pair command writes. It is not a secret.
+          pairing:
+            type: object
+            properties:
+              ca:
+                type: string
+                sensitive: true
+                description: Content of the ca.crt file from the pair command.
+              cert:
+                type: string
+                sensitive: true
+                description: Content of the client.crt file from the pair command.
+              key:
+                type: string
+                sensitive: true
+                description: Content of the client.key file from the pair command. Keep it in the Windsor secret store.
+            additionalProperties: false
+            description: The three pairing files. They go to the lutron2mqtt-pairing Secret.
         additionalProperties: false
       storage_class:
         type: string

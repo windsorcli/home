@@ -1,0 +1,86 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lutron2mqtt
+  namespace: home-assistant
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lutron2mqtt
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: lutron2mqtt
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: lutron2mqtt
+          # artifact: type=image name=ghcr.io/windsorcli/lutron2mqtt
+          image: ghcr.io/windsorcli/lutron2mqtt:v0.1.0@sha256:PENDING_RELEASE
+          args:
+            - run
+            - --config
+            - /run/config/lutron2mqtt.yaml
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            exec:
+              command: [python3, -m, lutron2mqtt, health, --live]
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            exec:
+              command: [python3, -m, lutron2mqtt, health, --live]
+            periodSeconds: 30
+            timeoutSeconds: 10
+          readinessProbe:
+            exec:
+              command: [python3, -m, lutron2mqtt, health, --ready]
+            periodSeconds: 30
+            timeoutSeconds: 10
+          volumeMounts:
+            - name: config
+              mountPath: /run/config
+              readOnly: true
+            - name: lutron
+              mountPath: /run/secrets/lutron
+              readOnly: true
+            - name: mqtt
+              mountPath: /run/secrets/mqtt
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: lutron2mqtt-config
+        - name: lutron
+          secret:
+            secretName: lutron2mqtt-pairing
+        - name: mqtt
+          secret:
+            secretName: mqtt-lutron2mqtt
+        - name: tmp
+          emptyDir:
+            medium: Memory

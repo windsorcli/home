@@ -876,6 +876,141 @@ cases:
               ip: "192.168.1"
     expectError: true
 
+  - name: adds the lutron2mqtt components when home_assistant.lutron2mqtt.enabled is true
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+    expect:
+      flux:
+        - name: home-assistant
+          install:
+            components:
+              - home-assistant/mosquitto/lutron2mqtt
+              - home-assistant/lutron2mqtt
+              - home-assistant/lutron2mqtt/prometheus
+            substitutions:
+              lutron2mqtt_metrics_enabled: "true"
+              lutron2mqtt_hub_ip: 192.0.2.10
+              lutron2mqtt_hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+
+  - name: leaves out the lutron2mqtt metrics component when telemetry.metrics.enabled is false
+    values:
+      dns:
+        private_domain: home.example.com
+      telemetry:
+        metrics:
+          enabled: false
+      home_assistant:
+        enabled: true
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+    expect:
+      flux:
+        - name: home-assistant
+          install:
+            components:
+              - home-assistant/lutron2mqtt
+    exclude:
+      flux:
+        - name: home-assistant
+          install:
+            components:
+              - home-assistant/lutron2mqtt/prometheus
+
+  - name: leaves out the lutron2mqtt components when home_assistant.lutron2mqtt.enabled is unset
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    exclude:
+      flux:
+        - name: home-assistant
+          install:
+            components:
+              - home-assistant/lutron2mqtt
+              - home-assistant/mosquitto/lutron2mqtt
+              - home-assistant/lutron2mqtt/prometheus
+
+  - name: rejects home_assistant.lutron2mqtt.enabled with no hub_ip
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        lutron2mqtt:
+          enabled: true
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+    expectError: true
+
+  - name: rejects home_assistant.lutron2mqtt.enabled with a missing pairing file
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+    expectError: true
+
+  - name: rejects a home_assistant.lutron2mqtt.hub_ip that is not an IPv4 address
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        lutron2mqtt:
+          enabled: true
+          hub_ip: hub.example.com
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+    expectError: true
+
+  - name: accepts a home_assistant.mqtt.lutron2mqtt_password
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        mqtt:
+          lutron2mqtt_password: fake-mqtt-password
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+
   - name: mounts the user Home Assistant config when enabled
     values:
       dns:

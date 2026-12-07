@@ -97,3 +97,5 @@ Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage
 | Frigate | `frigate` | `frigate-media` | `/media/frigate` | Recordings, clips, and snapshots | No |
 
 tuya2mqtt has no volume. Its device list is in `home_assistant.tuya2mqtt.devices` in `values.yaml`.
+
+lutron2mqtt has no volume. Its hub address and fingerprint are in `home_assistant.lutron2mqtt` in `values.yaml`, and the pairing files are in the `lutron2mqtt-pairing` Secret.

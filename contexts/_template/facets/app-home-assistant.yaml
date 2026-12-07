@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-home-assistant
-  description: Home Assistant, Mosquitto, Zigbee2MQTT, and tuya2mqtt (opt-in)
+  description: Home Assistant, Mosquitto, Zigbee2MQTT, tuya2mqtt (opt-in), and lutron2mqtt (opt-in)
 
 when: home_assistant.enabled == true
 
@@ -18,6 +18,14 @@ requires:
     message: home_assistant.zigbee2mqtt.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.zigbee2mqtt.gateway to internal, or remove it.
   - when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.devices ?? []) == 0
     message: home_assistant.tuya2mqtt.enabled is true, but home_assistant.tuya2mqtt.devices is empty. Add at least one device, or set enabled to false.
+  - when: home_assistant.lutron2mqtt.enabled == true
+    paths:
+      - home_assistant.lutron2mqtt.hub_ip
+      - home_assistant.lutron2mqtt.hub_fingerprint
+      - home_assistant.lutron2mqtt.pairing.ca
+      - home_assistant.lutron2mqtt.pairing.cert
+      - home_assistant.lutron2mqtt.pairing.key
+    message: home_assistant.lutron2mqtt.enabled is true, but hub_ip, hub_fingerprint, or one of the pairing files (ca, cert, key) is empty. Set each one, or set enabled to false.
   - when: >-
       (home_assistant.domain ?? '') != '' && home_assistant.domain != dns.private_domain &&
       !(hasSuffix(home_assistant.domain, '.' + dns.private_domain) &&
@@ -63,6 +71,13 @@ terraform:
     inputs:
       rotation: "${home_assistant.secret_rotation ?? ''}"
       ttl_days: ${home_assistant.secret_ttl_days ?? 0}
+  # Generates the lutron2mqtt MQTT password unless set by home_assistant.mqtt.lutron2mqtt_password.
+  - name: lutron2mqtt-mqtt-password
+    path: generated-secret
+    when: home_assistant.lutron2mqtt.enabled == true && (home_assistant.mqtt.lutron2mqtt_password ?? '') == ''
+    inputs:
+      rotation: "${home_assistant.secret_rotation ?? ''}"
+      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
   # Generates the Zigbee2MQTT frontend token unless set by home_assistant.zigbee2mqtt.auth_token.
   - name: zigbee2mqtt-auth-token
     path: generated-secret
@@ -87,6 +102,9 @@ flux:
         - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/mosquitto/tuya2mqtt' : ''}"
         - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/tuya2mqtt' : ''}"
         - "${home_assistant.tuya2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/tuya2mqtt/prometheus' : ''}"
+        - "${home_assistant.lutron2mqtt.enabled == true ? 'home-assistant/mosquitto/lutron2mqtt' : ''}"
+        - "${home_assistant.lutron2mqtt.enabled == true ? 'home-assistant/lutron2mqtt' : ''}"
+        - "${home_assistant.lutron2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/lutron2mqtt/prometheus' : ''}"
         - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
         - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
         - "${len(home_assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
@@ -98,6 +116,9 @@ flux:
         home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
         tuya2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
         tuya2mqtt_device_egress: "${'[' + join(map(home_assistant.tuya2mqtt.devices ?? [], '{\"ipBlock\":{\"cidr\":\"' + #.ip + '/32\"}}'), ',') + ']'}"
+        lutron2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
+        lutron2mqtt_hub_ip: ${home_assistant.lutron2mqtt.hub_ip ?? ''}
+        lutron2mqtt_hub_fingerprint: ${home_assistant.lutron2mqtt.hub_fingerprint ?? ''}
         home_assistant_config_checksum: "${home_assistant.config.checksum ?? ''}"
         zigbee2mqtt_config_checksum: "${home_assistant.zigbee2mqtt.config.checksum ?? ''}"
         home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
@@ -177,6 +198,26 @@ flux:
       tuya2mqtt-devices:
         data:
           devices.json: ${toJSON(home_assistant.tuya2mqtt.devices)}
+  - name: home-assistant
+    when: home_assistant.lutron2mqtt.enabled == true && (home_assistant.mqtt.lutron2mqtt_password ?? '') != ''
+    secrets:
+      mqtt-lutron2mqtt:
+        data:
+          password: ${home_assistant.mqtt.lutron2mqtt_password}
+  - name: home-assistant
+    when: home_assistant.lutron2mqtt.enabled == true && (home_assistant.mqtt.lutron2mqtt_password ?? '') == ''
+    secrets:
+      mqtt-lutron2mqtt:
+        data:
+          password: ${terraform_output('lutron2mqtt-mqtt-password', 'value')}
+  - name: home-assistant
+    when: home_assistant.lutron2mqtt.enabled == true
+    secrets:
+      lutron2mqtt-pairing:
+        data:
+          ca.crt: ${home_assistant.lutron2mqtt.pairing.ca}
+          client.crt: ${home_assistant.lutron2mqtt.pairing.cert}
+          client.key: ${home_assistant.lutron2mqtt.pairing.key}
   # One entry for each slot of the schema maxItems on home_assistant.tuya2mqtt.profiles.
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 0
