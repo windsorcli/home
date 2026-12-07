@@ -85,8 +85,8 @@ spec:
             sizeLimit: 1Mi
       containers:
         - name: register-client
-          # renovate: datasource=docker depName=kubectl package=alpine/k8s
-          image: alpine/k8s:1.37.0@sha256:b421c2e9419edb98db39b6ab641669f4db7bb2acf354f22450c6b7e7176d1ff4
+          # artifact: type=image name=ghcr.io/windsorcli/utils
+          image: ghcr.io/windsorcli/utils:1.37.2-r2@sha256:b110d3232d20896f6ba314553dad5b29665a5facbaa5b211aee5e2774c6b7b18
           volumeMounts:
             - name: work
               mountPath: /work
