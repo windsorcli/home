@@ -33,7 +33,7 @@ spec:
             - -c
             - |
               cp /mosquitto/config/acl /mosquitto/auth/acl
-              for f in /mosquitto/frigate/acl /mosquitto/tuya2mqtt/acl; do
+              for f in /mosquitto/frigate/acl /mosquitto/tuya2mqtt/acl /mosquitto/lutron2mqtt/acl; do
                 if [ -f "$f" ]; then cat "$f" >> /mosquitto/auth/acl; fi
               done
               chmod 600 /mosquitto/auth/acl
@@ -44,6 +44,9 @@ spec:
               fi
               if [ -n "$TUYA2MQTT_PASSWORD" ]; then
                 mosquitto_passwd -b /mosquitto/auth/passwd tuya2mqtt "$TUYA2MQTT_PASSWORD"
+              fi
+              if [ -n "$LUTRON2MQTT_PASSWORD" ]; then
+                mosquitto_passwd -b /mosquitto/auth/passwd lutron2mqtt "$LUTRON2MQTT_PASSWORD"
               fi
           env:
             - name: HOMEASSISTANT_PASSWORD
@@ -68,6 +71,12 @@ spec:
                   name: mqtt-tuya2mqtt
                   key: password
                   optional: true
+            - name: LUTRON2MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-lutron2mqtt
+                  key: password
+                  optional: true
           resources:
             requests:
               cpu: 10m
@@ -88,6 +97,8 @@ spec:
               mountPath: /mosquitto/frigate
             - name: tuya2mqtt
               mountPath: /mosquitto/tuya2mqtt
+            - name: lutron2mqtt
+              mountPath: /mosquitto/lutron2mqtt
             - name: auth
               mountPath: /mosquitto/auth
             - name: tmp
@@ -134,6 +145,10 @@ spec:
         - name: tuya2mqtt
           configMap:
             name: mosquitto-tuya2mqtt
+            optional: true
+        - name: lutron2mqtt
+          configMap:
+            name: mosquitto-lutron2mqtt
             optional: true
         - name: auth
           emptyDir:
