@@ -26,7 +26,7 @@ spec:
       containers:
         - name: lutron2mqtt
           # artifact: type=image name=ghcr.io/windsorcli/lutron2mqtt
-          image: ghcr.io/windsorcli/lutron2mqtt:v0.1.0@sha256:PENDING_RELEASE
+          image: ghcr.io/windsorcli/lutron2mqtt:v0.1.0@sha256:6da5e7cb7642851420f21e4ccbc4eee96a3bc5ab523611c01254efd754bff6bf
           args:
             - run
             - --config
