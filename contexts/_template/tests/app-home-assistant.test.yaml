@@ -1193,6 +1193,11 @@ cases:
 
   - name: reads the Home Assistant config from the user patterns
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1292,6 +1297,11 @@ cases:
 
   - name: reads the Zigbee2MQTT config from the user pattern
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1310,6 +1320,11 @@ cases:
 
   - name: rejects a Home Assistant config file with another name
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1321,6 +1336,11 @@ cases:
 
   - name: rejects the removed home_assistant.config.checksum
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1332,6 +1352,11 @@ cases:
 
   - name: rejects the removed home_assistant.zigbee2mqtt.config.checksum
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
