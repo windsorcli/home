@@ -119,8 +119,6 @@ flux:
         lutron2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
         lutron2mqtt_hub_ip: ${home_assistant.lutron2mqtt.hub_ip ?? ''}
         lutron2mqtt_hub_fingerprint: ${home_assistant.lutron2mqtt.hub_fingerprint ?? ''}
-        home_assistant_config_checksum: "${home_assistant.config.checksum ?? ''}"
-        zigbee2mqtt_config_checksum: "${home_assistant.zigbee2mqtt.config.checksum ?? ''}"
         home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
     resources:
       - name: routes
@@ -130,6 +128,23 @@ flux:
         substitutions:
           home_assistant_domain: ${dns.private_domain}
           home_assistant_host: ${home_assistant.domain ?? ''}
+
+  # ConfigMaps, from files in the user's project.
+  - name: home-assistant
+    when: home_assistant.config.enabled == true
+    configMaps:
+      home-assistant-config:
+        files:
+          - "${home_assistant.config.files ?? 'home-assistant/configuration.yaml'}"
+      home-assistant-packages:
+        files:
+          - "${home_assistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
+  - name: home-assistant
+    when: home_assistant.zigbee2mqtt.config.enabled == true
+    configMaps:
+      zigbee2mqtt-config:
+        files:
+          - "${home_assistant.zigbee2mqtt.config.files ?? 'zigbee2mqtt/*.yaml'}"
 
   # Secrets, from the user's value or the generated one.
   - name: home-assistant
