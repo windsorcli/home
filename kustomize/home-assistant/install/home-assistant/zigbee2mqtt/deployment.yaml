@@ -28,13 +28,16 @@ spec:
               containerPort: 8080
           env:
             - name: ZIGBEE2MQTT_CONFIG_MQTT_SERVER
-              value: mqtt://mosquitto:1883
+              value: mqtt://broker.system-mqtt.svc:1883
             - name: ZIGBEE2MQTT_CONFIG_MQTT_USER
-              value: zigbee2mqtt
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-zigbee2mqtt
+                  key: username
             - name: ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: mqtt-zigbee2mqtt
+                  name: mqtt-user-zigbee2mqtt
                   key: password
             - name: ZIGBEE2MQTT_CONFIG_FRONTEND_AUTH_TOKEN
               valueFrom:

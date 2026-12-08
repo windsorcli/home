@@ -80,7 +80,7 @@ spec:
             secretName: lutron2mqtt-pairing
         - name: mqtt
           secret:
-            secretName: mqtt-lutron2mqtt
+            secretName: mqtt-user-lutron2mqtt
         - name: tmp
           emptyDir:
             medium: Memory

@@ -79,7 +79,7 @@ spec:
             secretName: tuya2mqtt-devices
         - name: mqtt
           secret:
-            secretName: mqtt-tuya2mqtt
+            secretName: mqtt-user-tuya2mqtt
         - name: profiles
           secret:
             secretName: tuya2mqtt-profiles

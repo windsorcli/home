@@ -39,10 +39,15 @@ spec:
                     containers:
                       - name: frigate
                         env:
+                          - name: FRIGATE_MQTT_USER
+                            valueFrom:
+                              secretKeyRef:
+                                name: mqtt-user-frigate
+                                key: username
                           - name: FRIGATE_MQTT_PASSWORD
                             valueFrom:
                               secretKeyRef:
-                                name: ${frigate_mqtt_secret}
+                                name: mqtt-user-frigate
                                 key: password
                         readinessProbe:
                           httpGet:
@@ -90,9 +95,9 @@ spec:
     config: |
       mqtt:
         enabled: true
-        host: ${frigate_mqtt_host}
-        port: ${frigate_mqtt_port}
-        user: ${frigate_mqtt_user}
+        host: broker.system-mqtt.svc
+        port: 1883
+        user: "{FRIGATE_MQTT_USER}"
         password: "{FRIGATE_MQTT_PASSWORD}"
       ffmpeg:
         hwaccel_args: preset-vaapi

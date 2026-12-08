@@ -7,9 +7,9 @@ metadata:
 data:
   tuya2mqtt.yaml: |
     mqtt:
-      host: mosquitto.home-assistant.svc
+      host: broker.system-mqtt.svc
       port: 1883
-      user: tuya2mqtt
+      user: home-assistant-tuya2mqtt
       client_id: tuya2mqtt
       password_file: /run/secrets/mqtt/password
       tls:

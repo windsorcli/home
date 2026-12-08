@@ -2,11 +2,15 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-home-assistant
-  description: Home Assistant, Mosquitto, Zigbee2MQTT, tuya2mqtt (opt-in), and lutron2mqtt (opt-in)
+  description: Home Assistant, Zigbee2MQTT, tuya2mqtt (opt-in), and lutron2mqtt (opt-in)
 
 when: home_assistant.enabled == true
 
 requires:
+  - when: mqtt.enabled != true
+    message: home_assistant.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home_assistant.enabled to false.
+  - when: mqtt.enabled == true && !('homeassistant' in (mqtt.shared_roots ?? []))
+    message: Home Assistant discovery needs the homeassistant topic root. Add homeassistant to mqtt.shared_roots.
   - paths:
       - dns.private_domain
     message: Home Assistant publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
@@ -43,41 +47,6 @@ config:
 # =============================================================================
 # One generated secret for each value the user leaves unset.
 terraform:
-  # Generates the Home Assistant MQTT password unless set by home_assistant.mqtt.homeassistant_password.
-  - name: home-assistant-mqtt-password
-    path: generated-secret
-    when: (home_assistant.mqtt.homeassistant_password ?? '') == ''
-    inputs:
-      rotation: "${home_assistant.secret_rotation ?? ''}"
-      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
-  # Generates the Zigbee2MQTT MQTT password unless set by home_assistant.mqtt.zigbee2mqtt_password.
-  - name: zigbee2mqtt-mqtt-password
-    path: generated-secret
-    when: (home_assistant.mqtt.zigbee2mqtt_password ?? '') == ''
-    inputs:
-      rotation: "${home_assistant.secret_rotation ?? ''}"
-      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
-  # Generates the Frigate MQTT password unless set by home_assistant.mqtt.frigate_password.
-  - name: frigate-mqtt-password
-    path: generated-secret
-    when: frigate.enabled == true && (home_assistant.mqtt.frigate_password ?? '') == ''
-    inputs:
-      rotation: "${home_assistant.secret_rotation ?? ''}"
-      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
-  # Generates the tuya2mqtt MQTT password unless set by home_assistant.mqtt.tuya2mqtt_password.
-  - name: tuya2mqtt-mqtt-password
-    path: generated-secret
-    when: home_assistant.tuya2mqtt.enabled == true && (home_assistant.mqtt.tuya2mqtt_password ?? '') == ''
-    inputs:
-      rotation: "${home_assistant.secret_rotation ?? ''}"
-      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
-  # Generates the lutron2mqtt MQTT password unless set by home_assistant.mqtt.lutron2mqtt_password.
-  - name: lutron2mqtt-mqtt-password
-    path: generated-secret
-    when: home_assistant.lutron2mqtt.enabled == true && (home_assistant.mqtt.lutron2mqtt_password ?? '') == ''
-    inputs:
-      rotation: "${home_assistant.secret_rotation ?? ''}"
-      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
   # Generates the Zigbee2MQTT frontend token unless set by home_assistant.zigbee2mqtt.auth_token.
   - name: zigbee2mqtt-auth-token
     path: generated-secret
@@ -93,16 +62,14 @@ terraform:
 flux:
   - name: home-assistant
     path: home-assistant
+    dependsOn:
+      - mqtt-install
     install:
       components:
         - home-assistant
-        - home-assistant/mosquitto
         - home-assistant/zigbee2mqtt
-        - "${frigate.enabled == true ? 'home-assistant/mosquitto/frigate' : ''}"
-        - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/mosquitto/tuya2mqtt' : ''}"
         - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/tuya2mqtt' : ''}"
         - "${home_assistant.tuya2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/tuya2mqtt/prometheus' : ''}"
-        - "${home_assistant.lutron2mqtt.enabled == true ? 'home-assistant/mosquitto/lutron2mqtt' : ''}"
         - "${home_assistant.lutron2mqtt.enabled == true ? 'home-assistant/lutron2mqtt' : ''}"
         - "${home_assistant.lutron2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/lutron2mqtt/prometheus' : ''}"
         - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
@@ -133,30 +100,6 @@ flux:
 
   # Secrets, from the user's value or the generated one.
   - name: home-assistant
-    when: (home_assistant.mqtt.homeassistant_password ?? '') != ''
-    secrets:
-      mqtt-homeassistant:
-        data:
-          password: ${home_assistant.mqtt.homeassistant_password}
-  - name: home-assistant
-    when: (home_assistant.mqtt.homeassistant_password ?? '') == ''
-    secrets:
-      mqtt-homeassistant:
-        data:
-          password: ${terraform_output('home-assistant-mqtt-password', 'value')}
-  - name: home-assistant
-    when: (home_assistant.mqtt.zigbee2mqtt_password ?? '') != ''
-    secrets:
-      mqtt-zigbee2mqtt:
-        data:
-          password: ${home_assistant.mqtt.zigbee2mqtt_password}
-  - name: home-assistant
-    when: (home_assistant.mqtt.zigbee2mqtt_password ?? '') == ''
-    secrets:
-      mqtt-zigbee2mqtt:
-        data:
-          password: ${terraform_output('zigbee2mqtt-mqtt-password', 'value')}
-  - name: home-assistant
     when: (home_assistant.zigbee2mqtt.auth_token ?? '') != ''
     secrets:
       zigbee2mqtt-frontend:
@@ -169,47 +112,11 @@ flux:
         data:
           auth-token: ${terraform_output('zigbee2mqtt-auth-token', 'value')}
   - name: home-assistant
-    when: frigate.enabled == true && (home_assistant.mqtt.frigate_password ?? '') != ''
-    secrets:
-      mqtt-frigate:
-        data:
-          password: ${home_assistant.mqtt.frigate_password}
-  - name: home-assistant
-    when: frigate.enabled == true && (home_assistant.mqtt.frigate_password ?? '') == ''
-    secrets:
-      mqtt-frigate:
-        data:
-          password: ${terraform_output('frigate-mqtt-password', 'value')}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && (home_assistant.mqtt.tuya2mqtt_password ?? '') != ''
-    secrets:
-      mqtt-tuya2mqtt:
-        data:
-          password: ${home_assistant.mqtt.tuya2mqtt_password}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && (home_assistant.mqtt.tuya2mqtt_password ?? '') == ''
-    secrets:
-      mqtt-tuya2mqtt:
-        data:
-          password: ${terraform_output('tuya2mqtt-mqtt-password', 'value')}
-  - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true
     secrets:
       tuya2mqtt-devices:
         data:
           devices.json: ${toJSON(home_assistant.tuya2mqtt.devices)}
-  - name: home-assistant
-    when: home_assistant.lutron2mqtt.enabled == true && (home_assistant.mqtt.lutron2mqtt_password ?? '') != ''
-    secrets:
-      mqtt-lutron2mqtt:
-        data:
-          password: ${home_assistant.mqtt.lutron2mqtt_password}
-  - name: home-assistant
-    when: home_assistant.lutron2mqtt.enabled == true && (home_assistant.mqtt.lutron2mqtt_password ?? '') == ''
-    secrets:
-      mqtt-lutron2mqtt:
-        data:
-          password: ${terraform_output('lutron2mqtt-mqtt-password', 'value')}
   - name: home-assistant
     when: home_assistant.lutron2mqtt.enabled == true
     secrets:

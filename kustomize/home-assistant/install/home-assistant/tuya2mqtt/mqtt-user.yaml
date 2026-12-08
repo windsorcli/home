@@ -1,0 +1,20 @@
+---
+apiVersion: mqtt.windsorcli.dev/v1alpha1
+kind: MQTTUser
+metadata:
+  name: tuya2mqtt
+  namespace: home-assistant
+spec:
+  topicRoots:
+    - tuya2mqtt
+  publish:
+    - tuya2mqtt/#
+    - homeassistant/+/tuya2mqtt/+/config
+  subscribe:
+    - tuya2mqtt/+/+/set
+    - homeassistant/status
+  exports:
+    subscribe:
+      - tuya2mqtt/#
+    publish:
+      - tuya2mqtt/+/+/set
