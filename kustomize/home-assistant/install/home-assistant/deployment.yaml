@@ -75,10 +75,25 @@ spec:
           # artifact: type=image name=ghcr.io/home-assistant/home-assistant
           image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
           env:
+            - name: MQTT_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-homeassistant
+                  key: host
+            - name: MQTT_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-homeassistant
+                  key: port
+            - name: MQTT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-homeassistant
+                  key: username
             - name: MQTT_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: mqtt-homeassistant
+                  name: mqtt-user-homeassistant
                   key: password
           command:
             - python3
@@ -87,7 +102,8 @@ spec:
               import datetime, json, os, sys, uuid
               path = "/config/.storage/core.config_entries"
               now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-              data = {"broker": "mosquitto", "port": 1883, "username": "homeassistant", "password": os.environ["MQTT_PASSWORD"]}
+              data = {"broker": os.environ["MQTT_HOST"], "port": int(os.environ["MQTT_PORT"]),
+                      "username": os.environ["MQTT_USERNAME"], "password": os.environ["MQTT_PASSWORD"]}
               try:
                   with open(path) as f:
                       store = json.load(f)
@@ -103,7 +119,7 @@ spec:
                       "domain": "mqtt", "entry_id": uuid.uuid4().hex.upper()[:26], "minor_version": 1,
                       "modified_at": now, "options": {}, "pref_disable_new_entities": False,
                       "pref_disable_polling": False, "source": "user", "subentries": [],
-                      "title": "mosquitto", "unique_id": None, "version": 2,
+                      "title": data["broker"], "unique_id": None, "version": 2,
                   })
               elif entry["version"] != 2:
                   sys.exit("unsupported mqtt entry version %s; set the MQTT broker in the UI" % entry["version"])

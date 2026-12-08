@@ -1,0 +1,22 @@
+---
+apiVersion: mqtt.windsorcli.dev/v1alpha1
+kind: MQTTUser
+metadata:
+  name: zigbee2mqtt
+  namespace: home-assistant
+spec:
+  topicRoots:
+    - zigbee2mqtt
+  publish:
+    - zigbee2mqtt/#
+    - homeassistant/#
+  subscribe:
+    - zigbee2mqtt/#
+    - homeassistant/#
+  exports:
+    subscribe:
+      - zigbee2mqtt/#
+    publish:
+      - zigbee2mqtt/+/set
+      - zigbee2mqtt/+/get
+      - zigbee2mqtt/bridge/request/#

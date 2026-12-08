@@ -4,6 +4,11 @@
 cases:
   - name: accepts home_assistant.enabled with a private domain
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -11,6 +16,11 @@ cases:
 
   - name: accepts a home_assistant.storage_class override
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       cluster:
         storage:
           driver: mayastor
@@ -22,6 +32,11 @@ cases:
 
   - name: accepts home_assistant.storage_class single
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -30,6 +45,11 @@ cases:
 
   - name: rejects a home_assistant.storage_class outside the enum
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -39,6 +59,11 @@ cases:
 
   - name: rejects an unknown home_assistant key
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -49,6 +74,11 @@ cases:
 
   - name: fails composition without dns.private_domain
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       home_assistant:
         enabled: true
     expectError: true
@@ -60,6 +90,11 @@ cases:
 
   - name: accepts home_assistant.gateway internal
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -68,6 +103,11 @@ cases:
 
   - name: rejects home_assistant.gateway outside the enum
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -77,6 +117,11 @@ cases:
 
   - name: fails composition when home_assistant.gateway is external
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -86,6 +131,11 @@ cases:
 
   - name: fails composition when home_assistant.gateway is both
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -95,6 +145,11 @@ cases:
 
   - name: accepts zigbee2mqtt.gateway internal with home_assistant.gateway unset
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -104,6 +159,11 @@ cases:
 
   - name: accepts zigbee2mqtt.gateway and home_assistant.gateway both internal
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -114,6 +174,11 @@ cases:
 
   - name: rejects home_assistant.zigbee2mqtt.gateway outside the enum
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -124,6 +189,11 @@ cases:
 
   - name: fails composition when home_assistant.zigbee2mqtt.gateway is external
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -134,6 +204,11 @@ cases:
 
   - name: fails composition when home_assistant.zigbee2mqtt.gateway is both
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -144,6 +219,11 @@ cases:
 
   - name: fails composition when zigbee2mqtt.gateway is external and home_assistant.gateway is internal
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -155,6 +235,11 @@ cases:
 
   - name: home_assistant.gateway external fails even when zigbee2mqtt.gateway is internal
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -174,6 +259,11 @@ cases:
 
   - name: fails composition for home_assistant.storage_class replicated on the default driver
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -183,6 +273,11 @@ cases:
 
   - name: fails composition for home_assistant.storage_class replicated on longhorn without ha
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       cluster:
         storage:
           driver: longhorn
@@ -195,6 +290,11 @@ cases:
 
   - name: accepts home_assistant.storage_class replicated on longhorn with ha
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       topology: ha
       cluster:
         storage:
@@ -207,6 +307,11 @@ cases:
 
   - name: accepts home_assistant.storage_class replicated on mayastor
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       cluster:
         storage:
           driver: mayastor
@@ -218,6 +323,11 @@ cases:
 
   - name: fails composition for home_assistant.storage_class replicated on openebs
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       cluster:
         storage:
           driver: openebs
@@ -230,6 +340,11 @@ cases:
 
   - name: fails composition when home_assistant.gateway is external and zigbee2mqtt.gateway is unset
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -239,6 +354,11 @@ cases:
 
   - name: deploys the three workloads in the install tier
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -252,11 +372,15 @@ cases:
             interval: 5m
             components:
               - home-assistant
-              - home-assistant/mosquitto
               - home-assistant/zigbee2mqtt
 
   - name: adds the single storage class to each volume
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -268,12 +392,16 @@ cases:
           install:
             components:
               - home-assistant
-              - home-assistant/mosquitto
               - home-assistant/zigbee2mqtt
               - storage/single
 
   - name: adds the replicated storage class to each volume
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       cluster:
         storage:
           driver: mayastor
@@ -288,12 +416,16 @@ cases:
           install:
             components:
               - home-assistant
-              - home-assistant/mosquitto
               - home-assistant/zigbee2mqtt
               - storage/replicated
 
   - name: publishes the routes under the private domain
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -320,70 +452,60 @@ cases:
 
   - name: generates each secret when no value is set
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
         enabled: true
     terraformOutputs:
-      home-assistant-mqtt-password:
-        value: generated-ha
-      zigbee2mqtt-mqtt-password:
-        value: generated-z2m
       zigbee2mqtt-auth-token:
         value: generated-token
     expect:
       terraform:
-        - name: home-assistant-mqtt-password
-          path: generated-secret
-        - name: zigbee2mqtt-mqtt-password
-          path: generated-secret
         - name: zigbee2mqtt-auth-token
           path: generated-secret
       flux:
         - name: home-assistant
           secrets:
-            mqtt-homeassistant:
-              data:
-                password: "${terraform_output('home-assistant-mqtt-password', 'value')}"
-            mqtt-zigbee2mqtt:
-              data:
-                password: "${terraform_output('zigbee2mqtt-mqtt-password', 'value')}"
             zigbee2mqtt-frontend:
               data:
                 auth-token: "${terraform_output('zigbee2mqtt-auth-token', 'value')}"
 
   - name: uses supplied secrets and generates none
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
         enabled: true
-        mqtt:
-          homeassistant_password: ha-supplied
-          zigbee2mqtt_password: z2m-supplied
         zigbee2mqtt:
           auth_token: token-supplied
     expect:
       flux:
         - name: home-assistant
           secrets:
-            mqtt-homeassistant:
-              data:
-                password: "${home_assistant.mqtt.homeassistant_password}"
-            mqtt-zigbee2mqtt:
-              data:
-                password: "${home_assistant.mqtt.zigbee2mqtt_password}"
             zigbee2mqtt-frontend:
               data:
                 auth-token: "${home_assistant.zigbee2mqtt.auth_token}"
     exclude:
       terraform:
-        - name: home-assistant-mqtt-password
-        - name: zigbee2mqtt-mqtt-password
         - name: zigbee2mqtt-auth-token
 
   - name: generates only the secrets that are not supplied
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -391,16 +513,8 @@ cases:
         zigbee2mqtt:
           auth_token: token-supplied
     terraformOutputs:
-      home-assistant-mqtt-password:
-        value: generated-ha
-      zigbee2mqtt-mqtt-password:
-        value: generated-z2m
     expect:
       terraform:
-        - name: home-assistant-mqtt-password
-          path: generated-secret
-        - name: zigbee2mqtt-mqtt-password
-          path: generated-secret
     exclude:
       terraform:
         - name: zigbee2mqtt-auth-token
@@ -413,87 +527,30 @@ cases:
         enabled: false
     exclude:
       terraform:
-        - name: home-assistant-mqtt-password
-        - name: zigbee2mqtt-mqtt-password
         - name: zigbee2mqtt-auth-token
 
-  - name: rejects an unknown home_assistant.mqtt key
+  - name: rejects a home_assistant.mqtt password, which the broker issues
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
         enabled: true
         mqtt:
-          anonymous: true
+          homeassistant_password: user-set
     expectError: true
-
-  - name: adds the frigate mqtt client when frigate is enabled
-    values:
-      dns:
-        private_domain: home.example.com
-      home_assistant:
-        enabled: true
-      frigate:
-        enabled: true
-    terraformOutputs:
-      frigate-mqtt-password:
-        value: generated-frigate
-    expect:
-      terraform:
-        - name: frigate-mqtt-password
-          path: generated-secret
-      flux:
-        - name: home-assistant
-          path: home-assistant
-          install:
-            components:
-              - home-assistant
-              - home-assistant/mosquitto
-              - home-assistant/zigbee2mqtt
-              - home-assistant/mosquitto/frigate
-        - name: home-assistant
-          secrets:
-            mqtt-frigate:
-              data:
-                password: "${terraform_output('frigate-mqtt-password', 'value')}"
-
-  - name: uses a supplied frigate password and generates none
-    values:
-      dns:
-        private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        mqtt:
-          frigate_password: "${home_assistant.mqtt.frigate_password}"
-      frigate:
-        enabled: true
-    expect:
-      flux:
-        - name: home-assistant
-          secrets:
-            mqtt-frigate:
-              data:
-                password: "${home_assistant.mqtt.frigate_password}"
-    exclude:
-      terraform:
-        - name: frigate-mqtt-password
-
-  - name: omits the frigate mqtt client when frigate is disabled
-    values:
-      dns:
-        private_domain: home.example.com
-      home_assistant:
-        enabled: true
-    exclude:
-      terraform:
-        - name: frigate-mqtt-password
-      flux:
-        - name: home-assistant
-          secrets:
-            mqtt-frigate: {}
 
   - name: trusts the default pod cidr as a reverse proxy
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -507,13 +564,17 @@ cases:
             interval: 5m
             components:
               - home-assistant
-              - home-assistant/mosquitto
               - home-assistant/zigbee2mqtt
             substitutions:
               home_assistant_trusted_proxies: 10.244.0.0/16
 
   - name: joins the configured trusted proxies
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -530,13 +591,17 @@ cases:
             interval: 5m
             components:
               - home-assistant
-              - home-assistant/mosquitto
               - home-assistant/zigbee2mqtt
             substitutions:
               home_assistant_trusted_proxies: 10.42.0.0/16, 192.168.1.5
 
   - name: passes the secret ttl and rotation to each generated secret
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -544,10 +609,6 @@ cases:
         secret_ttl_days: 90
         secret_rotation: "2"
     terraformOutputs:
-      home-assistant-mqtt-password:
-        value: generated-ha
-      zigbee2mqtt-mqtt-password:
-        value: generated-z2m
       zigbee2mqtt-auth-token:
         value: generated-token
     expect:
@@ -560,6 +621,11 @@ cases:
 
   - name: serves home assistant at home_assistant.domain when it is the bare private domain
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -579,6 +645,11 @@ cases:
 
   - name: accepts a home_assistant.domain one label under the private domain
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -596,6 +667,11 @@ cases:
 
   - name: adds no host when home_assistant.domain is unset
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -617,6 +693,11 @@ cases:
 
   - name: adds no host when home_assistant.domain is the default host name
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -632,6 +713,11 @@ cases:
 
   - name: rejects a home_assistant.domain outside the private domain
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -641,6 +727,11 @@ cases:
 
   - name: rejects a home_assistant.domain two labels under the private domain
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -650,6 +741,11 @@ cases:
 
   - name: installs each pinned custom component
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -665,7 +761,6 @@ cases:
           install:
             components:
               - home-assistant
-              - home-assistant/mosquitto
               - home-assistant/zigbee2mqtt
               - home-assistant/custom-components
             substitutions:
@@ -673,6 +768,11 @@ cases:
 
   - name: adds no custom components init container when the list is unset
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -686,6 +786,11 @@ cases:
 
   - name: adds no custom components init container when the list is empty
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -700,6 +805,11 @@ cases:
 
   - name: rejects a custom component without a version
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -710,6 +820,11 @@ cases:
 
   - name: rejects a custom component repo that is not owner/name
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -721,6 +836,11 @@ cases:
 
   - name: rejects a custom component version with a space
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -732,6 +852,11 @@ cases:
 
   - name: appends the archive sha256 to a custom component pin
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -751,6 +876,11 @@ cases:
 
   - name: rejects a custom component sha256 that is not a hex digest
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -763,6 +893,11 @@ cases:
 
   - name: adds the tuya2mqtt components when home_assistant.tuya2mqtt.enabled is true
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -784,7 +919,6 @@ cases:
         - name: home-assistant
           install:
             components:
-              - home-assistant/mosquitto/tuya2mqtt
               - home-assistant/tuya2mqtt
               - home-assistant/tuya2mqtt/prometheus
             substitutions:
@@ -793,6 +927,11 @@ cases:
 
   - name: leaves out the tuya2mqtt metrics component when telemetry.metrics.enabled is false
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       telemetry:
@@ -822,6 +961,11 @@ cases:
 
   - name: leaves out the tuya2mqtt components when home_assistant.tuya2mqtt.enabled is unset
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -832,11 +976,15 @@ cases:
           install:
             components:
               - home-assistant/tuya2mqtt
-              - home-assistant/mosquitto/tuya2mqtt
               - home-assistant/tuya2mqtt/prometheus
 
   - name: rejects home_assistant.tuya2mqtt.enabled with no devices
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -845,24 +993,13 @@ cases:
           enabled: true
     expectError: true
 
-  - name: accepts a home_assistant.mqtt.tuya2mqtt_password
-    values:
-      dns:
-        private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        mqtt:
-          tuya2mqtt_password: fake-mqtt-password
-        tuya2mqtt:
-          enabled: true
-          devices:
-            - id: bf0000000000000000aaaa
-              name: Fake plug
-              key: fake-local-key-0001
-              ip: 192.168.50.21
-
   - name: rejects a home_assistant.tuya2mqtt device ip that is not an IPv4 address
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -878,6 +1015,11 @@ cases:
 
   - name: adds the lutron2mqtt components when home_assistant.lutron2mqtt.enabled is true
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -895,7 +1037,6 @@ cases:
         - name: home-assistant
           install:
             components:
-              - home-assistant/mosquitto/lutron2mqtt
               - home-assistant/lutron2mqtt
               - home-assistant/lutron2mqtt/prometheus
             substitutions:
@@ -905,6 +1046,11 @@ cases:
 
   - name: leaves out the lutron2mqtt metrics component when telemetry.metrics.enabled is false
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       telemetry:
@@ -935,6 +1081,11 @@ cases:
 
   - name: leaves out the lutron2mqtt components when home_assistant.lutron2mqtt.enabled is unset
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -945,11 +1096,15 @@ cases:
           install:
             components:
               - home-assistant/lutron2mqtt
-              - home-assistant/mosquitto/lutron2mqtt
               - home-assistant/lutron2mqtt/prometheus
 
   - name: rejects home_assistant.lutron2mqtt.enabled with no hub_ip
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -965,6 +1120,11 @@ cases:
 
   - name: rejects home_assistant.lutron2mqtt.enabled with a missing pairing file
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -980,6 +1140,11 @@ cases:
 
   - name: rejects a home_assistant.lutron2mqtt.hub_ip that is not an IPv4 address
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -994,25 +1159,13 @@ cases:
             key: fake-key
     expectError: true
 
-  - name: accepts a home_assistant.mqtt.lutron2mqtt_password
-    values:
-      dns:
-        private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        mqtt:
-          lutron2mqtt_password: fake-mqtt-password
-        lutron2mqtt:
-          enabled: true
-          hub_ip: 192.0.2.10
-          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-          pairing:
-            ca: fake-ca
-            cert: fake-cert
-            key: fake-key
-
   - name: mounts the user Home Assistant config when enabled
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1031,6 +1184,11 @@ cases:
 
   - name: adds no user Home Assistant config when unset
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1045,6 +1203,11 @@ cases:
 
   - name: adds no user Home Assistant config when disabled
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1061,6 +1224,11 @@ cases:
 
   - name: merges the user Zigbee2MQTT config when enabled
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1081,6 +1249,11 @@ cases:
 
   - name: rejects an unknown key in home_assistant.config
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1092,6 +1265,11 @@ cases:
 
   - name: rejects an unknown key in home_assistant.zigbee2mqtt.config
     values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
       dns:
         private_domain: home.example.com
       home_assistant:
@@ -1100,4 +1278,40 @@ cases:
           config:
             enabled: true
             devices: {}
+    expectError: true
+
+  - name: waits for the broker install before the workloads
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    expect:
+      flux:
+        - name: home-assistant
+          dependsOn:
+            - mqtt-install
+
+  - name: fails composition when mqtt is off
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    expectError: true
+
+  - name: fails composition without the homeassistant shared root
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
     expectError: true

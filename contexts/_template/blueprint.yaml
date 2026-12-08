@@ -6,7 +6,7 @@ metadata:
 sources:
   - name: core
     # renovate: datasource=docker depName=windsorcli/core package=ghcr.io/windsorcli/core
-    url: oci://ghcr.io/windsorcli/core@sha256:dc9f82743176851cce357201dfe99cb1aee23c7953b2fb6921fe05e973c203db
+    url: oci://ghcr.io/windsorcli/core@sha256:92a05802a6d5ed97ac21d56933dd8b430de04ea8c2b7cb4710153d0a2fcb0e87
     install: true
 terraform: []
 kustomize: []
