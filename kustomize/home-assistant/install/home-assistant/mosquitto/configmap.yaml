@@ -22,5 +22,9 @@ data:
     topic write zigbee2mqtt/bridge/request/#
 
     user zigbee2mqtt
-    topic readwrite homeassistant/#
+    topic readwrite homeassistant/+/+/+/config
+    topic read homeassistant/status
+    topic deny homeassistant/+/tuya2mqtt/+/config
+    topic deny homeassistant/+/lutron2mqtt/+/config
+    topic deny homeassistant/statestream/#
     topic readwrite zigbee2mqtt/#
