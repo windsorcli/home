@@ -61,10 +61,14 @@ properties:
           enabled:
             type: boolean
             default: false
-            description: Mount your own Home Assistant config. The ConfigMap home-assistant-config MUST hold configuration.yaml and the Secret home-assistant-secrets MUST hold secrets.yaml. The ConfigMap home-assistant-packages is optional and mounts at /config/packages. Create them in the home-assistant namespace with your own kustomization. Each mount is read-only, and the other files on the volume stay.
-          checksum:
+            description: Mount your own Home Assistant config. Windsor creates the ConfigMaps home-assistant-config and home-assistant-packages from files in your project. You MUST create the Secret home-assistant-secrets, with the key secrets.yaml, in the home-assistant namespace. Each mount is read-only, and the other files on the volume stay.
+          files:
             type: string
-            description: Any new value restarts Home Assistant, which reads the mounted files only at start. Set it to a hash of the files.
+            pattern: (^|/)configuration\.yaml$
+            description: Pattern for configuration.yaml, relative to the project root. The file name MUST be configuration.yaml. Unset reads home-assistant/configuration.yaml. If the file does not exist, the Home Assistant pod does not start.
+          package_files:
+            type: string
+            description: Pattern for the package files, relative to the project root. They mount at /config/packages. Unset reads home-assistant/packages/*.yaml.
         additionalProperties: false
       secret_ttl_days:
         type: integer
@@ -94,10 +98,10 @@ properties:
               enabled:
                 type: boolean
                 default: false
-                description: Merge devices.yaml and groups.yaml of your ConfigMap zigbee2mqtt-config into configuration.yaml on the Zigbee2MQTT volume before each start. Create the ConfigMap in the home-assistant namespace with your own kustomization. A missing file counts as empty. Each key of an entry replaces the same key on the volume, and devices, groups and keys that only the volume has stay. The merge refuses to change any other key, such as the network key.
-              checksum:
+                description: Merge your devices.yaml and groups.yaml into configuration.yaml on the Zigbee2MQTT volume before each start. Windsor creates the ConfigMap zigbee2mqtt-config from files in your project. A missing file counts as empty. Each key of an entry replaces the same key on the volume, and devices, groups and keys that only the volume has stay. The merge refuses to change any other key, such as the network key.
+              files:
                 type: string
-                description: Any new value restarts Zigbee2MQTT, so the merge runs again. Set it to a hash of the files.
+                description: Pattern for devices.yaml and groups.yaml, relative to the project root. Unset reads zigbee2mqtt/*.yaml.
             additionalProperties: false
         additionalProperties: false
       tuya2mqtt:

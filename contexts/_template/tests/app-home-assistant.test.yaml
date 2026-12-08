@@ -1172,15 +1172,50 @@ cases:
         enabled: true
         config:
           enabled: true
-          checksum: abc123
     expect:
       flux:
         - name: home-assistant
           install:
             components:
               - home-assistant/config
-            substitutions:
-              home_assistant_config_checksum: abc123
+          configMaps:
+            home-assistant-config:
+              files:
+                - "${home_assistant.config.files ?? 'home-assistant/configuration.yaml'}"
+            home-assistant-packages:
+              files:
+                - "${home_assistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
+    exclude:
+      flux:
+        - name: home-assistant
+          configMaps:
+            zigbee2mqtt-config: {}
+
+  - name: reads the Home Assistant config from the user patterns
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+          files: tests/fixtures/ha-config/configuration.yaml
+          package_files: tests/fixtures/ha-config/packages/*.yaml
+    expect:
+      flux:
+        - name: home-assistant
+          configMaps:
+            home-assistant-config:
+              data:
+                configuration.yaml: "fixture: configuration\n"
+            home-assistant-packages:
+              data:
+                lights.yaml: "fixture: package\n"
 
   - name: adds no user Home Assistant config when unset
     values:
@@ -1200,6 +1235,10 @@ cases:
             components:
               - home-assistant/config
               - home-assistant/zigbee2mqtt/config
+          configMaps:
+            home-assistant-config: {}
+            home-assistant-packages: {}
+            zigbee2mqtt-config: {}
 
   - name: adds no user Home Assistant config when disabled
     values:
@@ -1214,13 +1253,16 @@ cases:
         enabled: true
         config:
           enabled: false
-          checksum: abc123
+          files: config/ha/configuration.yaml
     exclude:
       flux:
         - name: home-assistant
           install:
             components:
               - home-assistant/config
+          configMaps:
+            home-assistant-config: {}
+            home-assistant-packages: {}
 
   - name: merges the user Zigbee2MQTT config when enabled
     values:
@@ -1236,7 +1278,6 @@ cases:
         zigbee2mqtt:
           config:
             enabled: true
-            checksum: def456
     expect:
       flux:
         - name: home-assistant
@@ -1244,8 +1285,87 @@ cases:
             components:
               - home-assistant/zigbee2mqtt
               - home-assistant/zigbee2mqtt/config
-            substitutions:
-              zigbee2mqtt_config_checksum: def456
+          configMaps:
+            zigbee2mqtt-config:
+              files:
+                - "${home_assistant.zigbee2mqtt.config.files ?? 'zigbee2mqtt/*.yaml'}"
+    exclude:
+      flux:
+        - name: home-assistant
+          configMaps:
+            home-assistant-config: {}
+
+  - name: reads the Zigbee2MQTT config from the user pattern
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        zigbee2mqtt:
+          config:
+            enabled: true
+            files: tests/fixtures/zigbee2mqtt-config/*.yaml
+    expect:
+      flux:
+        - name: home-assistant
+          configMaps:
+            zigbee2mqtt-config:
+              data:
+                devices.yaml: "fixture: devices\n"
+
+  - name: rejects a Home Assistant config file with another name
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+          files: home-assistant/ha-main.yaml
+    expectError: true
+
+  - name: rejects the removed home_assistant.config.checksum
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+          checksum: abc123
+    expectError: true
+
+  - name: rejects the removed home_assistant.zigbee2mqtt.config.checksum
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        zigbee2mqtt:
+          config:
+            enabled: true
+            checksum: def456
+    expectError: true
 
   - name: rejects an unknown key in home_assistant.config
     values:

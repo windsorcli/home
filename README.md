@@ -50,25 +50,26 @@ The `# renovate:` comment above `version` lets Renovate open a PR for each new r
 
 ### Home Assistant config
 
-To keep the Home Assistant config in Git, set `home_assistant.config.enabled` to `true`. Then add a kustomization of your own that creates these objects in the `home-assistant` namespace:
+To keep the Home Assistant config in Git, set `home_assistant.config.enabled` to `true`. Then put the files in your project:
 
-| Kind | Name | Key | Mount |
+| Project file | ConfigMap | Mount | Value that changes the pattern |
 | --- | --- | --- | --- |
-| ConfigMap | `home-assistant-config` | `configuration.yaml` | `/config/configuration.yaml` |
-| Secret | `home-assistant-secrets` | `secrets.yaml` | `/config/secrets.yaml` |
-| ConfigMap | `home-assistant-packages` | one file for each package | `/config/packages` |
+| `home-assistant/configuration.yaml` | `home-assistant-config` | `/config/configuration.yaml` | `home_assistant.config.files` |
+| `home-assistant/packages/*.yaml` | `home-assistant-packages` | `/config/packages` | `home_assistant.config.package_files` |
 
-The ConfigMap and the Secret are required, and Home Assistant does not start until both exist. The packages ConfigMap is optional. Each mount is read-only, so changes from the UI to these files fail. The other files on the volume, such as `.storage`, stay.
+`configuration.yaml` is required, and Home Assistant does not start without it. The packages are optional. Each pattern is relative to the project root, and the [ConfigMaps reference](https://github.com/windsorcli/cli/blob/main/docs/reference/configmaps.md) gives the rules for it.
 
-Home Assistant reads the files only at start. To restart it when a file changes, set `home_assistant.config.checksum` to a hash of the files. Each new value restarts the pod.
+You MUST also create the Secret `home-assistant-secrets`, with the key `secrets.yaml`, in the `home-assistant` namespace. Do not put `secrets.yaml` in a folder that a pattern reads, because a ConfigMap is plaintext. Home Assistant does not start until the Secret exists. It mounts at `/config/secrets.yaml`.
+
+Each mount is read-only, so changes from the UI to these files fail. The other files on the volume, such as `.storage`, stay. After you change a file, run `windsor apply`. Windsor updates the ConfigMap and restarts Home Assistant.
 
 ### Zigbee2MQTT devices and groups
 
-To keep the Zigbee2MQTT device and group names in Git, set `home_assistant.zigbee2mqtt.config.enabled` to `true`. Then add a kustomization of your own that creates the ConfigMap `zigbee2mqtt-config` in the `home-assistant` namespace, with the keys `devices.yaml` and `groups.yaml`. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing key counts as an empty map.
+To keep the Zigbee2MQTT device and group names in Git, set `home_assistant.zigbee2mqtt.config.enabled` to `true`. Then put `devices.yaml` and `groups.yaml` in the `zigbee2mqtt` folder of your project. To read them from another place, set `home_assistant.zigbee2mqtt.config.files` to a pattern such as `config/zigbee/*.yaml`. Windsor creates the ConfigMap `zigbee2mqtt-config` from the files. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing file counts as an empty map.
 
 Before each start, an init container merges the two files into `configuration.yaml` on the Zigbee2MQTT volume. For each IEEE address or group ID in your files, each key of your entry replaces the same key on the volume. Devices, groups and keys that only the volume has stay, such as a device that you paired after the last change. The merge does not change other keys, such as the network key, and it fails if a change to one of them would occur. Before it writes, it copies the last file to `configuration.yaml.windsor-backup`. On the first start the volume has no `configuration.yaml` yet, so your names apply from the next start.
 
-To merge again when a file changes, set `home_assistant.zigbee2mqtt.config.checksum` to a hash of the files. Each new value restarts the pod.
+After you change a file, run `windsor apply`. Windsor updates the ConfigMap and restarts Zigbee2MQTT, so the merge runs again.
 
 ## What Core provides
 

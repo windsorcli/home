@@ -8,10 +8,6 @@ metadata:
   namespace: home-assistant
 spec:
   template:
-    metadata:
-      annotations:
-        # The init container runs only at pod start; a new checksum restarts the pod.
-        windsorcli.dev/config-checksum: "${zigbee2mqtt_config_checksum:=}"
     spec:
       initContainers:
         - name: merge-config
