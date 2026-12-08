@@ -130,6 +130,7 @@ flux:
           home_assistant_host: ${home_assistant.domain ?? ''}
 
   # ConfigMaps, from files in the user's project.
+  # Home Assistant configuration.yaml and packages.
   - name: home-assistant
     when: home_assistant.config.enabled == true
     configMaps:
@@ -139,6 +140,7 @@ flux:
       home-assistant-packages:
         files:
           - "${home_assistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
+  # Zigbee2MQTT devices and groups.
   - name: home-assistant
     when: home_assistant.zigbee2mqtt.config.enabled == true
     configMaps:

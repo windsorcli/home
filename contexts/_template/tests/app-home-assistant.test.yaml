@@ -1140,6 +1140,17 @@ cases:
               data:
                 devices.yaml: "fixture: devices\n"
 
+  - name: rejects a Home Assistant config file with another name
+    values:
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+          files: home-assistant/ha-main.yaml
+    expectError: true
+
   - name: rejects the removed home_assistant.config.checksum
     values:
       dns:

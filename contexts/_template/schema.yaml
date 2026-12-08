@@ -64,7 +64,8 @@ properties:
             description: Mount your own Home Assistant config. Windsor creates the ConfigMaps home-assistant-config and home-assistant-packages from files in your project. You MUST create the Secret home-assistant-secrets, with the key secrets.yaml, in the home-assistant namespace. Each mount is read-only, and the other files on the volume stay.
           files:
             type: string
-            description: Pattern for configuration.yaml, relative to the project root. The file name MUST be configuration.yaml. Unset reads home-assistant/configuration.yaml.
+            pattern: (^|/)configuration\.yaml$
+            description: Pattern for configuration.yaml, relative to the project root. The file name MUST be configuration.yaml. Unset reads home-assistant/configuration.yaml. If the file does not exist, the Home Assistant pod does not start.
           package_files:
             type: string
             description: Pattern for the package files, relative to the project root. They mount at /config/packages. Unset reads home-assistant/packages/*.yaml.
