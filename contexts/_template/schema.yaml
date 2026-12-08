@@ -104,37 +104,13 @@ properties:
                 description: Pattern for devices.yaml and groups.yaml, relative to the project root. Unset reads zigbee2mqtt/*.yaml.
             additionalProperties: false
         additionalProperties: false
-      mqtt:
-        type: object
-        properties:
-          homeassistant_password:
-            type: string
-            sensitive: true
-            description: Password of the Mosquitto user homeassistant, stored in the mqtt-homeassistant Secret. Generated when unset.
-          zigbee2mqtt_password:
-            type: string
-            sensitive: true
-            description: Password of the Mosquitto user zigbee2mqtt, stored in the mqtt-zigbee2mqtt Secret. Generated when unset.
-          frigate_password:
-            type: string
-            sensitive: true
-            description: Password of the Mosquitto user frigate, stored in the mqtt-frigate Secret. Generated when unset. The user exists only when frigate.enabled is true, and the frigate facet reads the same value.
-          tuya2mqtt_password:
-            type: string
-            sensitive: true
-            description: Password of the Mosquitto user tuya2mqtt, stored in the mqtt-tuya2mqtt Secret. Generated when unset. The user exists only when home_assistant.tuya2mqtt.enabled is true.
-          lutron2mqtt_password:
-            type: string
-            sensitive: true
-            description: Password of the Mosquitto user lutron2mqtt, stored in the mqtt-lutron2mqtt Secret. Generated when unset. The user exists only when home_assistant.lutron2mqtt.enabled is true.
-        additionalProperties: false
       tuya2mqtt:
         type: object
         properties:
           enabled:
             type: boolean
             default: false
-            description: Run the tuya2mqtt bridge next to Home Assistant. It connects to Tuya devices on the LAN and publishes them to Mosquitto with Home Assistant discovery. Needs at least one entry in devices.
+            description: Run the tuya2mqtt bridge next to Home Assistant. It connects to Tuya devices on the LAN and publishes them to the MQTT broker with Home Assistant discovery. Needs at least one entry in devices.
           devices:
             type: array
             items:
@@ -188,7 +164,7 @@ properties:
           enabled:
             type: boolean
             default: false
-            description: Run the lutron2mqtt bridge next to Home Assistant. It connects to a Lutron Caseta hub on the LAN and publishes the devices to Mosquitto with Home Assistant discovery. Needs hub_ip, hub_fingerprint, and pairing.
+            description: Run the lutron2mqtt bridge next to Home Assistant. It connects to a Lutron Caseta hub on the LAN and publishes the devices to the MQTT broker with Home Assistant discovery. Needs hub_ip, hub_fingerprint, and pairing.
           hub_ip:
             type: string
             pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$

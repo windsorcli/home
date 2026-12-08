@@ -12,10 +12,19 @@ Each app is off until you turn it on in `values.yaml`.
 
 | Facet | App | Value key |
 | --- | --- | --- |
-| `app-home-assistant` | [Home Assistant](https://www.home-assistant.io), with Mosquitto and Zigbee2MQTT | `home_assistant` |
+| `app-home-assistant` | [Home Assistant](https://www.home-assistant.io), with Zigbee2MQTT | `home_assistant` |
 | `app-jellyfin` | [Jellyfin](https://jellyfin.org) | `jellyfin` |
 | `app-immich` | [Immich](https://immich.app) | `immich` |
 | `app-frigate` | [Frigate](https://frigate.video) | `frigate` |
+
+Home Assistant and Frigate use the MQTT broker of Core, which is off by default. Turn it on, and add the `homeassistant` topic root that Home Assistant discovery uses:
+
+```yaml
+mqtt:
+  enabled: true
+  shared_roots:
+    - homeassistant
+```
 
 The facets are placeholders. They declare the `enabled` key of each app and no workloads yet.
 
@@ -87,7 +96,6 @@ Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage
 | --- | --- | --- | --- | --- | --- |
 | Home Assistant | `home-assistant` | `home-assistant` | `/config` | Configuration, automations, and history | No |
 | Zigbee2MQTT | `home-assistant` | `zigbee2mqtt` | `/app/data` | Zigbee network settings and paired devices | No. You must pair each device again. |
-| Mosquitto | `home-assistant` | `mosquitto` | `/mosquitto/data` | Retained MQTT messages | Yes. The clients publish them again. |
 | Jellyfin | `jellyfin` | `jellyfin-config` | `/config` | Users, libraries, and watch history | No |
 | Jellyfin | `jellyfin` | `jellyfin-cache` | `/cache` | Transcodes and images | Yes |
 | Jellyfin | `jellyfin` | `jellyfin-media` | `/media` | Media files | Only from your own copy |

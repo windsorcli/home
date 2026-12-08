@@ -78,8 +78,47 @@
         "kubernetes-sigs/kustomize"
       ],
       "extractVersion": "^kustomize/(?<version>.+)$"
+    },
+    {
+      "description": "Hold new GitHub Actions releases for 7 days",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Hold new aqua package releases for 7 days",
+      "matchFileNames": [
+        "aqua.yaml"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Terraform providers need a manual merge",
+      "matchManagers": [
+        "terraform"
+      ],
+      "matchDepTypes": [
+        "required_provider",
+        "provider"
+      ],
+      "automerge": false,
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Terraform CLI versions need a manual merge",
+      "matchPackageNames": [
+        "hashicorp/terraform"
+      ],
+      "automerge": false,
+      "minimumReleaseAge": "7 days"
     }
   ],
+  "lockFileMaintenance": {
+    "automerge": false,
+    "minimumReleaseAge": "7 days"
+  },
+  "internalChecksFilter": "strict",
   "customManagers": [
     {
       "customType": "regex",

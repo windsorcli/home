@@ -7,8 +7,8 @@ metadata:
 when: frigate.enabled == true
 
 requires:
-  - when: home_assistant.enabled != true
-    message: Frigate publishes events to the Mosquitto broker that the Home Assistant facet deploys. Set home_assistant.enabled to true, or set frigate.enabled to false.
+  - when: mqtt.enabled != true
+    message: frigate.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set frigate.enabled to false.
   - paths:
       - dns.private_domain
     message: Frigate publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
@@ -22,13 +22,6 @@ requires:
 config:
   - name: frigate_gateway
     value: "${frigate.gateway ?? 'internal'}"
-  # The one place that names the MQTT broker. The workload reads only these values.
-  - name: mqtt_effective
-    value:
-      host: mosquitto.home-assistant.svc
-      port: 1883
-      user: frigate
-      credentials_secret: mqtt-frigate
 
 # Flux
 # =============================================================================
@@ -37,6 +30,8 @@ config:
 flux:
   - name: frigate
     path: frigate
+    dependsOn:
+      - mqtt-install
     install:
       components:
         - frigate
@@ -45,10 +40,6 @@ flux:
       timeout: 10m
       interval: 5m
       substitutions:
-        frigate_mqtt_host: ${mqtt_effective.host}
-        frigate_mqtt_port: ${mqtt_effective.port}
-        frigate_mqtt_user: ${mqtt_effective.user}
-        frigate_mqtt_secret: ${mqtt_effective.credentials_secret}
         frigate_config_size: ${frigate.config_size ?? '1Gi'}
         frigate_media_size: ${frigate.media_size ?? '50Gi'}
         frigate_node_selector: '${replace(toJSON(frigate.node_selector ?? {}), "\n", "")}'
@@ -58,17 +49,3 @@ flux:
           - gateway
         substitutions:
           frigate_hostname: ${frigate.hostname ?? ('frigate.' + dns.private_domain)}
-
-  # The MQTT password, from the user's value or the one the Home Assistant facet generates.
-  - name: frigate
-    when: (home_assistant.mqtt.frigate_password ?? '') != ''
-    secrets:
-      mqtt-frigate:
-        data:
-          password: ${home_assistant.mqtt.frigate_password}
-  - name: frigate
-    when: (home_assistant.mqtt.frigate_password ?? '') == ''
-    secrets:
-      mqtt-frigate:
-        data:
-          password: ${terraform_output('frigate-mqtt-password', 'value')}

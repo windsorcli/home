@@ -7,9 +7,9 @@ metadata:
 data:
   lutron2mqtt.yaml: |
     mqtt:
-      host: mosquitto.home-assistant.svc
+      host: broker.system-mqtt.svc
       port: 1883
-      user: lutron2mqtt
+      user: home-assistant-lutron2mqtt
       client_id: lutron2mqtt
       password_file: /run/secrets/mqtt/password
       tls:
