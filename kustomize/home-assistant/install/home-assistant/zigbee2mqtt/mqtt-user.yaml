@@ -9,10 +9,11 @@ spec:
     - zigbee2mqtt
   publish:
     - zigbee2mqtt/#
-    - homeassistant/#
+    - homeassistant/+/+/+/config
   subscribe:
     - zigbee2mqtt/#
-    - homeassistant/#
+    - homeassistant/+/+/+/config
+    - homeassistant/status
   exports:
     subscribe:
       - zigbee2mqtt/#
