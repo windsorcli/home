@@ -1,0 +1,8 @@
+---
+apiVersion: homeassistant.windsorcli.dev/v1alpha1
+kind: HomeAssistantUser
+metadata:
+  name: runner
+  namespace: automations
+spec:
+  access: ${home_assistant_runner_access:=control}

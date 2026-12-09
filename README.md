@@ -81,7 +81,7 @@ When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and l
 
 A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges only. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
 
-The runner has no `home-assistant` connection yet.
+When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` in the namespace `automations`, which has the label `homeassistant.windsorcli.dev/clients: "true"`. The access driver puts its token in the Secret `home-assistant-user-runner`. The runner has `control` access. To give it `read` access, set `home.automations.home_assistant.access` to `read`. The routines do not read this Secret yet.
 
 ### Home Assistant access for other apps
 

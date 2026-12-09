@@ -44,11 +44,13 @@ flux:
         - "${home.assistant.storage_class == 'replicated' ? 'home-assistant/storage/replicated' : ''}"
         - "${len(home.assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
         - "${home.assistant.config.enabled == true ? 'home-assistant/config' : ''}"
+        - "${(home.automations.enabled ?? false) == true ? 'home-assistant/automations' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
         home_assistant_trusted_proxies: ${join(home.assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
         home_assistant_custom_components: "${join(map(home.assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
+        home_assistant_runner_access: ${home.automations.home_assistant.access ?? 'control'}
     resources:
       - components:
           - home-assistant/gateway

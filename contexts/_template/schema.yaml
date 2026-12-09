@@ -239,6 +239,16 @@ properties:
           files:
             type: string
             description: Glob in the project for the routine code. Unset uses automations/*.py. The facet puts the files in the ConfigMap automations-python, with one key for each file. A routine named pico-dimmer runs pico-dimmer.py. The code is not secret, and a routine can read the code of the others.
+          home_assistant:
+            type: object
+            properties:
+              access:
+                type: string
+                enum:
+                  - read
+                  - control
+                default: control
+                description: Home Assistant access of the runner when home.assistant.enabled is true. read reads each entity. control also calls services.
           routines:
             type: array
             maxItems: 32
