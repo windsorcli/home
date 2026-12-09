@@ -61,7 +61,13 @@ properties:
           enabled:
             type: boolean
             default: false
-            description: Mount your own Home Assistant config. Windsor creates the ConfigMaps home-assistant-config and home-assistant-packages from files in your project. You MUST create the Secret home-assistant-secrets, with the key secrets.yaml, in the home-assistant namespace. Each mount is read-only, and the other files on the volume stay.
+            description: Mount your own Home Assistant config. Windsor creates the ConfigMaps home-assistant-config and home-assistant-packages from files in your project. The pod also reads the Secret home-assistant-secrets, with the key secrets.yaml, in the home-assistant namespace. Set home_assistant.config.secrets to have Windsor create it. When that value is unset, you MUST provide the Secret. Each mount is read-only, and the other files on the volume stay.
+          secrets:
+            type: object
+            additionalProperties:
+              type: string
+              sensitive: true
+            description: Values for !secret in your Home Assistant config, as a map of secret name to string. Windsor creates the Secret home-assistant-secrets from the map and overwrites a Secret of that name. Use a secret() reference for each private value. Each value is a string, so quote a number.
           files:
             type: string
             pattern: (^|/)configuration\.yaml$
