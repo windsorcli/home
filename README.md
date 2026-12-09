@@ -15,11 +15,12 @@ Each app is off until you turn it on in `values.yaml`.
 | `app-home-assistant` | [Home Assistant](https://www.home-assistant.io) | `home_assistant` |
 | `app-zigbee2mqtt` | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | `zigbee2mqtt` |
 | `app-tuya2mqtt` | [tuya2mqtt](https://github.com/windsorcli/tuya2mqtt) | `tuya2mqtt` |
+| `app-lutron2mqtt` | [lutron2mqtt](https://github.com/windsorcli/lutron2mqtt) | `lutron2mqtt` |
 | `app-jellyfin` | [Jellyfin](https://jellyfin.org) | `jellyfin` |
 | `app-immich` | [Immich](https://immich.app) | `immich` |
 | `app-frigate` | [Frigate](https://frigate.video) | `frigate` |
 
-Home Assistant, Zigbee2MQTT, tuya2mqtt and Frigate use the MQTT broker of Core, which is off by default. Turn it on, and add the `homeassistant` topic root that Home Assistant discovery uses:
+Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Frigate use the MQTT broker of Core, which is off by default. Turn it on, and add the `homeassistant` topic root that Home Assistant discovery uses:
 
 ```yaml
 mqtt:
@@ -258,4 +259,4 @@ Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage
 
 tuya2mqtt has no volume. Its device list is in `tuya2mqtt.devices` in `values.yaml`.
 
-lutron2mqtt has no volume. Its hub address and fingerprint are in `home_assistant.lutron2mqtt` in `values.yaml`, and the pairing files are in the `lutron2mqtt-pairing` Secret.
+lutron2mqtt has no volume. Its hub address and fingerprint are in `lutron2mqtt` in `values.yaml`, and the pairing files are in the `lutron2mqtt-pairing` Secret.

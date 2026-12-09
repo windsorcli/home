@@ -3,7 +3,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: lutron2mqtt
-  namespace: home-assistant
+  namespace: lutron2mqtt
 spec:
   replicas: 1
   strategy:

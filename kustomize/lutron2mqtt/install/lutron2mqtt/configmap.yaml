@@ -3,13 +3,13 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: lutron2mqtt-config
-  namespace: home-assistant
+  namespace: lutron2mqtt
 data:
   lutron2mqtt.yaml: |
     mqtt:
       host: broker.system-mqtt.svc
       port: 1883
-      user: home-assistant-lutron2mqtt
+      user: lutron2mqtt-lutron2mqtt
       client_id: lutron2mqtt
       password_file: /run/secrets/mqtt/password
       tls:
