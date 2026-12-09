@@ -3,7 +3,7 @@ apiVersion: mqtt.windsorcli.dev/v1alpha1
 kind: MQTTUser
 metadata:
   name: zigbee2mqtt
-  namespace: home-assistant
+  namespace: zigbee2mqtt
 spec:
   topicRoots:
     - zigbee2mqtt

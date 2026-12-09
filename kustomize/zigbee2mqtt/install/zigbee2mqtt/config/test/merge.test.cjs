@@ -1,5 +1,5 @@
 // Tests for merge.cjs. Run inside the Zigbee2MQTT image so js-yaml matches:
-//   NODE_PATH=/app/node_modules node --test kustomize/home-assistant/resources/home-assistant/zigbee2mqtt/config/test/merge.test.cjs
+//   NODE_PATH=/app/node_modules node --test kustomize/zigbee2mqtt/install/zigbee2mqtt/config/test/merge.test.cjs
 "use strict";
 
 const assert = require("node:assert/strict");
