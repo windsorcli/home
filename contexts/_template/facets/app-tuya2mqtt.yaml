@@ -1,0 +1,88 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: app-tuya2mqtt
+  description: tuya2mqtt bridge from Tuya devices on the LAN to the MQTT broker (opt-in)
+
+when: tuya2mqtt.enabled == true
+
+requires:
+  - when: mqtt.enabled != true
+    message: tuya2mqtt.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set tuya2mqtt.enabled to false.
+  - when: mqtt.enabled == true && !('homeassistant' in (mqtt.shared_roots ?? []))
+    message: tuya2mqtt discovery needs the homeassistant topic root. Add homeassistant to mqtt.shared_roots.
+  - when: len(tuya2mqtt.devices ?? []) == 0
+    message: tuya2mqtt.enabled is true, but tuya2mqtt.devices is empty. Add at least one device, or set tuya2mqtt.enabled to false.
+
+# Flux
+# =============================================================================
+flux:
+  - name: tuya2mqtt
+    path: tuya2mqtt
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - tuya2mqtt
+        - "${(telemetry.metrics.enabled ?? true) == true ? 'tuya2mqtt/prometheus' : ''}"
+      timeout: 10m
+      interval: 5m
+      substitutions:
+        tuya2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
+        tuya2mqtt_device_egress: "${'[' + join(map(tuya2mqtt.devices ?? [], '{\"ipBlock\":{\"cidr\":\"' + #.ip + '/32\"}}'), ',') + ']'}"
+
+  # Device list, from the user's values.
+  - name: tuya2mqtt
+    secrets:
+      tuya2mqtt-devices:
+        data:
+          devices.json: ${toJSON(tuya2mqtt.devices)}
+  # One entry for each slot of the schema maxItems on tuya2mqtt.profiles.
+  - name: tuya2mqtt
+    when: len(tuya2mqtt.profiles ?? []) > 0
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-1.yaml: ${tuya2mqtt.profiles[0]}
+  - name: tuya2mqtt
+    when: len(tuya2mqtt.profiles ?? []) > 1
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-2.yaml: ${tuya2mqtt.profiles[1]}
+  - name: tuya2mqtt
+    when: len(tuya2mqtt.profiles ?? []) > 2
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-3.yaml: ${tuya2mqtt.profiles[2]}
+  - name: tuya2mqtt
+    when: len(tuya2mqtt.profiles ?? []) > 3
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-4.yaml: ${tuya2mqtt.profiles[3]}
+  - name: tuya2mqtt
+    when: len(tuya2mqtt.profiles ?? []) > 4
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-5.yaml: ${tuya2mqtt.profiles[4]}
+  - name: tuya2mqtt
+    when: len(tuya2mqtt.profiles ?? []) > 5
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-6.yaml: ${tuya2mqtt.profiles[5]}
+  - name: tuya2mqtt
+    when: len(tuya2mqtt.profiles ?? []) > 6
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-7.yaml: ${tuya2mqtt.profiles[6]}
+  - name: tuya2mqtt
+    when: len(tuya2mqtt.profiles ?? []) > 7
+    secrets:
+      tuya2mqtt-profiles:
+        data:
+          profile-8.yaml: ${tuya2mqtt.profiles[7]}

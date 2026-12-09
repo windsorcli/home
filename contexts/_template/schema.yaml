@@ -84,60 +84,6 @@ properties:
       secret_rotation:
         type: string
         description: Any new value regenerates every generated secret at the next apply.
-      tuya2mqtt:
-        type: object
-        properties:
-          enabled:
-            type: boolean
-            default: false
-            description: Run the tuya2mqtt bridge next to Home Assistant. It connects to Tuya devices on the LAN and publishes them to the MQTT broker with Home Assistant discovery. Needs at least one entry in devices.
-          devices:
-            type: array
-            items:
-              type: object
-              properties:
-                id:
-                  type: string
-                  description: Tuya device ID.
-                name:
-                  type: string
-                  description: Device name.
-                key:
-                  type: string
-                  sensitive: true
-                  description: Local key of the device. Keep it in the Windsor secret store.
-                ip:
-                  type: string
-                  pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$
-                  description: LAN IP address of the device. The NetworkPolicy of the bridge allows TCP 6668 to this address only.
-                version:
-                  type: string
-                  description: Tuya protocol version of the device, such as 3.3 or 3.4.
-                product_id:
-                  type: string
-                  description: Tuya product ID, used to match a profile.
-                category:
-                  type: string
-                  description: Tuya category code, used to match a profile.
-                mapping:
-                  type: object
-                  description: Data point mapping from the tinytuya devices.json format.
-              required:
-                - id
-                - name
-                - key
-                - ip
-              additionalProperties: false
-            default: []
-            description: Tuya devices in the tinytuya devices.json format. The list goes to the tuya2mqtt-devices Secret. Tuya cloud credentials never go in the cluster.
-          profiles:
-            type: array
-            items:
-              type: string
-            maxItems: 8 # the facet has one profile entry for each slot
-            default: []
-            description: Device profiles, each the YAML content of one profile file. They go to the tuya2mqtt-profiles Secret as profile-1.yaml to profile-8.yaml and mount at /run/profiles.
-        additionalProperties: false
       lutron2mqtt:
         type: object
         properties:
@@ -221,6 +167,60 @@ properties:
       secret_rotation:
         type: string
         description: Any new value regenerates the generated token at the next apply.
+    additionalProperties: false
+  tuya2mqtt:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+        default: false
+        description: Run the tuya2mqtt bridge. It connects to Tuya devices on the LAN and publishes them to the MQTT broker with Home Assistant discovery. Needs mqtt.enabled, homeassistant in mqtt.shared_roots, and at least one entry in devices.
+      devices:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: string
+              description: Tuya device ID.
+            name:
+              type: string
+              description: Device name.
+            key:
+              type: string
+              sensitive: true
+              description: Local key of the device. Keep it in the Windsor secret store.
+            ip:
+              type: string
+              pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$
+              description: LAN IP address of the device. The NetworkPolicy of the bridge allows TCP 6668 to this address only.
+            version:
+              type: string
+              description: Tuya protocol version of the device, such as 3.3 or 3.4.
+            product_id:
+              type: string
+              description: Tuya product ID, used to match a profile.
+            category:
+              type: string
+              description: Tuya category code, used to match a profile.
+            mapping:
+              type: object
+              description: Data point mapping from the tinytuya devices.json format.
+          required:
+            - id
+            - name
+            - key
+            - ip
+          additionalProperties: false
+        default: []
+        description: Tuya devices in the tinytuya devices.json format. The list goes to the tuya2mqtt-devices Secret. Tuya cloud credentials never go in the cluster.
+      profiles:
+        type: array
+        items:
+          type: string
+        maxItems: 8 # the facet has one profile entry for each slot
+        default: []
+        description: Device profiles, each the YAML content of one profile file. They go to the tuya2mqtt-profiles Secret as profile-1.yaml to profile-8.yaml and mount at /run/profiles.
     additionalProperties: false
 
   jellyfin:

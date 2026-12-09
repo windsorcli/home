@@ -662,75 +662,7 @@ cases:
             sha256: not-a-digest
     expectError: true
 
-  - name: adds the tuya2mqtt components when home_assistant.tuya2mqtt.enabled is true
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        tuya2mqtt:
-          enabled: true
-          devices:
-            - id: bf0000000000000000aaaa
-              name: Fake plug
-              key: fake-local-key-0001
-              ip: 192.168.50.21
-              version: "3.4"
-          profiles:
-            - |
-              name: Fake profile
-              products: [fakeproduct0001]
-    expect:
-      flux:
-        - name: home-assistant
-          install:
-            components:
-              - home-assistant/tuya2mqtt
-              - home-assistant/tuya2mqtt/prometheus
-            substitutions:
-              tuya2mqtt_metrics_enabled: "true"
-              tuya2mqtt_device_egress: '[{"ipBlock":{"cidr":"192.168.50.21/32"}}]'
-
-  - name: leaves out the tuya2mqtt metrics component when telemetry.metrics.enabled is false
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      telemetry:
-        metrics:
-          enabled: false
-      home_assistant:
-        enabled: true
-        tuya2mqtt:
-          enabled: true
-          devices:
-            - id: bf0000000000000000aaaa
-              name: Fake plug
-              key: fake-local-key-0001
-              ip: 192.168.50.21
-    expect:
-      flux:
-        - name: home-assistant
-          install:
-            components:
-              - home-assistant/tuya2mqtt
-    exclude:
-      flux:
-        - name: home-assistant
-          install:
-            components:
-              - home-assistant/tuya2mqtt/prometheus
-
-  - name: leaves out the tuya2mqtt components when home_assistant.tuya2mqtt.enabled is unset
+  - name: deploys no tuya2mqtt with home_assistant alone
     values:
       platform: docker
       mqtt:
@@ -743,13 +675,9 @@ cases:
         enabled: true
     exclude:
       flux:
-        - name: home-assistant
-          install:
-            components:
-              - home-assistant/tuya2mqtt
-              - home-assistant/tuya2mqtt/prometheus
+        - name: tuya2mqtt
 
-  - name: rejects home_assistant.tuya2mqtt.enabled with no devices
+  - name: rejects the removed home_assistant.tuya2mqtt.enabled key
     values:
       platform: docker
       mqtt:
@@ -764,7 +692,7 @@ cases:
           enabled: true
     expectError: true
 
-  - name: rejects a home_assistant.tuya2mqtt device ip that is not an IPv4 address
+  - name: rejects the removed home_assistant.tuya2mqtt.devices key
     values:
       platform: docker
       mqtt:
@@ -776,12 +704,22 @@ cases:
       home_assistant:
         enabled: true
         tuya2mqtt:
-          enabled: true
-          devices:
-            - id: bf0000000000000000aaaa
-              name: Fake plug
-              key: fake-local-key-0001
-              ip: "192.168.1"
+          devices: []
+    expectError: true
+
+  - name: rejects the removed home_assistant.tuya2mqtt.profiles key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        tuya2mqtt:
+          profiles: []
     expectError: true
 
   - name: adds the lutron2mqtt components when home_assistant.lutron2mqtt.enabled is true
