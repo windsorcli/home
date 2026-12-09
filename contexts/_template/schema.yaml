@@ -277,7 +277,7 @@ properties:
                             type: string
                             minLength: 1
                             maxLength: 1024
-                          description: Topic filters that the routine writes. The routine can always write below automations-<name>/.
+                          description: Topic filters that the routine writes. The routine can always write below automations-<name>/, which uses the 64th entry of the publish limit.
                         rotation:
                           type: string
                           description: Change this string to get a new MQTT password for the routine.
