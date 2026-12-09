@@ -45,7 +45,7 @@ spec:
                     key: password
     server:
       defaultPodOptions:
-        nodeSelector: ${immich_node_selector:={}}
+        nodeSelector: ${immich_node_selector}
     immich:
       persistence:
         library:
@@ -53,7 +53,7 @@ spec:
     valkey:
       enabled: true
       defaultPodOptions:
-        nodeSelector: ${immich_node_selector:={}}
+        nodeSelector: ${immich_node_selector}
       controllers:
         main:
           containers:
@@ -63,7 +63,7 @@ spec:
                 tag: 9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
     machine-learning:
       defaultPodOptions:
-        nodeSelector: ${immich_node_selector:={}}
+        nodeSelector: ${immich_node_selector}
       controllers:
         main:
           containers:

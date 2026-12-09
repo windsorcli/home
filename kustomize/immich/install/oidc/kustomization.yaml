@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - configmap.yaml
+patches:
+  # Core copies the private-ca ConfigMap only into namespaces with this label.
+  - target:
+      kind: Namespace
+      name: immich
+    patch: |-
+      - op: add
+        path: /metadata/labels/use-custom-ca
+        value: "true"
+  - path: helm-release.yaml
+    target:
+      kind: HelmRelease
+      name: immich

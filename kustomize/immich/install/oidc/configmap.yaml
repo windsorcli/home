@@ -1,0 +1,18 @@
+# The init container of the server adds clientSecret from the immich-oidc Secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: immich-oidc-config
+  namespace: immich
+data:
+  immich-config.json: |
+    {
+      "oauth": {
+        "enabled": true,
+        "issuerUrl": "${immich_oidc_issuer}",
+        "clientId": "immich",
+        "scope": "openid email profile",
+        "buttonText": "Sign in with SSO",
+        "autoRegister": true
+      }
+    }

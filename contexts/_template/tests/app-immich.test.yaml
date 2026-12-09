@@ -184,8 +184,24 @@ cases:
       flux:
         - name: immich
           install:
+            components:
+              - node-selector
             substitutions:
               immich_node_selector: '{  "disk": "ssd",  "zone": "a"}'
+
+  - name: adds no node-selector component for an empty selector
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        node_selector: {}
+    exclude:
+      flux:
+        - name: immich
+          install:
+            components:
+              - node-selector
 
   - name: accepts immich.storage_class single
     values:
@@ -321,4 +337,230 @@ cases:
       immich:
         enabled: true
         storage_class: replicated
+    expectError: true
+
+  - name: declares the realm client and grants its Secret with the keycloak driver
+    values:
+      platform: docker
+      database:
+        postgres:
+          enabled: true
+      telemetry:
+        metrics:
+          enabled: false
+        logs:
+          enabled: false
+      dns:
+        private_domain: home.example.com
+      identity:
+        enabled: true
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+    expect:
+      flux:
+        - name: immich
+          install:
+            components:
+              - immich
+              - oidc
+              - oidc/keycloak
+            substitutions:
+              immich_oidc_issuer: https://keycloak.home.example.com/realms/platform
+        - name: identity
+          resources:
+            - components:
+                - keycloak/realm
+              substitutions:
+                keycloak_clients: '{"immich":{"namespace":"immich","redirect_uris":["https://immich.home.example.com/auth/login","https://immich.home.example.com/user-settings","app.immich:///oauth-callback"]}}'
+
+  - name: follows immich.hostname, identity.keycloak.hostname, and the realm
+    values:
+      platform: docker
+      database:
+        postgres:
+          enabled: true
+      telemetry:
+        metrics:
+          enabled: false
+        logs:
+          enabled: false
+      dns:
+        private_domain: home.example.com
+      identity:
+        enabled: true
+        keycloak:
+          hostname: https://sso.home.example.com
+          realm: house
+      immich:
+        enabled: true
+        hostname: photos.home.example.com
+        oidc:
+          enabled: true
+    expect:
+      flux:
+        - name: immich
+          install:
+            substitutions:
+              immich_oidc_issuer: https://sso.home.example.com/realms/house
+        - name: identity
+          resources:
+            - components:
+                - keycloak/realm
+              substitutions:
+                keycloak_clients: '{"immich":{"namespace":"immich","redirect_uris":["https://photos.home.example.com/auth/login","https://photos.home.example.com/user-settings","app.immich:///oauth-callback"]}}'
+
+  - name: adds the gateway port to the redirect URIs on docker-desktop
+    values:
+      platform: docker
+      database:
+        postgres:
+          enabled: true
+      telemetry:
+        metrics:
+          enabled: false
+        logs:
+          enabled: false
+      dns:
+        private_domain: home.example.com
+      workstation:
+        runtime: docker-desktop
+      identity:
+        enabled: true
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+    expect:
+      flux:
+        - name: identity
+          resources:
+            - components:
+                - keycloak/realm
+              substitutions:
+                keycloak_clients: '{"immich":{"namespace":"immich","redirect_uris":["https://immich.home.example.com:8443/auth/login","https://immich.home.example.com:8443/user-settings","app.immich:///oauth-callback"]}}'
+
+  - name: writes the client secret and grants no Role with the oidc driver
+    values:
+      dns:
+        private_domain: home.example.com
+      identity:
+        enabled: true
+        driver: oidc
+        oidc:
+          issuer: https://sso.example.net/realms/home
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+          client_secret: s3cret
+    expect:
+      flux:
+        - name: immich
+          install:
+            components:
+              - immich
+              - oidc
+            substitutions:
+              immich_oidc_issuer: https://sso.example.net/realms/home
+          secrets:
+            immich-oidc:
+              data:
+                client-secret: ${immich.oidc.client_secret}
+    exclude:
+      flux:
+        - name: immich
+          install:
+            components:
+              - oidc/keycloak
+
+  - name: omits the oidc parts when immich.oidc is off
+    values:
+      platform: docker
+      database:
+        postgres:
+          enabled: true
+      telemetry:
+        metrics:
+          enabled: false
+        logs:
+          enabled: false
+      dns:
+        private_domain: home.example.com
+      identity:
+        enabled: true
+      immich:
+        enabled: true
+    exclude:
+      flux:
+        - name: immich
+          install:
+            components:
+              - oidc
+              - oidc/keycloak
+
+  - name: fails when immich.oidc.enabled is true and identity is off
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+    expectError: true
+
+  - name: fails with the oidc driver and an empty issuer
+    values:
+      dns:
+        private_domain: home.example.com
+      identity:
+        enabled: true
+        driver: oidc
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+          client_secret: s3cret
+    expectError: true
+
+  - name: fails with the oidc driver and an empty client secret
+    values:
+      dns:
+        private_domain: home.example.com
+      identity:
+        enabled: true
+        driver: oidc
+        oidc:
+          issuer: https://sso.example.net/realms/home
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+    expectError: true
+
+  - name: fails when the keycloak driver has an immich.oidc.client_secret
+    values:
+      dns:
+        private_domain: home.example.com
+      identity:
+        enabled: true
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+          client_secret: s3cret
+    expectError: true
+
+  - name: rejects an unknown immich.oidc key
+    values:
+      dns:
+        private_domain: home.example.com
+      identity:
+        enabled: true
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+          client_id: photos
     expectError: true
