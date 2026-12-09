@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-home-assistant
-  description: Home Assistant, tuya2mqtt (opt-in), and lutron2mqtt (opt-in)
+  description: Home Assistant and lutron2mqtt (opt-in)
 
 when: home_assistant.enabled == true
 
@@ -18,8 +18,6 @@ requires:
     message: home_assistant.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home_assistant.storage_class.
   - when: (home_assistant.gateway ?? 'internal') == 'external' || (home_assistant.gateway ?? 'internal') == 'both'
     message: home_assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.gateway to internal, or remove it.
-  - when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.devices ?? []) == 0
-    message: home_assistant.tuya2mqtt.enabled is true, but home_assistant.tuya2mqtt.devices is empty. Add at least one device, or set enabled to false.
   - when: home_assistant.lutron2mqtt.enabled == true
     paths:
       - home_assistant.lutron2mqtt.hub_ip
@@ -50,8 +48,6 @@ flux:
     install:
       components:
         - home-assistant
-        - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/tuya2mqtt' : ''}"
-        - "${home_assistant.tuya2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/tuya2mqtt/prometheus' : ''}"
         - "${home_assistant.lutron2mqtt.enabled == true ? 'home-assistant/lutron2mqtt' : ''}"
         - "${home_assistant.lutron2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/lutron2mqtt/prometheus' : ''}"
         - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
@@ -62,8 +58,6 @@ flux:
       interval: 5m
       substitutions:
         home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
-        tuya2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
-        tuya2mqtt_device_egress: "${'[' + join(map(home_assistant.tuya2mqtt.devices ?? [], '{\"ipBlock\":{\"cidr\":\"' + #.ip + '/32\"}}'), ',') + ']'}"
         lutron2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
         lutron2mqtt_hub_ip: ${home_assistant.lutron2mqtt.hub_ip ?? ''}
         lutron2mqtt_hub_fingerprint: ${home_assistant.lutron2mqtt.hub_fingerprint ?? ''}
@@ -98,12 +92,6 @@ flux:
         data:
           secrets.yaml: ${toJSON(home_assistant.config.secrets)}
   - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true
-    secrets:
-      tuya2mqtt-devices:
-        data:
-          devices.json: ${toJSON(home_assistant.tuya2mqtt.devices)}
-  - name: home-assistant
     when: home_assistant.lutron2mqtt.enabled == true
     secrets:
       lutron2mqtt-pairing:
@@ -111,52 +99,3 @@ flux:
           ca.crt: ${home_assistant.lutron2mqtt.pairing.ca}
           client.crt: ${home_assistant.lutron2mqtt.pairing.cert}
           client.key: ${home_assistant.lutron2mqtt.pairing.key}
-  # One entry for each slot of the schema maxItems on home_assistant.tuya2mqtt.profiles.
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 0
-    secrets:
-      tuya2mqtt-profiles:
-        data:
-          profile-1.yaml: ${home_assistant.tuya2mqtt.profiles[0]}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 1
-    secrets:
-      tuya2mqtt-profiles:
-        data:
-          profile-2.yaml: ${home_assistant.tuya2mqtt.profiles[1]}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 2
-    secrets:
-      tuya2mqtt-profiles:
-        data:
-          profile-3.yaml: ${home_assistant.tuya2mqtt.profiles[2]}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 3
-    secrets:
-      tuya2mqtt-profiles:
-        data:
-          profile-4.yaml: ${home_assistant.tuya2mqtt.profiles[3]}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 4
-    secrets:
-      tuya2mqtt-profiles:
-        data:
-          profile-5.yaml: ${home_assistant.tuya2mqtt.profiles[4]}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 5
-    secrets:
-      tuya2mqtt-profiles:
-        data:
-          profile-6.yaml: ${home_assistant.tuya2mqtt.profiles[5]}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 6
-    secrets:
-      tuya2mqtt-profiles:
-        data:
-          profile-7.yaml: ${home_assistant.tuya2mqtt.profiles[6]}
-  - name: home-assistant
-    when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.profiles ?? []) > 7
-    secrets:
-      tuya2mqtt-profiles:
-        data:
-          profile-8.yaml: ${home_assistant.tuya2mqtt.profiles[7]}
