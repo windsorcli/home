@@ -17,8 +17,8 @@ for CI, and it never overwrites a body that already exists.
   similar after work is committed.
 - The project's gates (lint + tests) have passed locally and the branch
   has commits ahead of `main`.
-- Skip if `git status -s` shows uncommitted changes that should be in the
-  PR -- ask the user to commit or stash first.
+- If `git status -s` shows uncommitted changes that belong in the PR,
+  commit them without asking.
 
 ## Inputs to gather
 1. `git rev-parse --abbrev-ref HEAD` — branch name.
@@ -76,6 +76,9 @@ Does a PR exist for this branch?
           prose). Print URL only.
 ```
 
+Commit and push without asking. When the work is done and pushed, run
+`gh pr ready` without asking.
+
 After the PR exists, **always check CI status** (see below). The point
 of opening a PR is to get the change reviewed and merged; surfacing a
 red check immediately lets the user fix it before they walk away.
@@ -99,6 +102,9 @@ if [ -z "$PR_NUM" ]; then
 else
   echo "PR #$PR_NUM already exists; leaving its body to CI."
 fi
+
+# 4. Mark a draft ready once the work is done
+gh pr ready "$PR_NUM"
 gh pr view --json url --jq .url
 ```
 
@@ -135,6 +141,7 @@ to scroll back to verify.
   description; anything written here duplicates or fights with it.
 - Don't overwrite or edit the body of an existing PR.
 - Don't push to `main` directly. Always operate on a feature branch.
+- Don't merge the PR.
 - Don't run `git push --force` unless the user explicitly asked.
 
 ## After posting
