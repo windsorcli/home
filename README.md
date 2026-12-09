@@ -240,6 +240,30 @@ This applies to a cluster where `home_assistant.enabled` already runs Zigbee2MQT
    kubectl -n home-assistant delete pvc zigbee2mqtt
    ```
 
+### Finish the home layer upgrade
+
+These steps apply to a cluster that ran Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt or Frigate before the `home` layer. Do the volume steps below before you upgrade the blueprint, and the other steps after.
+
+**Keep the other volume claims.** The old Kustomizations had `prune: true`, and the StorageClasses of Core use the reclaim policy `Delete`. When Flux deletes a Kustomization, it deletes the objects that the Kustomization still owns. It skips an object that carries the owner labels of another Kustomization, and the new `home-install` applies the same claim and takes over those labels. A claim survives only if `home-install` applies it before Flux deletes the old Kustomization. Windsor does not fix that order, so do not rely on it: when the old Kustomization wins, Flux deletes the claim and the volume with its data. Annotate each claim before the upgrade, as in the Zigbee2MQTT steps above:
+
+```bash
+kubectl -n home-assistant annotate pvc home-assistant kustomize.toolkit.fluxcd.io/prune=disabled
+kubectl -n frigate annotate pvc frigate-config frigate-media kustomize.toolkit.fluxcd.io/prune=disabled
+```
+
+Skip the line for an app that you do not run. tuya2mqtt and lutron2mqtt have no claim. After `home-install` is Ready, remove the annotation, so that the new Kustomization can prune the claims:
+
+```bash
+kubectl -n home-assistant annotate pvc home-assistant kustomize.toolkit.fluxcd.io/prune-
+kubectl -n frigate annotate pvc frigate-config frigate-media kustomize.toolkit.fluxcd.io/prune-
+```
+
+**Remove the old Kustomizations.** The upgrade does not delete the Kustomizations of the old layout. Run `windsor apply --prune` to remove them. For a cluster that ran every app, they are `home-assistant-install`, `home-assistant-resources-routes`, `lutron2mqtt-install`, `tuya2mqtt-install`, `zigbee2mqtt-install`, `zigbee2mqtt-resources-routes`, `frigate-install` and `frigate-resources-routes`. Annotate the claims first, because the deletion is what prunes them.
+
+**Rename a patch directory.** A project that patches an app with a directory named after an old Kustomization, such as `patches/zigbee2mqtt-install`, MUST rename the directory to `patches/home-install`. A patch target needs the `namespace` of its app, because `home-install` holds every app.
+
+**Check the Home Assistant secrets.** `home.assistant.config.secrets` makes Windsor create the Secret `home-assistant-secrets` and overwrite a Secret of that name. If you keep the Secret in `blueprint.yaml` or made it with `kubectl`, either move its values into `home.assistant.config.secrets` or leave the value unset.
+
 ### MQTT bridge alerts
 
 When `telemetry.metrics.enabled` is not `false`, each enabled bridge adds Prometheus alerts. Each alert has the severity `critical` and fires after 5 minutes.
