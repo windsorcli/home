@@ -10,8 +10,9 @@ Walk the current branch's PR comments + failed CI checks one finding at a
 time. For each finding: discuss the bug, propose a fix, make the edits,
 run local gates, and commit without asking.
 
-This is the inbound counterpart to `create-pr`. Once findings are
-addressed, push without asking, run `gh pr ready`, and report.
+This is the inbound counterpart to `create-pr`. After local gates pass,
+commit, push to the PR branch, and run `gh pr ready` if the PR is a
+draft. Do not ask first. This covers review comments and CI failures.
 
 ## Apply when
 - The user says "address PR feedback", "fix the PR comments", "go
@@ -58,10 +59,10 @@ command and retry — same workaround as `create-pr` documents.
 
 ## Triage step
 
-Before walking findings, **enumerate them in a numbered list to the
-author** with file:line, severity (if the comment carries one), and a
-one-line summary. Ask the author to confirm the order and call out any
-findings they want to skip or defer.
+Before walking findings, **enumerate them in a numbered list** with
+file:line, severity (if the comment carries one), and a one-line
+summary. Do not wait for confirmation. Skip or defer a finding only if
+the author has said so.
 
 Group rules:
 - **Order by severity then file**: critical first, medium next, low
@@ -71,14 +72,14 @@ Group rules:
   one finding.
 - **Pre-existing convention** findings (e.g., "Create leaks resource on
   state.Set failure" — same pattern in vswitch / vhd / image_file) get
-  flagged in the triage list with a "**Reject?**" suggestion. Don't
-  silently skip them; the author decides.
+  flagged in the triage list as rejected, with the reason. Do not
+  skip them silently.
 
-The author's confirmation kicks off the per-finding loop.
+After the list, start the per-finding loop.
 
 ## Per-finding loop
 
-For each finding the author confirms, run this exact sequence:
+For each finding, run this exact sequence:
 
 1. **Re-state the finding.** Include file:line, severity, and the
    reviewer's prose verbatim (or a faithful summary if it's long).
@@ -91,8 +92,8 @@ For each finding the author confirms, run this exact sequence:
 
 3. **Propose the fix.** Brief: 2-4 sentences naming the file(s) and
    the shape of the change. If two paths are reasonable (e.g.,
-   "document only" vs "code fix"), present both with a recommendation.
-   The author picks before any code is written.
+   "document only" vs "code fix"), state both and take the one you
+   recommend.
 
 4. **Make the edits.** Use `Edit` / `Write` tools as appropriate.
    Match the project's existing patterns (look at neighboring
@@ -109,9 +110,7 @@ For each finding the author confirms, run this exact sequence:
    continuing — never commit a broken state.
 
 6. **Stage the change.** `git add` the specific files (no `git add
-   -A`, no `git add .`). Show `git status --short` and the *diff*
-   (`git diff --cached --stat` and `git diff --cached` for small
-   diffs; `--stat` only for large ones).
+   -A`, no `git add .`).
 
 7. **Commit without asking**, with a Conventional Commits-shape
    message (same rules as `create-pr` titles). One commit per finding
@@ -132,14 +131,12 @@ failing job as one finding with the same loop above:
 4. **Make the edits**, **run gates**, **stage**, **commit**.
 
 If a CI failure is genuinely transient (flaky test, runner OOM not
-caused by the change), say so and ask the author to confirm that it
-is flaky. Once they confirm, push an empty `chore: re-trigger CI`
+caused by the change), say so and push an empty `chore: re-trigger CI`
 commit.
 
 ## After the loop
 
-Once every confirmed finding is either committed or explicitly
-deferred:
+Once every finding is either committed or explicitly deferred:
 
 1. **Show the commit list** added during this session: `git log
    origin/$BRANCH..HEAD --oneline` (commits not yet pushed).
@@ -163,8 +160,8 @@ deferred:
 - **Don't merge the PR or push to `main`.**
 - **Don't run destructive git operations** (force-push, reset --hard,
   branch -D) unless the author explicitly asked.
-- **Don't ignore a finding silently.** If the author wants to skip
-  one, they say so explicitly; mark it deferred in the final summary.
+- **Don't ignore a finding silently.** Skip one only if the author
+  said so; mark it deferred in the final summary.
 - **Don't fix beyond the finding's scope.** A drive-by formatting
   change in an unrelated file leaks into the commit and obscures the
   review intent.
