@@ -73,11 +73,13 @@ tests:
               summary: tuya2mqtt disconnected from the MQTT broker
               description: Pod home-assistant/tuya2mqtt-0 has reported no broker connection for 5 minutes.
 
-  # Connected to the broker
+  # Connected here, disconnected in another namespace
   - interval: 1m
     input_series:
       - series: 'tuya2mqtt_mqtt_connected{namespace="home-assistant",pod="tuya2mqtt-0"}'
         values: '1+0x10'
+      - series: 'tuya2mqtt_mqtt_connected{namespace="other",pod="tuya2mqtt-0"}'
+        values: '0+0x10'
     alert_rule_test:
       - eval_time: 10m
         alertname: Tuya2mqttDisconnected

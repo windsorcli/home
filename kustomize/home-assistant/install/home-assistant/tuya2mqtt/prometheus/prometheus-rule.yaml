@@ -22,7 +22,7 @@ spec:
             description: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has had no available replica for 5 minutes."
 
         - alert: Tuya2mqttDisconnected
-          expr: tuya2mqtt_mqtt_connected == 0
+          expr: tuya2mqtt_mqtt_connected{namespace="home-assistant"} == 0
           for: 5m
           labels:
             severity: critical

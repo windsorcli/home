@@ -73,11 +73,13 @@ tests:
               summary: lutron2mqtt disconnected from the MQTT broker
               description: Pod home-assistant/lutron2mqtt-0 has reported no broker connection for 5 minutes.
 
-  # Connected to the broker
+  # Connected here, disconnected in another namespace
   - interval: 1m
     input_series:
       - series: 'lutron2mqtt_mqtt_connected{namespace="home-assistant",pod="lutron2mqtt-0"}'
         values: '1+0x10'
+      - series: 'lutron2mqtt_mqtt_connected{namespace="other",pod="lutron2mqtt-0"}'
+        values: '0+0x10'
     alert_rule_test:
       - eval_time: 10m
         alertname: Lutron2mqttDisconnected

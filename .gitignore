@@ -14,3 +14,6 @@ contexts/**/.talos/
 .vscode/*.local.*
 
 .claude/settings.local.json
+
+# promtool test render
+kustomize/**/.rendered-rule.yml
