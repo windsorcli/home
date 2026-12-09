@@ -8,7 +8,9 @@ Skills are in `.claude/skills/`. Claude Code, Cursor, and other tools find them 
 
 2. **The Core boundary.** `home` authors only the apps a household runs. A common service (hardware discovery, an NFS driver, backups, a mesh VPN, UPS shutdown) belongs in `core`. Turn `core` capabilities on through context values. Do not redeclare a `core` facet or schema key.
 
-3. **Schema keys.** Each app has its own top-level key, such as `jellyfin`. Do not add a namespace such as `addons`.
+3. **Schema keys.** Each home automation app has its key below `home`, such as `home.zigbee2mqtt`. Each other app has its own top-level key, such as `jellyfin`. Do not add a namespace such as `addons`.
+
+   A home automation app deploys in the `home` Flux layer. Follow "The home layer" in `facet-author`.
 
    Name each app facet `app-<name>`. A facet with no known prefix gets ordinal 0 and loses every merge.
 
