@@ -1,0 +1,36 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: home-assistant-access
+rules:
+  - apiGroups:
+      - homeassistant.windsorcli.dev
+    resources:
+      - homeassistantusers
+    verbs:
+      - get
+      - list
+      - watch
+      - patch
+  - apiGroups:
+      - homeassistant.windsorcli.dev
+    resources:
+      - homeassistantusers/status
+    verbs:
+      - patch
+  - apiGroups:
+      - ""
+    resources:
+      - namespaces
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - get
+      - create
+      - update

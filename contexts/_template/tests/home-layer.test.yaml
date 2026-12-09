@@ -92,6 +92,7 @@ cases:
             components:
               - home-assistant
               - home-assistant/storage/single
+              - home-assistant/automations
               - zigbee2mqtt
               - zigbee2mqtt/storage/single
               - tuya2mqtt

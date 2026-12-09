@@ -6,6 +6,7 @@ metadata:
   labels:
     policy.windsorcli.dev/managed: "true"
     mqtt.windsorcli.dev/clients: "true"
+    homeassistant.windsorcli.dev/clients: "true"
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted

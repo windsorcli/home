@@ -17,3 +17,4 @@ contexts/**/.talos/
 
 # promtool test render
 kustomize/**/.rendered-rule.yml
+__pycache__/

@@ -1,0 +1,102 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: homeassistantusers.homeassistant.windsorcli.dev
+spec:
+  group: homeassistant.windsorcli.dev
+  scope: Namespaced
+  names:
+    kind: HomeAssistantUser
+    listKind: HomeAssistantUserList
+    plural: homeassistantusers
+    singular: homeassistantuser
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Access
+          type: string
+          jsonPath: .spec.access
+        - name: Ready
+          type: string
+          jsonPath: .status.conditions[?(@.type=="Ready")].status
+        - name: Reason
+          type: string
+          jsonPath: .status.conditions[?(@.type=="Ready")].reason
+        - name: Expires
+          type: date
+          jsonPath: .status.tokenExpiresAt
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: A Home Assistant user and a long-lived token for it, written to the Secret home-assistant-user-<name>.
+          x-kubernetes-validations:
+            - rule: self.metadata.name.size() <= 63
+              message: The name MUST be 63 characters or fewer.
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - access
+              properties:
+                access:
+                  type: string
+                  enum:
+                    - read
+                    - control
+                  description: read puts the user in system-read-only. control puts it in system-users, which can call each service on each entity.
+            status:
+              type: object
+              properties:
+                userId:
+                  type: string
+                tokenExpiresAt:
+                  type: string
+                  format: date-time
+                rotation:
+                  type: string
+                  description: Value of the homeassistant.windsorcli.dev/rotate annotation at the last token mint.
+                observedGeneration:
+                  type: integer
+                  format: int64
+                conditions:
+                  type: array
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys:
+                    - type
+                  items:
+                    type: object
+                    required:
+                      - type
+                      - status
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - "True"
+                          - "False"
+                          - Unknown
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int64
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
