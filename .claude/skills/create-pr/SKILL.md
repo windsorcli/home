@@ -17,8 +17,9 @@ for CI, and it never overwrites a body that already exists.
   similar after work is committed.
 - The project's gates (lint + tests) have passed locally and the branch
   has commits ahead of `main`.
-- If `git status -s` shows uncommitted changes that belong in the PR,
-  commit them without asking.
+- If `git status -s` shows uncommitted changes, commit the files this
+  session edited for the PR, by name and without asking. Leave other
+  files uncommitted and list them to the user.
 
 ## Inputs to gather
 1. `git rev-parse --abbrev-ref HEAD` — branch name.
@@ -77,7 +78,8 @@ Does a PR exist for this branch?
 ```
 
 Commit and push without asking. When the work is done and pushed, run
-`gh pr ready` without asking.
+`gh pr ready` on a draft without asking. A draft that waits for the
+user to write its content stays a draft.
 
 After the PR exists, **always check CI status** (see below). The point
 of opening a PR is to get the change reviewed and merged; surfacing a
@@ -104,7 +106,9 @@ else
 fi
 
 # 4. Mark a draft ready once the work is done
-gh pr ready "$PR_NUM"
+if [ "$(gh pr view --json isDraft --jq .isDraft)" = "true" ]; then
+  gh pr ready "$PR_NUM"
+fi
 gh pr view --json url --jq .url
 ```
 
