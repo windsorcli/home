@@ -1,0 +1,107 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-assistant
+  namespace: home-assistant
+spec:
+  template:
+    spec:
+      serviceAccountName: home-assistant-access
+      initContainers:
+        # Grants the driver's system admin user a new refresh token before Home Assistant loads the auth store.
+        - name: access-bootstrap
+          # artifact: type=image name=docker.io/library/python
+          image: docker.io/library/python:3.15.2-alpine3.24@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+          command:
+            - python3
+            - /driver/bootstrap.py
+          env:
+            - name: DRIVER_UID
+              value: "1000"
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: access
+              mountPath: /access
+            - name: access-driver
+              mountPath: /driver
+              readOnly: true
+        # Reconciles HomeAssistantUser claims into Home Assistant users and token Secrets.
+        - name: access-driver
+          # artifact: type=image name=docker.io/library/python
+          image: docker.io/library/python:3.15.2-alpine3.24@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+          restartPolicy: Always
+          command:
+            - python3
+            - /driver/driver.py
+          env:
+            - name: CLAIM_NAMESPACE
+              value: automations
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: access
+              mountPath: /access
+              readOnly: true
+            - name: access-driver
+              mountPath: /driver
+              readOnly: true
+            - name: kube-api-access
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+      volumes:
+        - name: access
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: access-driver
+          configMap:
+            name: home-assistant-access
+        - name: kube-api-access
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3607
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt

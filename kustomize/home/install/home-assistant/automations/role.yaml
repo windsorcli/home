@@ -1,0 +1,30 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: home-assistant-access
+  namespace: automations
+rules:
+  - apiGroups:
+      - homeassistant.windsorcli.dev
+    resources:
+      - homeassistantusers
+    verbs:
+      - get
+      - list
+      - watch
+      - patch
+  - apiGroups:
+      - homeassistant.windsorcli.dev
+    resources:
+      - homeassistantusers/status
+    verbs:
+      - patch
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - get
+      - create
+      - update

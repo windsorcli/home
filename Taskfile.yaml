@@ -14,12 +14,25 @@ tasks:
       - task: test:blueprint
       - task: test:zigbee2mqtt-merge
       - task: test:prometheus-rules
+      - task: test:home-assistant-access
 
   test:blueprint:
     desc: Run Windsor blueprint tests
     silent: true
     cmds:
       - windsor test
+
+  test:home-assistant-access:
+    desc: Run the Home Assistant access driver and bootstrap tests in the driver image
+    silent: true
+    vars:
+      DIR: kustomize/home/install/home-assistant/automations
+    cmds:
+      - |
+        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        for test in driver.test.py bootstrap.test.py; do
+          docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 "$test" || exit 1
+        done
 
   test:prometheus-rules:
     desc: Test the PrometheusRule alerts with promtool
