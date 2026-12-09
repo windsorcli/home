@@ -14,12 +14,19 @@ tasks:
       - task: test:blueprint
       - task: test:zigbee2mqtt-merge
       - task: test:prometheus-rules
+      - task: test:network-policies
 
   test:blueprint:
     desc: Run Windsor blueprint tests
     silent: true
     cmds:
       - windsor test
+
+  test:network-policies:
+    desc: Test the Home Assistant NetworkPolicy with kustomize and yq
+    silent: true
+    cmds:
+      - scripts/test-network-policies.sh
 
   test:prometheus-rules:
     desc: Test the PrometheusRule alerts with promtool
