@@ -184,8 +184,24 @@ cases:
       flux:
         - name: immich
           install:
+            components:
+              - node-selector
             substitutions:
               immich_node_selector: '{  "disk": "ssd",  "zone": "a"}'
+
+  - name: adds no node-selector component for an empty selector
+    values:
+      dns:
+        private_domain: home.example.com
+      immich:
+        enabled: true
+        node_selector: {}
+    exclude:
+      flux:
+        - name: immich
+          install:
+            components:
+              - node-selector
 
   - name: accepts immich.storage_class single
     values:

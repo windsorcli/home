@@ -52,6 +52,8 @@ flux:
         - immich
         - "${immich.storage_class == 'single' ? 'storage/single' : ''}"
         - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        # CNPG recreates the database pod without end if its selector is empty.
+        - "${len(immich.node_selector ?? {}) > 0 ? 'node-selector' : ''}"
         - "${immich.oidc.enabled == true ? 'oidc' : ''}"
         - "${immich.oidc.enabled == true && (identity.driver ?? 'keycloak') == 'keycloak' ? 'oidc/keycloak' : ''}"
       timeout: 15m
