@@ -175,7 +175,7 @@ This applies to a cluster where `home_assistant.enabled` already runs Zigbee2MQT
    kubectl -n zigbee2mqtt delete pod zigbee2mqtt-copy
    ```
 
-6. Do step 1 of [Move to the home layer](#move-to-the-home-layer) for the `home-assistant` namespace. Then move your values to the new keys, and upgrade:
+6. Move your values to the new keys, and upgrade:
 
    | Old value | New value |
    | --- | --- |
@@ -197,52 +197,6 @@ This applies to a cluster where `home_assistant.enabled` already runs Zigbee2MQT
    ```bash
    kubectl -n home-assistant delete pvc zigbee2mqtt
    ```
-
-### Move to the home layer
-
-The five home automation apps moved below the `home` key and into the `home` layer. Move each key in `values.yaml`:
-
-| Old key | New key |
-| --- | --- |
-| `home_assistant` | `home.assistant` |
-| `zigbee2mqtt` | `home.zigbee2mqtt` |
-| `tuya2mqtt` | `home.tuya2mqtt` |
-| `lutron2mqtt` | `home.lutron2mqtt` |
-| `frigate` | `home.frigate` |
-
-The keys below each app do not change. An old key fails composition with a message that gives the new key.
-
-On a cluster that runs the apps, the upgrade removes the old Kustomizations, such as `zigbee2mqtt-install`. Flux deletes each object of an old Kustomization, which includes the Namespace and each PersistentVolumeClaim. Then `home-install` creates them again in the same namespaces. Without the steps below, Home Assistant, Zigbee2MQTT and Frigate lose their volumes, and you must pair each Zigbee device again.
-
-Do the steps for each of these namespaces that is on the cluster: `home-assistant`, `zigbee2mqtt`, `tuya2mqtt`, `lutron2mqtt` and `frigate`.
-
-1. Before the upgrade, tell Flux to keep the Namespace and each volume claim:
-
-   ```bash
-   kubectl annotate namespace <namespace> kustomize.toolkit.fluxcd.io/prune=disabled
-   ```
-
-   ```bash
-   kubectl -n <namespace> annotate pvc --all kustomize.toolkit.fluxcd.io/prune=disabled
-   ```
-
-2. Move your values to the new keys, and upgrade:
-
-   ```bash
-   windsor apply
-   ```
-
-3. When `home-install` is Ready, remove the annotations, so that a later `enabled: false` removes the app:
-
-   ```bash
-   kubectl annotate namespace <namespace> kustomize.toolkit.fluxcd.io/prune-
-   ```
-
-   ```bash
-   kubectl -n <namespace> annotate pvc --all kustomize.toolkit.fluxcd.io/prune-
-   ```
-
-Flux deletes and creates again the other objects, such as each Deployment and each `MQTTUser`. Core issues a new password for each `MQTTUser`, and the pods start with it. The volumes stay in the same namespaces, so no data moves.
 
 ### MQTT bridge alerts
 
