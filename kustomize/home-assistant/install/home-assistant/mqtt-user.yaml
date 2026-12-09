@@ -1,0 +1,12 @@
+---
+apiVersion: mqtt.windsorcli.dev/v1alpha1
+kind: MQTTUser
+metadata:
+  name: homeassistant
+  namespace: home-assistant
+spec:
+  consumer: true
+  publish:
+    - homeassistant/#
+  subscribe:
+    - homeassistant/#

@@ -2,19 +2,19 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: mosquitto-tuya2mqtt
+  name: lutron2mqtt-metrics
   namespace: home-assistant
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: mosquitto
+      app.kubernetes.io/name: lutron2mqtt
   policyTypes:
     - Ingress
   ingress:
     - from:
-        - podSelector:
+        - namespaceSelector:
             matchLabels:
-              app.kubernetes.io/name: tuya2mqtt
+              kubernetes.io/metadata.name: system-telemetry
       ports:
-        - port: 1883
+        - port: 9464
           protocol: TCP

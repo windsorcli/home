@@ -1,5 +1,5 @@
-# Mounts the user's Home Assistant config over the volume. The user's own
-# kustomization creates the ConfigMaps and the Secret in this namespace.
+# Mounts the user's Home Assistant config over the volume. Windsor creates the
+# ConfigMaps from the user's project. The Secret comes from a value or the user.
 # A subPath mount replaces one file, so .storage and automations.yaml stay on the volume.
 ---
 apiVersion: apps/v1
@@ -9,10 +9,6 @@ metadata:
   namespace: home-assistant
 spec:
   template:
-    metadata:
-      annotations:
-        # A subPath mount does not refresh in a running pod; a new checksum restarts it.
-        windsorcli.dev/config-checksum: "${home_assistant_config_checksum:=}"
     spec:
       containers:
         - name: home-assistant
@@ -32,6 +28,10 @@ spec:
         - name: user-config
           configMap:
             name: home-assistant-config
+            # A missing key stops the pod instead of mounting an empty directory.
+            items:
+              - key: configuration.yaml
+                path: configuration.yaml
         - name: user-secrets
           secret:
             secretName: home-assistant-secrets

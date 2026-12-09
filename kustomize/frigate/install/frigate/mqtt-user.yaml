@@ -1,0 +1,16 @@
+---
+apiVersion: mqtt.windsorcli.dev/v1alpha1
+kind: MQTTUser
+metadata:
+  name: frigate
+  namespace: frigate
+spec:
+  topicRoots:
+    - frigate
+  publish:
+    - frigate/#
+  subscribe:
+    - frigate/#
+  exports:
+    subscribe:
+      - frigate/#

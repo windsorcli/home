@@ -1,0 +1,20 @@
+---
+apiVersion: mqtt.windsorcli.dev/v1alpha1
+kind: MQTTUser
+metadata:
+  name: lutron2mqtt
+  namespace: home-assistant
+spec:
+  topicRoots:
+    - lutron2mqtt
+  publish:
+    - lutron2mqtt/#
+    - homeassistant/+/lutron2mqtt/+/config
+  subscribe:
+    - lutron2mqtt/+/+/set
+    - homeassistant/status
+  exports:
+    subscribe:
+      - lutron2mqtt/#
+    publish:
+      - lutron2mqtt/+/+/set

@@ -1,0 +1,16 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: lutron2mqtt
+  namespace: home-assistant
+  labels:
+    app.kubernetes.io/name: lutron2mqtt
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lutron2mqtt
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
