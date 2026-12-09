@@ -3,7 +3,7 @@ apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
   name: tuya2mqtt-alerts
-  namespace: home-assistant
+  namespace: tuya2mqtt
   labels:
     app.kubernetes.io/name: tuya2mqtt
 spec:
@@ -12,8 +12,8 @@ spec:
       rules:
         - alert: Tuya2mqttDown
           expr: |
-            kube_deployment_status_replicas_available{namespace="home-assistant",deployment="tuya2mqtt"} < 1
-            or absent(kube_deployment_status_replicas_available{namespace="home-assistant",deployment="tuya2mqtt"})
+            kube_deployment_status_replicas_available{namespace="tuya2mqtt",deployment="tuya2mqtt"} < 1
+            or absent(kube_deployment_status_replicas_available{namespace="tuya2mqtt",deployment="tuya2mqtt"})
           for: 5m
           labels:
             severity: critical
@@ -22,7 +22,7 @@ spec:
             description: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has had no available replica for 5 minutes."
 
         - alert: Tuya2mqttDisconnected
-          expr: tuya2mqtt_mqtt_connected{namespace="home-assistant"} == 0
+          expr: tuya2mqtt_mqtt_connected{namespace="tuya2mqtt"} == 0
           for: 5m
           labels:
             severity: critical
