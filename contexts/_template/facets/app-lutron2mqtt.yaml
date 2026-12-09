@@ -1,0 +1,47 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: app-lutron2mqtt
+  description: lutron2mqtt bridge from a Lutron Caseta hub on the LAN to the MQTT broker (opt-in)
+
+when: lutron2mqtt.enabled == true
+
+requires:
+  - when: mqtt.enabled != true
+    message: lutron2mqtt.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set lutron2mqtt.enabled to false.
+  - when: mqtt.enabled == true && !('homeassistant' in (mqtt.shared_roots ?? []))
+    message: lutron2mqtt discovery needs the homeassistant topic root. Add homeassistant to mqtt.shared_roots.
+  - paths:
+      - lutron2mqtt.hub_ip
+      - lutron2mqtt.hub_fingerprint
+      - lutron2mqtt.pairing.ca
+      - lutron2mqtt.pairing.cert
+      - lutron2mqtt.pairing.key
+    message: lutron2mqtt.enabled is true, but hub_ip, hub_fingerprint, or one of the pairing files (ca, cert, key) is empty. Set each one, or set enabled to false.
+
+# Flux
+# =============================================================================
+flux:
+  - name: lutron2mqtt
+    path: lutron2mqtt
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - lutron2mqtt
+        - "${(telemetry.metrics.enabled ?? true) == true ? 'lutron2mqtt/prometheus' : ''}"
+      timeout: 10m
+      interval: 5m
+      substitutions:
+        lutron2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
+        lutron2mqtt_hub_ip: ${lutron2mqtt.hub_ip ?? ''}
+        lutron2mqtt_hub_fingerprint: ${lutron2mqtt.hub_fingerprint ?? ''}
+
+  # Pairing files, from the user's values.
+  - name: lutron2mqtt
+    secrets:
+      lutron2mqtt-pairing:
+        data:
+          ca.crt: ${lutron2mqtt.pairing.ca}
+          client.crt: ${lutron2mqtt.pairing.cert}
+          client.key: ${lutron2mqtt.pairing.key}

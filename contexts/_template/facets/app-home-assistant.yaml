@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-home-assistant
-  description: Home Assistant and lutron2mqtt (opt-in)
+  description: Home Assistant (opt-in)
 
 when: home_assistant.enabled == true
 
@@ -18,14 +18,6 @@ requires:
     message: home_assistant.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home_assistant.storage_class.
   - when: (home_assistant.gateway ?? 'internal') == 'external' || (home_assistant.gateway ?? 'internal') == 'both'
     message: home_assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.gateway to internal, or remove it.
-  - when: home_assistant.lutron2mqtt.enabled == true
-    paths:
-      - home_assistant.lutron2mqtt.hub_ip
-      - home_assistant.lutron2mqtt.hub_fingerprint
-      - home_assistant.lutron2mqtt.pairing.ca
-      - home_assistant.lutron2mqtt.pairing.cert
-      - home_assistant.lutron2mqtt.pairing.key
-    message: home_assistant.lutron2mqtt.enabled is true, but hub_ip, hub_fingerprint, or one of the pairing files (ca, cert, key) is empty. Set each one, or set enabled to false.
   - when: >-
       (home_assistant.domain ?? '') != '' && home_assistant.domain != dns.private_domain &&
       !(hasSuffix(home_assistant.domain, '.' + dns.private_domain) &&
@@ -48,8 +40,6 @@ flux:
     install:
       components:
         - home-assistant
-        - "${home_assistant.lutron2mqtt.enabled == true ? 'home-assistant/lutron2mqtt' : ''}"
-        - "${home_assistant.lutron2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/lutron2mqtt/prometheus' : ''}"
         - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
         - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
         - "${len(home_assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
@@ -58,9 +48,6 @@ flux:
       interval: 5m
       substitutions:
         home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
-        lutron2mqtt_metrics_enabled: ${(telemetry.metrics.enabled ?? true) == true}
-        lutron2mqtt_hub_ip: ${home_assistant.lutron2mqtt.hub_ip ?? ''}
-        lutron2mqtt_hub_fingerprint: ${home_assistant.lutron2mqtt.hub_fingerprint ?? ''}
         home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
     resources:
       - name: routes
@@ -91,11 +78,3 @@ flux:
       home-assistant-secrets:
         data:
           secrets.yaml: ${toJSON(home_assistant.config.secrets)}
-  - name: home-assistant
-    when: home_assistant.lutron2mqtt.enabled == true
-    secrets:
-      lutron2mqtt-pairing:
-        data:
-          ca.crt: ${home_assistant.lutron2mqtt.pairing.ca}
-          client.crt: ${home_assistant.lutron2mqtt.pairing.cert}
-          client.key: ${home_assistant.lutron2mqtt.pairing.key}

@@ -3,7 +3,7 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: lutron2mqtt
-  namespace: home-assistant
+  namespace: lutron2mqtt
   labels:
     app.kubernetes.io/name: lutron2mqtt
 spec:

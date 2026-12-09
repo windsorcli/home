@@ -3,7 +3,7 @@ apiVersion: mqtt.windsorcli.dev/v1alpha1
 kind: MQTTUser
 metadata:
   name: lutron2mqtt
-  namespace: home-assistant
+  namespace: lutron2mqtt
 spec:
   topicRoots:
     - lutron2mqtt

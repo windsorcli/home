@@ -722,73 +722,7 @@ cases:
           profiles: []
     expectError: true
 
-  - name: adds the lutron2mqtt components when home_assistant.lutron2mqtt.enabled is true
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        lutron2mqtt:
-          enabled: true
-          hub_ip: 192.0.2.10
-          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-          pairing:
-            ca: fake-ca
-            cert: fake-cert
-            key: fake-key
-    expect:
-      flux:
-        - name: home-assistant
-          install:
-            components:
-              - home-assistant/lutron2mqtt
-              - home-assistant/lutron2mqtt/prometheus
-            substitutions:
-              lutron2mqtt_metrics_enabled: "true"
-              lutron2mqtt_hub_ip: 192.0.2.10
-              lutron2mqtt_hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-
-  - name: leaves out the lutron2mqtt metrics component when telemetry.metrics.enabled is false
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      telemetry:
-        metrics:
-          enabled: false
-      home_assistant:
-        enabled: true
-        lutron2mqtt:
-          enabled: true
-          hub_ip: 192.0.2.10
-          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-          pairing:
-            ca: fake-ca
-            cert: fake-cert
-            key: fake-key
-    expect:
-      flux:
-        - name: home-assistant
-          install:
-            components:
-              - home-assistant/lutron2mqtt
-    exclude:
-      flux:
-        - name: home-assistant
-          install:
-            components:
-              - home-assistant/lutron2mqtt/prometheus
-
-  - name: leaves out the lutron2mqtt components when home_assistant.lutron2mqtt.enabled is unset
+  - name: deploys no lutron2mqtt with home_assistant alone
     values:
       platform: docker
       mqtt:
@@ -801,13 +735,9 @@ cases:
         enabled: true
     exclude:
       flux:
-        - name: home-assistant
-          install:
-            components:
-              - home-assistant/lutron2mqtt
-              - home-assistant/lutron2mqtt/prometheus
+        - name: lutron2mqtt
 
-  - name: rejects home_assistant.lutron2mqtt.enabled with no hub_ip
+  - name: rejects the removed home_assistant.lutron2mqtt.enabled key
     values:
       platform: docker
       mqtt:
@@ -820,14 +750,9 @@ cases:
         enabled: true
         lutron2mqtt:
           enabled: true
-          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-          pairing:
-            ca: fake-ca
-            cert: fake-cert
-            key: fake-key
     expectError: true
 
-  - name: rejects home_assistant.lutron2mqtt.enabled with a missing pairing file
+  - name: rejects the removed home_assistant.lutron2mqtt.hub_ip key
     values:
       platform: docker
       mqtt:
@@ -839,15 +764,10 @@ cases:
       home_assistant:
         enabled: true
         lutron2mqtt:
-          enabled: true
           hub_ip: 192.0.2.10
-          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-          pairing:
-            ca: fake-ca
-            cert: fake-cert
     expectError: true
 
-  - name: rejects a home_assistant.lutron2mqtt.hub_ip that is not an IPv4 address
+  - name: rejects the removed home_assistant.lutron2mqtt.hub_fingerprint key
     values:
       platform: docker
       mqtt:
@@ -859,13 +779,23 @@ cases:
       home_assistant:
         enabled: true
         lutron2mqtt:
-          enabled: true
-          hub_ip: hub.example.com
           hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+    expectError: true
+
+  - name: rejects the removed home_assistant.lutron2mqtt.pairing key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        lutron2mqtt:
           pairing:
             ca: fake-ca
-            cert: fake-cert
-            key: fake-key
     expectError: true
 
   - name: mounts the user Home Assistant config when enabled
