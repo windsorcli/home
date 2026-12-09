@@ -1,0 +1,86 @@
+---
+rule_files:
+  - .rendered-rule.yml
+
+evaluation_interval: 1m
+
+tests:
+  # No available replica
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="tuya2mqtt",deployment="tuya2mqtt"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: Tuya2mqttDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: Tuya2mqttDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: tuya2mqtt
+              deployment: tuya2mqtt
+            exp_annotations:
+              summary: tuya2mqtt down
+              description: Deployment tuya2mqtt/tuya2mqtt has had no available replica for 5 minutes.
+
+  # Series absent
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: Tuya2mqttDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: Tuya2mqttDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: tuya2mqtt
+              deployment: tuya2mqtt
+            exp_annotations:
+              summary: tuya2mqtt down
+              description: Deployment tuya2mqtt/tuya2mqtt has had no available replica for 5 minutes.
+
+  # One available replica
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="tuya2mqtt",deployment="tuya2mqtt"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: Tuya2mqttDown
+        exp_alerts: []
+
+  # No broker connection
+  - interval: 1m
+    input_series:
+      - series: 'tuya2mqtt_mqtt_connected{namespace="tuya2mqtt",pod="tuya2mqtt-0"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: Tuya2mqttDisconnected
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: Tuya2mqttDisconnected
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: tuya2mqtt
+              pod: tuya2mqtt-0
+            exp_annotations:
+              summary: tuya2mqtt disconnected from the MQTT broker
+              description: Pod tuya2mqtt/tuya2mqtt-0 has reported no broker connection for 5 minutes.
+
+  # Connected here, disconnected in another namespace
+  - interval: 1m
+    input_series:
+      - series: 'tuya2mqtt_mqtt_connected{namespace="tuya2mqtt",pod="tuya2mqtt-0"}'
+        values: '1+0x10'
+      - series: 'tuya2mqtt_mqtt_connected{namespace="other",pod="tuya2mqtt-0"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: Tuya2mqttDisconnected
+        exp_alerts: []

@@ -23,6 +23,7 @@ cases:
             interval: 5m
             components:
               - zigbee2mqtt
+              - zigbee2mqtt/prometheus
           resources:
             - name: routes
               components:
@@ -55,6 +56,33 @@ cases:
         - name: zigbee2mqtt
       terraform:
         - name: zigbee2mqtt-auth-token
+
+  - name: leaves out the alerts when telemetry.metrics.enabled is false
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      telemetry:
+        metrics:
+          enabled: false
+      zigbee2mqtt:
+        enabled: true
+    expect:
+      flux:
+        - name: zigbee2mqtt
+          install:
+            components:
+              - zigbee2mqtt
+    exclude:
+      flux:
+        - name: zigbee2mqtt
+          install:
+            components:
+              - zigbee2mqtt/prometheus
 
   - name: fails composition when mqtt is off
     values:

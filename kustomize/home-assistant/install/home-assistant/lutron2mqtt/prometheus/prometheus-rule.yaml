@@ -1,0 +1,31 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: lutron2mqtt-alerts
+  namespace: home-assistant
+  labels:
+    app.kubernetes.io/name: lutron2mqtt
+spec:
+  groups:
+    - name: lutron2mqtt.rules
+      rules:
+        - alert: Lutron2mqttDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="home-assistant",deployment="lutron2mqtt"} < 1
+            or absent(kube_deployment_status_replicas_available{namespace="home-assistant",deployment="lutron2mqtt"})
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: lutron2mqtt down
+            description: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has had no available replica for 5 minutes."
+
+        - alert: Lutron2mqttDisconnected
+          expr: lutron2mqtt_mqtt_connected{namespace="home-assistant"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: lutron2mqtt disconnected from the MQTT broker
+            description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} has reported no broker connection for 5 minutes."
