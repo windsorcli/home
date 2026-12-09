@@ -87,6 +87,7 @@ jobs:
       - name: Run Tests
         run: task test
 
+  # Ungated on purpose, so latest publishes as soon as main moves.
   publish-latest:
     name: Publish OCI Package (latest)
     runs-on: ubuntu-latest
