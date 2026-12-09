@@ -79,6 +79,8 @@ You can set up to 32 routines. The facet fails composition when `mqtt.enabled` i
 
 When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and lutron2mqtt) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
 
+A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges only. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
+
 The runner has no `home-assistant` connection yet.
 
 ### Home Assistant custom integrations
