@@ -1264,6 +1264,86 @@ cases:
             home-assistant-config: {}
             home-assistant-packages: {}
 
+  - name: declares the Home Assistant secrets file from the value
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+          secrets:
+            latitude: "37.5"
+    expect:
+      flux:
+        - name: home-assistant
+          secrets:
+            home-assistant-secrets:
+              data:
+                secrets.yaml: "${toJSON(home_assistant.config.secrets)}"
+
+  - name: leaves the Home Assistant secrets file to the user when unset
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+    exclude:
+      flux:
+        - name: home-assistant
+          secrets:
+            home-assistant-secrets: {}
+
+  - name: declares no Home Assistant secrets file when config is disabled
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: false
+          secrets:
+            latitude: "37.5"
+    exclude:
+      flux:
+        - name: home-assistant
+          secrets:
+            home-assistant-secrets: {}
+
+  - name: rejects a Home Assistant secret value that is not a string
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+        config:
+          enabled: true
+          secrets:
+            latitude: 37.5
+    expectError: true
+
   - name: merges the user Zigbee2MQTT config when enabled
     values:
       platform: docker

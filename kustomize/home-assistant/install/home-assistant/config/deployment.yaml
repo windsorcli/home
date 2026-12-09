@@ -1,5 +1,5 @@
 # Mounts the user's Home Assistant config over the volume. Windsor creates the
-# ConfigMaps from the user's project, and the user creates the Secret.
+# ConfigMaps from the user's project. The Secret comes from a value or the user.
 # A subPath mount replaces one file, so .storage and automations.yaml stay on the volume.
 ---
 apiVersion: apps/v1
