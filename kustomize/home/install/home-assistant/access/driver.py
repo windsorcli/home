@@ -18,6 +18,9 @@ from datetime import datetime, timezone
 
 GROUP = "homeassistant.windsorcli.dev"
 FINALIZER = GROUP + "/user"
+CLIENTS_LABEL = GROUP + "/clients"
+CLAIMS_PATH = "/apis/%s/v1alpha1/homeassistantusers" % GROUP
+NAMESPACES_PATH = "/api/v1/namespaces"
 ROTATE_ANNOTATION = GROUP + "/rotate"
 MANAGED_BY = "home-assistant-access-driver"
 SECRET_PREFIX = "home-assistant-user-"
@@ -374,21 +377,26 @@ def desired_status(claim, reason, message, fields, now):
     return status
 
 
+def claim_path(claim):
+    return "/apis/%s/v1alpha1/namespaces/%s/homeassistantusers/%s" % ((GROUP,) + claim_key(claim))
+
+
+def secrets_path(namespace):
+    return "/api/v1/namespaces/%s/secrets" % namespace
+
+
 class Driver:
-    def __init__(self, api, home_assistant, namespace, clock=time.time):
+    def __init__(self, api, home_assistant, clock=time.time):
         self.api = api
         self.ha = home_assistant
-        self.namespace = namespace
         self.clock = clock
-        self.claims_path = "/apis/%s/v1alpha1/namespaces/%s/homeassistantusers" % (GROUP, namespace)
-        self.secrets_path = "/api/v1/namespaces/%s/secrets" % namespace
         self.pending = {}
 
     def secret_body(self, claim, token, existing=None):
         metadata = dict((existing or {}).get("metadata") or {})
         metadata.update(
             name=SECRET_PREFIX + claim["metadata"]["name"],
-            namespace=self.namespace,
+            namespace=claim["metadata"]["namespace"],
             labels=dict(metadata.get("labels") or {}, **{"app.kubernetes.io/managed-by": MANAGED_BY}),
             ownerReferences=[
                 {
@@ -411,7 +419,8 @@ class Driver:
 
     def read_secret(self, claim):
         """Returns (secret, token); secret is False when another owner holds the name."""
-        status, secret = self.api.request("GET", "%s/%s%s" % (self.secrets_path, SECRET_PREFIX, claim["metadata"]["name"]))
+        path = "%s/%s%s" % (secrets_path(claim["metadata"]["namespace"]), SECRET_PREFIX, claim["metadata"]["name"])
+        status, secret = self.api.request("GET", path)
         if status == 404:
             return None, None
         uid = claim["metadata"].get("uid", "")
@@ -424,11 +433,11 @@ class Driver:
         return secret, token or None
 
     def write_secret(self, claim, token, existing):
+        path = secrets_path(claim["metadata"]["namespace"])
         if existing:
-            path = "%s/%s" % (self.secrets_path, existing["metadata"]["name"])
-            status, _ = self.api.request("PUT", path, self.secret_body(claim, token, existing))
+            status, _ = self.api.request("PUT", "%s/%s" % (path, existing["metadata"]["name"]), self.secret_body(claim, token, existing))
         else:
-            status, _ = self.api.request("POST", self.secrets_path, self.secret_body(claim, token))
+            status, _ = self.api.request("POST", path, self.secret_body(claim, token))
         if status not in (200, 201):
             raise RuntimeError("write Secret %s%s: %d" % (SECRET_PREFIX, claim["metadata"]["name"], status))
 
@@ -442,14 +451,14 @@ class Driver:
         admin.command("config/auth_provider/homeassistant/create", user_id=user["id"], username=username, password=password)
         return password
 
-    def mint(self, admin, user, username):
+    def mint(self, admin, user, username, key):
         """Returns a new long-lived token; Home Assistant refuses a client name that the user already has."""
         password = self.set_credential(admin, user, username)
         with self.ha.login(username, password) as session:
             return session.command(
                 "auth/long_lived_access_token",
                 lifespan=LIFESPAN_DAYS,
-                client_name="automation-runner %s %s" % (utc(self.clock()), secrets.token_hex(2)),
+                client_name="%s %s %s" % (display_name(key), utc(self.clock()), secrets.token_hex(2)),
             )
 
     def cleanup(self, admin, user, username, keep):
@@ -471,7 +480,7 @@ class Driver:
             ops.append({"op": "add", "path": "/metadata/finalizers/-", "value": FINALIZER})
         else:
             ops.append({"op": "add", "path": "/metadata/finalizers", "value": [FINALIZER]})
-        status, _ = self.api.request("PATCH", "%s/%s" % (self.claims_path, claim["metadata"]["name"]), ops, JSON_PATCH)
+        status, _ = self.api.request("PATCH", claim_path(claim), ops, JSON_PATCH)
         return status == 200
 
     def remove_finalizer(self, claim):
@@ -482,7 +491,7 @@ class Driver:
             {"op": "test", "path": "/metadata/finalizers", "value": finalizers},
             {"op": "replace", "path": "/metadata/finalizers", "value": [f for f in finalizers if f != FINALIZER]},
         ]
-        self.api.request("PATCH", "%s/%s" % (self.claims_path, claim["metadata"]["name"]), ops, JSON_PATCH)
+        self.api.request("PATCH", claim_path(claim), ops, JSON_PATCH)
 
     def release(self, admin, users, claim):
         """Removes each user of a deleted claim, then its finalizer."""
@@ -526,7 +535,7 @@ class Driver:
         exp = token_claims(token).get("exp", 0) if token else 0
         if new or not token or status.get("userId") != user["id"] or rotate != rotation or exp - now < RENEW_BEFORE:
             old = token is not None and not new
-            token = self.mint(admin, user, username)
+            token = self.mint(admin, user, username, key)
             self.write_secret(claim, token, secret)
             self.pending[key] = now + (ROTATE_GRACE if old else 0)
             rotation, exp = rotate, token_claims(token).get("exp", 0)
@@ -541,7 +550,8 @@ class Driver:
 
     def sync(self):
         """Reconciles each claim and returns the seconds until the next sync is due, or None."""
-        claims = self.api.list(self.claims_path)
+        claims = self.api.list(CLAIMS_PATH)
+        labeled = {n["metadata"]["name"] for n in self.api.list(NAMESPACES_PATH, {"labelSelector": CLIENTS_LABEL + "=true"})}
         now = self.clock()
         results, retry = {}, False
         try:
@@ -556,7 +566,7 @@ class Driver:
                 results[claim_key(claim)] = failure + ({},)
         else:
             with admin:
-                retry = self.sync_users(admin, claims, now, results)
+                retry = self.sync_users(admin, claims, labeled, now, results)
         stamp = utc(now)
         for claim in claims:
             key = claim_key(claim)
@@ -565,14 +575,13 @@ class Driver:
             reason, message, fields = results[key]
             status = desired_status(claim, reason, message, fields, stamp)
             if status is not None:
-                path = "%s/%s/status" % (self.claims_path, key[1])
-                self.api.request("PATCH", path, {"status": status}, MERGE_PATCH)
+                self.api.request("PATCH", claim_path(claim) + "/status", {"status": status}, MERGE_PATCH)
                 if reason != "Applied":
                     log("skip %s/%s: %s: %s" % (key + (reason, message)))
         delays = [due - now for due in self.pending.values()] + ([RETRY] if retry else [])
         return max(min(delays), 1) if delays else None
 
-    def sync_users(self, admin, claims, now, results):
+    def sync_users(self, admin, claims, labeled, now, results):
         """Reconciles each claim against the Home Assistant user list and returns True to retry soon."""
         users = admin.command("config/auth/list")
         retry = False
@@ -582,6 +591,9 @@ class Driver:
                 if claim["metadata"].get("deletionTimestamp"):
                     if FINALIZER in (claim["metadata"].get("finalizers") or []):
                         self.release(admin, users, claim)
+                    continue
+                if key[0] not in labeled:
+                    results[key] = ("NamespaceNotLabeled", "namespace %s lacks the label %s=true" % (key[0], CLIENTS_LABEL), {})
                     continue
                 if not self.add_finalizer(claim):
                     retry = True
@@ -593,10 +605,11 @@ class Driver:
             except HomeAssistantUnavailable:
                 results[key] = ("HomeAssistantUnavailable", "cannot connect to Home Assistant", {})
                 retry = True
-        owned = {display_name(claim_key(c)) for c in claims}
-        prefix = "%s%s/" % (USER_PREFIX, self.namespace)
+        owned = {display_name(claim_key(c)) for c in claims if claim_key(c)[0] in labeled}
+        for key in [k for k in self.pending if display_name(k) not in owned]:
+            del self.pending[key]
         for user in users:
-            if not user.get("system_generated") and user.get("name", "").startswith(prefix) and user["name"] not in owned:
+            if not user.get("system_generated") and user.get("name", "").startswith(USER_PREFIX) and user["name"] not in owned:
                 try:
                     admin.command("config/auth/delete", user_id=user["id"])
                     log("removed Home Assistant user %s, which no claim owns" % user["name"])
@@ -607,14 +620,13 @@ class Driver:
 
 
 def main():
-    namespace = os.environ["CLAIM_NAMESPACE"]
     driver = Driver(
         Api(),
         HomeAssistant(os.environ.get("HOME_ASSISTANT_URL", "http://127.0.0.1:8123"), os.environ.get("TOKEN_PATH", "/access/refresh-token")),
-        namespace,
     )
     changed = threading.Event()
-    threading.Thread(target=watch, args=(driver.api, driver.claims_path, {}, changed), daemon=True).start()
+    for path, params in ((CLAIMS_PATH, {}), (NAMESPACES_PATH, {"labelSelector": CLIENTS_LABEL + "=true"})):
+        threading.Thread(target=watch, args=(driver.api, path, params, changed), daemon=True).start()
     backoff, wait = 1, RESYNC
     changed.set()
     while True:

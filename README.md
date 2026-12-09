@@ -83,31 +83,42 @@ A `subscribe` filter on a source app stays `Ready=False` with the reason `Filter
 
 The runner has no `home-assistant` connection yet.
 
-### Home Assistant users for automations
+### Home Assistant access for other apps
 
-When `home.assistant.enabled` and `home.automations.enabled` are both `true`, the Home Assistant pod gets an access driver. The driver reads each `HomeAssistantUser` in the namespace `automations` and makes a Home Assistant user for it:
+When `home.assistant.enabled` is `true`, the Home Assistant pod runs an access driver. An app asks for a Home Assistant token with a `HomeAssistantUser` in its own namespace. The driver serves a claim only when its namespace has the label `homeassistant.windsorcli.dev/clients: "true"`:
 
 ```yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: node-red
+  labels:
+    homeassistant.windsorcli.dev/clients: "true"
+---
 apiVersion: homeassistant.windsorcli.dev/v1alpha1
 kind: HomeAssistantUser
 metadata:
-  name: runner
-  namespace: automations
+  name: flows
+  namespace: node-red
 spec:
   access: read
 ```
 
-Set `access` to `read` for the `system-read-only` group, or to `control` for the `system-users` group. The user has the name `windsor:automations/<claim>`, and it can sign in from the local network only. The driver puts a long-lived token for the user in the Secret `home-assistant-user-<claim>`, with the keys `type`, `url` and `token`. The token is valid for 365 days. The driver replaces it when fewer than 30 days are left, or when you change the annotation `homeassistant.windsorcli.dev/rotate` on the claim. The old token stays valid for 2 minutes after a replacement. When you delete a claim, the driver deletes its Home Assistant user. It also deletes each `windsor:automations/*` user that no claim owns.
+Set `access` to `read` for the `system-read-only` group, or to `control` for the `system-users` group. The driver makes the Home Assistant user `windsor:<namespace>/<claim>`, which can sign in from the local network only. It puts a long-lived token for the user in the Secret `home-assistant-user-<claim>` in the namespace of the claim, with the keys `type`, `url` and `token`.
+
+The token is valid for 365 days. The driver replaces it when fewer than 30 days are left, or when you change the annotation `homeassistant.windsorcli.dev/rotate` on the claim. The old token stays valid for 2 minutes after a replacement. When you delete a claim or remove the label from its namespace, the driver deletes the Home Assistant user. It also deletes each `windsor:*` user that no served claim owns.
 
 The driver signs in to Home Assistant as a system admin user, `Windsor access driver`. An init container adds this user to `.storage/auth` before Home Assistant starts, and gives it a new token at each start. The user does not exist before onboarding, so the claims stay `Ready=False` with the reason `NoAdminCredential`. After you complete onboarding, restart the Home Assistant pod.
 
-The `Ready` condition of a claim has one of these reasons: `Applied`, `NoAdminCredential`, `HomeAssistantUnavailable`, `UsernameTaken` or `Failed`.
+The `Ready` condition of a claim has one of these reasons: `Applied`, `NamespaceNotLabeled`, `NoAdminCredential`, `HomeAssistantUnavailable`, `UsernameTaken` or `Failed`.
 
-These tokens have these risks:
+These tokens and the driver have these risks:
 
 - A `control` token can call each service on each entity. A thief can use it from a pod, and from the home network through the `internal` gateway.
 - A `read` token can read the state of each entity. It can also call a service that has no entity target, such as `notify`.
 - The token goes over the pod network as plain text.
+- Any namespace with the label can get a `control` token. Only label the namespaces of apps that you trust with your home.
+- The driver's ClusterRole grants `get`, `create` and `update` on Secrets in every namespace. Only the driver mounts a service account token in the Home Assistant pod.
 - The driver's admin user can do all that an admin can do. Its token is only in the memory of the Home Assistant pod.
 
 ### Home Assistant custom integrations

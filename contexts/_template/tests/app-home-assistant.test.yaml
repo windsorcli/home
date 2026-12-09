@@ -602,48 +602,6 @@ cases:
             components:
               - home-assistant/custom-components
 
-  - name: adds the access driver when the automation runner is on
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-        automations:
-          enabled: true
-    expect:
-      flux:
-        - name: home
-          install:
-            components:
-              - home-assistant
-              - home-assistant/automations
-              - automations
-
-  - name: adds no access driver when the automation runner is off
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-    exclude:
-      flux:
-        - name: home
-          install:
-            components:
-              - home-assistant/automations
-
   - name: rejects a custom component without a version
     values:
       platform: docker

@@ -55,8 +55,6 @@ spec:
             - python3
             - /driver/driver.py
           env:
-            - name: CLAIM_NAMESPACE
-              value: automations
             - name: PYTHONDONTWRITEBYTECODE
               value: "1"
             - name: PYTHONUNBUFFERED

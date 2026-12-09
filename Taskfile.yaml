@@ -26,7 +26,7 @@ tasks:
     desc: Run the Home Assistant access driver and bootstrap tests in the driver image
     silent: true
     vars:
-      DIR: kustomize/home/install/home-assistant/automations
+      DIR: kustomize/home/install/home-assistant/access
     cmds:
       - |
         image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)

@@ -16,8 +16,7 @@ driver = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(driver)
 
 NS = "automations"
-CLAIMS = "/apis/homeassistant.windsorcli.dev/v1alpha1/namespaces/automations/homeassistantusers"
-SECRETS = "/api/v1/namespaces/automations/secrets"
+NAMESPACED = "/apis/homeassistant.windsorcli.dev/v1alpha1/namespaces/"
 DAY = 86400
 START = 1_800_000_000
 
@@ -145,40 +144,49 @@ class FakeApi:
     def __init__(self):
         self.claims = {}
         self.secrets = {}
+        self.labeled = {NS}
         self.version = 0
 
-    def add_claim(self, name, access="control", **metadata):
+    def add_claim(self, name, access="control", namespace=NS, **metadata):
+        """Adds a claim; claim names are unique across namespaces in these tests."""
         self.version += 1
         self.claims[name] = {
-            "metadata": dict({"namespace": NS, "name": name, "uid": "uid-" + name, "generation": 1, "resourceVersion": str(self.version)}, **metadata),
+            "metadata": dict({"namespace": namespace, "name": name, "uid": "uid-" + name, "generation": 1, "resourceVersion": str(self.version)}, **metadata),
             "spec": {"access": access},
         }
         return self.claims[name]
 
     def list(self, path, params=None):
-        assert path == CLAIMS
+        if path == driver.NAMESPACES_PATH:
+            assert params == {"labelSelector": driver.CLIENTS_LABEL + "=true"}
+            return [{"metadata": {"name": n}} for n in sorted(self.labeled)]
+        assert path == driver.CLAIMS_PATH
         return json.loads(json.dumps(list(self.claims.values())))
 
     def request(self, method, path, body=None, content_type="application/json"):
-        if path.startswith(SECRETS):
-            name = path[len(SECRETS) + 1 :]
+        if path.startswith("/api/v1/namespaces/"):
+            namespace, kind, *rest = path[len("/api/v1/namespaces/") :].split("/")
+            assert kind == "secrets"
+            key = lambda name: name if namespace == NS else "%s/%s" % (namespace, name)
             if method == "GET":
+                name = key(rest[0])
                 return (200, json.loads(json.dumps(self.secrets[name]))) if name in self.secrets else (404, None)
             if method == "POST":
-                if body["metadata"]["name"] in self.secrets:
+                assert body["metadata"]["namespace"] == namespace
+                if key(body["metadata"]["name"]) in self.secrets:
                     return 409, None
-                self.secrets[body["metadata"]["name"]] = body
+                self.secrets[key(body["metadata"]["name"])] = body
                 return 201, body
             if method == "PUT":
-                self.secrets[name] = body
+                self.secrets[key(rest[0])] = body
                 return 200, body
-        if path.startswith(CLAIMS) and method == "PATCH":
-            name = path[len(CLAIMS) + 1 :]
-            if name.endswith("/status"):
-                claim = self.claims[name[: -len("/status")]]
+        if path.startswith(NAMESPACED) and method == "PATCH":
+            namespace, kind, name, *sub = path[len(NAMESPACED) :].split("/")
+            assert kind == "homeassistantusers" and self.claims[name]["metadata"]["namespace"] == namespace
+            claim = self.claims[name]
+            if sub == ["status"]:
                 claim["status"] = dict(claim.get("status") or {}, **body["status"])
                 return 200, claim
-            claim = self.claims[name]
             for op in body:
                 if op["op"] == "test" and op["path"] == "/metadata/resourceVersion" and op["value"] != claim["metadata"]["resourceVersion"]:
                     return 409, None
@@ -202,7 +210,7 @@ class DriverTest(unittest.TestCase):
         self.now = START
         self.api = FakeApi()
         self.ha = FakeHomeAssistant(lambda: self.now)
-        self.driver = driver.Driver(self.api, self.ha, NS, clock=lambda: self.now)
+        self.driver = driver.Driver(self.api, self.ha, clock=lambda: self.now)
         self.log = mock.patch.object(driver, "log").start()
         self.addCleanup(mock.patch.stopall)
 
@@ -352,13 +360,59 @@ class DriverTest(unittest.TestCase):
 
     def test_removes_users_that_no_claim_owns(self):
         orphan = self.ha.add_user("windsor:automations/gone")
+        elsewhere = self.ha.add_user("windsor:elsewhere/gone")
         person = self.ha.add_user("Person")
-        other = self.ha.add_user("windsor:elsewhere/kept")
         self.api.add_claim("runner")
         self.driver.sync()
         self.assertNotIn(orphan, self.ha.users)
+        self.assertNotIn(elsewhere, self.ha.users)
         self.assertIn(person, self.ha.users)
-        self.assertIn(other, self.ha.users)
+
+    def test_serves_a_claim_in_each_labeled_namespace(self):
+        self.api.labeled.add("node-red")
+        self.api.add_claim("runner", access="read")
+        self.api.add_claim("flows", namespace="node-red")
+        self.driver.sync()
+        self.assertEqual(self.condition("flows")["reason"], "Applied")
+        flows = next(u for u in self.ha.users.values() if u["name"] == "windsor:node-red/flows")
+        self.assertEqual(flows["group_ids"], ["system-users"])
+        self.assertEqual(self.user()["group_ids"], ["system-read-only"])
+        self.assertEqual(self.api.secrets["node-red/home-assistant-user-flows"]["metadata"]["namespace"], "node-red")
+        self.assertIn("home-assistant-user-runner", self.api.secrets)
+
+    def test_skips_a_claim_in_an_unlabeled_namespace(self):
+        self.api.add_claim("flows", namespace="node-red")
+        self.assertIsNone(self.driver.sync())
+        self.assertEqual(self.condition("flows")["reason"], "NamespaceNotLabeled")
+        self.assertEqual(self.condition("flows")["message"], "namespace node-red lacks the label homeassistant.windsorcli.dev/clients=true")
+        self.assertEqual(self.ha.users, {})
+        self.assertEqual(self.api.secrets, {})
+        self.assertNotIn("finalizers", self.api.claims["flows"]["metadata"])
+
+    def test_removes_the_user_when_the_namespace_loses_its_label(self):
+        self.api.add_claim("runner")
+        self.driver.sync()
+        self.api.labeled.clear()
+        self.driver.sync()
+        self.assertEqual(self.ha.users, {})
+        self.assertEqual(self.condition()["reason"], "NamespaceNotLabeled")
+
+    def test_drops_a_pending_cleanup_when_the_namespace_loses_its_label(self):
+        self.api.add_claim("runner")
+        self.driver.sync()
+        self.api.claims["runner"]["metadata"]["annotations"] = {driver.ROTATE_ANNOTATION: "1"}
+        self.assertEqual(self.driver.sync(), driver.ROTATE_GRACE)
+        self.api.labeled.clear()
+        self.assertIsNone(self.driver.sync())
+
+    def test_releases_a_deleted_claim_in_a_namespace_that_lost_its_label(self):
+        self.api.add_claim("runner")
+        self.driver.sync()
+        self.api.labeled.clear()
+        self.api.claims["runner"]["metadata"]["deletionTimestamp"] = "now"
+        self.driver.sync()
+        self.assertNotIn("runner", self.api.claims)
+        self.assertEqual(self.ha.users, {})
 
     def test_removes_a_credential_left_by_a_restart(self):
         self.api.add_claim("runner")
@@ -366,7 +420,7 @@ class DriverTest(unittest.TestCase):
         user_id = self.user()["id"]
         self.ha.credentials["windsor-automations-runner"] = (user_id, "left")
         stale = self.ha.add_token(user_id, "long_lived_access_token")
-        restarted = driver.Driver(self.api, self.ha, NS, clock=lambda: self.now)
+        restarted = driver.Driver(self.api, self.ha, clock=lambda: self.now)
         restarted.sync()
         self.assertEqual(self.ha.credentials, {})
         self.assertNotIn(driver.token_claims(stale)["iss"], self.ha.llats(user_id))
@@ -374,9 +428,10 @@ class DriverTest(unittest.TestCase):
 
     def test_skips_a_claim_that_changed_since_the_list(self):
         self.api.add_claim("runner")
-        listed = self.api.list(CLAIMS)
+        listed = self.api.list(driver.CLAIMS_PATH)
         self.api.claims["runner"]["metadata"]["resourceVersion"] = "99"
-        with mock.patch.object(self.api, "list", return_value=listed):
+        real = self.api.list
+        with mock.patch.object(self.api, "list", side_effect=lambda p, q=None: listed if p == driver.CLAIMS_PATH else real(p, q)):
             self.assertEqual(self.driver.sync(), driver.RETRY)
         self.assertEqual(self.ha.users, {})
 
