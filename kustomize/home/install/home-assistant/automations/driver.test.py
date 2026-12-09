@@ -127,7 +127,12 @@ class FakeSession:
             ha.tokens = {t: v for t, v in ha.tokens.items() if v["credential"] != fields["username"]}
             return {}
         if kind == "auth/long_lived_access_token":
-            return ha.add_token(self.user_id, "long_lived_access_token", lifespan=fields["lifespan"] * DAY)
+            names = [v.get("client_name") for v in ha.tokens.values() if v["user_id"] == self.user_id]
+            if fields["client_name"] in names:
+                raise driver.Refused(kind)
+            token = ha.add_token(self.user_id, "long_lived_access_token", lifespan=fields["lifespan"] * DAY)
+            ha.tokens[driver.token_claims(token)["iss"]]["client_name"] = fields["client_name"]
+            return token
         if kind == "auth/refresh_tokens":
             return [{"id": t, "type": v["type"]} for t, v in ha.tokens.items() if v["user_id"] == self.user_id]
         if kind == "auth/delete_refresh_token":

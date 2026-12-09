@@ -443,13 +443,13 @@ class Driver:
         return password
 
     def mint(self, admin, user, username):
-        """Returns a new long-lived token for the user. The password credential stays until cleanup."""
+        """Returns a new long-lived token; Home Assistant refuses a client name that the user already has."""
         password = self.set_credential(admin, user, username)
         with self.ha.login(username, password) as session:
             return session.command(
                 "auth/long_lived_access_token",
                 lifespan=LIFESPAN_DAYS,
-                client_name="automation-runner %s" % utc(self.clock()),
+                client_name="automation-runner %s %s" % (utc(self.clock()), secrets.token_hex(2)),
             )
 
     def cleanup(self, admin, user, username, keep):
