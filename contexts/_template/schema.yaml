@@ -8,220 +8,265 @@ type: object
 
 properties:
 
-  home_assistant:
+  home:
     type: object
+    description: The home automation apps. Each app is an MQTT client in the home Flux layer.
     properties:
-      enabled:
-        type: boolean
-        default: false
-        description: Deploy Home Assistant.
-      gateway:
-        type: string
-        enum:
-          - internal
-          - external
-          - both
-        description: Gateway that carries each Home Assistant route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
-      domain:
-        type: string
-        description: Main host name of Home Assistant, such as the bare dns.private_domain. It MUST be dns.private_domain or one label under it. home-assistant.<dns.private_domain> also stays.
-      trusted_proxies:
-        type: array
-        items:
-          type: string
-        default:
-          - 10.244.0.0/16
-        description: Addresses or CIDRs of the reverse proxies allowed to set X-Forwarded-For. Set it to the pod CIDR of the cluster, because the gateway proxies from a pod address.
-      custom_components:
-        type: array
-        items:
-          type: object
-          properties:
-            repo:
-              type: string
-              pattern: ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
-              description: GitHub repository of the integration, as owner/name.
-            version:
-              type: string
-              pattern: ^[A-Za-z0-9_.+-][A-Za-z0-9_.+/-]*$
-              description: Release tag to install.
-            sha256:
-              type: string
-              pattern: ^[0-9a-f]{64}$
-              description: SHA-256 digest of the tag source archive. When it is set, the init container fails if the downloaded archive has a different digest.
-          required:
-            - repo
-            - version
-          additionalProperties: false
-        default: []
-        description: Custom integrations to install from GitHub release tags. An init container copies custom_components/<domain> of each tag archive into /config/custom_components and removes the directories it installed that the list no longer has. It does not change other directories, such as one that HACS installed.
-      config:
+      assistant:
         type: object
         properties:
           enabled:
             type: boolean
             default: false
-            description: Mount your own Home Assistant config. Windsor creates the ConfigMaps home-assistant-config and home-assistant-packages from files in your project. The pod also reads the Secret home-assistant-secrets, with the key secrets.yaml, in the home-assistant namespace. Set home_assistant.config.secrets to have Windsor create it. When that value is unset, you MUST provide the Secret. Each mount is read-only, and the other files on the volume stay.
-          secrets:
+            description: Deploy Home Assistant.
+          gateway:
+            type: string
+            enum:
+              - internal
+              - external
+              - both
+            description: Gateway that carries each Home Assistant route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
+          domain:
+            type: string
+            description: Main host name of Home Assistant, such as the bare dns.private_domain. It MUST be dns.private_domain or one label under it. home-assistant.<dns.private_domain> also stays.
+          trusted_proxies:
+            type: array
+            items:
+              type: string
+            default:
+              - 10.244.0.0/16
+            description: Addresses or CIDRs of the reverse proxies allowed to set X-Forwarded-For. Set it to the pod CIDR of the cluster, because the gateway proxies from a pod address.
+          custom_components:
+            type: array
+            items:
+              type: object
+              properties:
+                repo:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$
+                  description: GitHub repository of the integration, as owner/name.
+                version:
+                  type: string
+                  pattern: ^[A-Za-z0-9_.+-][A-Za-z0-9_.+/-]*$
+                  description: Release tag to install.
+                sha256:
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                  description: SHA-256 digest of the tag source archive. When it is set, the init container fails if the downloaded archive has a different digest.
+              required:
+                - repo
+                - version
+              additionalProperties: false
+            default: []
+            description: Custom integrations to install from GitHub release tags. An init container copies custom_components/<domain> of each tag archive into /config/custom_components and removes the directories it installed that the list no longer has. It does not change other directories, such as one that HACS installed.
+          config:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+                default: false
+                description: Mount your own Home Assistant config. Windsor creates the ConfigMaps home-assistant-config and home-assistant-packages from files in your project. The pod also reads the Secret home-assistant-secrets, with the key secrets.yaml, in the home-assistant namespace. Set home.assistant.config.secrets to have Windsor create it. When that value is unset, you MUST provide the Secret. Each mount is read-only, and the other files on the volume stay.
+              secrets:
+                type: object
+                additionalProperties:
+                  type: string
+                  sensitive: true
+                description: Values for !secret in your Home Assistant config, as a map of secret name to string. Windsor creates the Secret home-assistant-secrets from the map and overwrites a Secret of that name. Use a secret() reference for each private value. Each value is a string, so quote a number.
+              files:
+                type: string
+                pattern: (^|/)configuration\.yaml$
+                description: Pattern for configuration.yaml, relative to the project root. The file name MUST be configuration.yaml. Unset reads home-assistant/configuration.yaml. If the file does not exist, the Home Assistant pod does not start.
+              package_files:
+                type: string
+                description: Pattern for the package files, relative to the project root. They mount at /config/packages. Unset reads home-assistant/packages/*.yaml.
+            additionalProperties: false
+          secret_ttl_days:
+            type: integer
+            minimum: 0
+            default: 0
+            description: Days before each generated secret regenerates. 0 never expires them. A workload that reads a secret at start needs a restart after it changes.
+          secret_rotation:
+            type: string
+            description: Any new value regenerates every generated secret at the next apply.
+          storage_class:
+            type: string
+            enum:
+              - single
+              - replicated
+            description: StorageClass for each Home Assistant volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+        additionalProperties: false
+
+      zigbee2mqtt:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Deploy Zigbee2MQTT. Needs mqtt.enabled, homeassistant in mqtt.shared_roots, and a devices.serial.zigbee key.
+          gateway:
+            type: string
+            enum:
+              - internal
+              - external
+              - both
+            description: Gateway that carries the Zigbee2MQTT route. Unset is internal. external and both fail composition in home v0.1.0.
+          auth_token:
+            type: string
+            sensitive: true
+            description: Token for the Zigbee2MQTT web UI, stored in the zigbee2mqtt-frontend Secret. Generated when unset.
+          config:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+                default: false
+                description: Merge your devices.yaml and groups.yaml into configuration.yaml on the Zigbee2MQTT volume before each start. Windsor creates the ConfigMap zigbee2mqtt-config from files in your project. A missing file counts as empty. Each key of an entry replaces the same key on the volume, and devices, groups and keys that only the volume has stay. The merge refuses to change any other key, such as the network key.
+              files:
+                type: string
+                description: Pattern for devices.yaml and groups.yaml, relative to the project root. Unset reads zigbee2mqtt/*.yaml.
+            additionalProperties: false
+          storage_class:
+            type: string
+            enum:
+              - single
+              - replicated
+            description: StorageClass for the Zigbee2MQTT volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+          secret_ttl_days:
+            type: integer
+            minimum: 0
+            default: 0
+            description: Days before the generated token regenerates. 0 never expires it. Restart Zigbee2MQTT after it changes.
+          secret_rotation:
+            type: string
+            description: Any new value regenerates the generated token at the next apply.
+        additionalProperties: false
+
+      tuya2mqtt:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Run the tuya2mqtt bridge. It connects to Tuya devices on the LAN and publishes them to the MQTT broker with Home Assistant discovery. Needs mqtt.enabled, homeassistant in mqtt.shared_roots, and at least one entry in devices.
+          devices:
+            type: array
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: Tuya device ID.
+                name:
+                  type: string
+                  description: Device name.
+                key:
+                  type: string
+                  sensitive: true
+                  description: Local key of the device. Keep it in the Windsor secret store.
+                ip:
+                  type: string
+                  pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$
+                  description: LAN IP address of the device. The NetworkPolicy of the bridge allows TCP 6668 to this address only.
+                version:
+                  type: string
+                  description: Tuya protocol version of the device, such as 3.3 or 3.4.
+                product_id:
+                  type: string
+                  description: Tuya product ID, used to match a profile.
+                category:
+                  type: string
+                  description: Tuya category code, used to match a profile.
+                mapping:
+                  type: object
+                  description: Data point mapping from the tinytuya devices.json format.
+              required:
+                - id
+                - name
+                - key
+                - ip
+              additionalProperties: false
+            default: []
+            description: Tuya devices in the tinytuya devices.json format. The list goes to the tuya2mqtt-devices Secret. Tuya cloud credentials never go in the cluster.
+          profiles:
+            type: array
+            items:
+              type: string
+            maxItems: 8 # the facet has one profile entry for each slot
+            default: []
+            description: Device profiles, each the YAML content of one profile file. They go to the tuya2mqtt-profiles Secret as profile-1.yaml to profile-8.yaml and mount at /run/profiles.
+        additionalProperties: false
+
+      lutron2mqtt:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Run the lutron2mqtt bridge. It connects to a Lutron Caseta hub on the LAN and publishes the devices to the MQTT broker with Home Assistant discovery. Needs mqtt.enabled, homeassistant in mqtt.shared_roots, hub_ip, hub_fingerprint, and pairing.
+          hub_ip:
+            type: string
+            pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$
+            description: IP address of the hub, for example 192.0.2.10. Give the hub a fixed address. The NetworkPolicy of the bridge allows TCP 8081 to this address only.
+          hub_fingerprint:
+            type: string
+            description: Content of the hub.sha256 file that the lutron2mqtt pair command writes. It is not a secret.
+          pairing:
+            type: object
+            properties:
+              ca:
+                type: string
+                sensitive: true
+                description: Content of the ca.crt file from the pair command.
+              cert:
+                type: string
+                sensitive: true
+                description: Content of the client.crt file from the pair command.
+              key:
+                type: string
+                sensitive: true
+                description: Content of the client.key file from the pair command. Keep it in the Windsor secret store.
+            additionalProperties: false
+            description: The three pairing files. They go to the lutron2mqtt-pairing Secret.
+        additionalProperties: false
+
+      frigate:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Deploy Frigate.
+          gateway:
+            type: string
+            enum:
+              - internal
+              - external
+              - both
+            description: Gateway that carries each Frigate route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
+          storage_class:
+            type: string
+            enum:
+              - single
+              - replicated
+            description: StorageClass for each Frigate volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+          config_size:
+            type: string
+            pattern: ^[0-9]+(Mi|Gi|Ti)$
+            description: Size of the Frigate config volume, as a Kubernetes quantity such as 2Gi. Unset uses 1Gi.
+          media_size:
+            type: string
+            pattern: ^[0-9]+(Mi|Gi|Ti)$
+            description: Size of the Frigate recordings volume, as a Kubernetes quantity such as 1Ti. Unset uses 50Gi.
+          node_selector:
             type: object
             additionalProperties:
               type: string
-              sensitive: true
-            description: Values for !secret in your Home Assistant config, as a map of secret name to string. Windsor creates the Secret home-assistant-secrets from the map and overwrites a Secret of that name. Use a secret() reference for each private value. Each value is a string, so quote a number.
-          files:
+            description: Node labels the Frigate pod must match, such as disk=ssd. Unset schedules on any node.
+          hostname:
             type: string
-            pattern: (^|/)configuration\.yaml$
-            description: Pattern for configuration.yaml, relative to the project root. The file name MUST be configuration.yaml. Unset reads home-assistant/configuration.yaml. If the file does not exist, the Home Assistant pod does not start.
-          package_files:
-            type: string
-            description: Pattern for the package files, relative to the project root. They mount at /config/packages. Unset reads home-assistant/packages/*.yaml.
+            pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
+            description: Hostname of the Frigate route. It must end in dns.private_domain. Unset uses frigate.<dns.private_domain>.
         additionalProperties: false
-      secret_ttl_days:
-        type: integer
-        minimum: 0
-        default: 0
-        description: Days before each generated secret regenerates. 0 never expires them. A workload that reads a secret at start needs a restart after it changes.
-      secret_rotation:
-        type: string
-        description: Any new value regenerates every generated secret at the next apply.
-      storage_class:
-        type: string
-        enum:
-          - single
-          - replicated
-        description: StorageClass for each Home Assistant volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
-    additionalProperties: false
-
-  zigbee2mqtt:
-    type: object
-    properties:
-      enabled:
-        type: boolean
-        default: false
-        description: Deploy Zigbee2MQTT. Needs mqtt.enabled, homeassistant in mqtt.shared_roots, and a devices.serial.zigbee key.
-      gateway:
-        type: string
-        enum:
-          - internal
-          - external
-          - both
-        description: Gateway that carries the Zigbee2MQTT route. Unset is internal. external and both fail composition in home v0.1.0.
-      auth_token:
-        type: string
-        sensitive: true
-        description: Token for the Zigbee2MQTT web UI, stored in the zigbee2mqtt-frontend Secret. Generated when unset.
-      config:
-        type: object
-        properties:
-          enabled:
-            type: boolean
-            default: false
-            description: Merge your devices.yaml and groups.yaml into configuration.yaml on the Zigbee2MQTT volume before each start. Windsor creates the ConfigMap zigbee2mqtt-config from files in your project. A missing file counts as empty. Each key of an entry replaces the same key on the volume, and devices, groups and keys that only the volume has stay. The merge refuses to change any other key, such as the network key.
-          files:
-            type: string
-            description: Pattern for devices.yaml and groups.yaml, relative to the project root. Unset reads zigbee2mqtt/*.yaml.
-        additionalProperties: false
-      storage_class:
-        type: string
-        enum:
-          - single
-          - replicated
-        description: StorageClass for the Zigbee2MQTT volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
-      secret_ttl_days:
-        type: integer
-        minimum: 0
-        default: 0
-        description: Days before the generated token regenerates. 0 never expires it. Restart Zigbee2MQTT after it changes.
-      secret_rotation:
-        type: string
-        description: Any new value regenerates the generated token at the next apply.
-    additionalProperties: false
-  tuya2mqtt:
-    type: object
-    properties:
-      enabled:
-        type: boolean
-        default: false
-        description: Run the tuya2mqtt bridge. It connects to Tuya devices on the LAN and publishes them to the MQTT broker with Home Assistant discovery. Needs mqtt.enabled, homeassistant in mqtt.shared_roots, and at least one entry in devices.
-      devices:
-        type: array
-        items:
-          type: object
-          properties:
-            id:
-              type: string
-              description: Tuya device ID.
-            name:
-              type: string
-              description: Device name.
-            key:
-              type: string
-              sensitive: true
-              description: Local key of the device. Keep it in the Windsor secret store.
-            ip:
-              type: string
-              pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$
-              description: LAN IP address of the device. The NetworkPolicy of the bridge allows TCP 6668 to this address only.
-            version:
-              type: string
-              description: Tuya protocol version of the device, such as 3.3 or 3.4.
-            product_id:
-              type: string
-              description: Tuya product ID, used to match a profile.
-            category:
-              type: string
-              description: Tuya category code, used to match a profile.
-            mapping:
-              type: object
-              description: Data point mapping from the tinytuya devices.json format.
-          required:
-            - id
-            - name
-            - key
-            - ip
-          additionalProperties: false
-        default: []
-        description: Tuya devices in the tinytuya devices.json format. The list goes to the tuya2mqtt-devices Secret. Tuya cloud credentials never go in the cluster.
-      profiles:
-        type: array
-        items:
-          type: string
-        maxItems: 8 # the facet has one profile entry for each slot
-        default: []
-        description: Device profiles, each the YAML content of one profile file. They go to the tuya2mqtt-profiles Secret as profile-1.yaml to profile-8.yaml and mount at /run/profiles.
-    additionalProperties: false
-
-  lutron2mqtt:
-    type: object
-    properties:
-      enabled:
-        type: boolean
-        default: false
-        description: Run the lutron2mqtt bridge. It connects to a Lutron Caseta hub on the LAN and publishes the devices to the MQTT broker with Home Assistant discovery. Needs mqtt.enabled, homeassistant in mqtt.shared_roots, hub_ip, hub_fingerprint, and pairing.
-      hub_ip:
-        type: string
-        pattern: ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$
-        description: IP address of the hub, for example 192.0.2.10. Give the hub a fixed address. The NetworkPolicy of the bridge allows TCP 8081 to this address only.
-      hub_fingerprint:
-        type: string
-        description: Content of the hub.sha256 file that the lutron2mqtt pair command writes. It is not a secret.
-      pairing:
-        type: object
-        properties:
-          ca:
-            type: string
-            sensitive: true
-            description: Content of the ca.crt file from the pair command.
-          cert:
-            type: string
-            sensitive: true
-            description: Content of the client.crt file from the pair command.
-          key:
-            type: string
-            sensitive: true
-            description: Content of the client.key file from the pair command. Keep it in the Windsor secret store.
-        additionalProperties: false
-        description: The three pairing files. They go to the lutron2mqtt-pairing Secret.
     additionalProperties: false
 
   jellyfin:
@@ -299,43 +344,4 @@ properties:
             sensitive: true
             description: Secret of the immich client at your provider. Set it only when identity.driver is oidc. With the keycloak driver, core Keycloak generates the secret.
         additionalProperties: false
-    additionalProperties: false
-
-  frigate:
-    type: object
-    properties:
-      enabled:
-        type: boolean
-        default: false
-        description: Deploy Frigate.
-      gateway:
-        type: string
-        enum:
-          - internal
-          - external
-          - both
-        description: Gateway that carries each Frigate route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
-      storage_class:
-        type: string
-        enum:
-          - single
-          - replicated
-        description: StorageClass for each Frigate volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
-      config_size:
-        type: string
-        pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size of the Frigate config volume, as a Kubernetes quantity such as 2Gi. Unset uses 1Gi.
-      media_size:
-        type: string
-        pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size of the Frigate recordings volume, as a Kubernetes quantity such as 1Ti. Unset uses 50Gi.
-      node_selector:
-        type: object
-        additionalProperties:
-          type: string
-        description: Node labels the Frigate pod must match, such as disk=ssd. Unset schedules on any node.
-      hostname:
-        type: string
-        pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
-        description: Hostname of the Frigate route. It must end in dns.private_domain. Unset uses frigate.<dns.private_domain>.
     additionalProperties: false

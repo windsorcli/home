@@ -9,18 +9,19 @@ cases:
         enabled: true
         shared_roots:
           - homeassistant
-      lutron2mqtt:
-        enabled: true
-        hub_ip: 192.0.2.10
-        hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-        pairing:
-          ca: fake-ca
-          cert: fake-cert
-          key: fake-key
+      home:
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
     expect:
       flux:
-        - name: lutron2mqtt
-          path: lutron2mqtt
+        - name: home
+          path: home
           dependsOn:
             - mqtt-install
           install:
@@ -31,16 +32,19 @@ cases:
               lutron2mqtt_metrics_enabled: "true"
               lutron2mqtt_hub_ip: 192.0.2.10
               lutron2mqtt_hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-        - name: lutron2mqtt
+        - name: home
           secrets:
             lutron2mqtt-pairing:
               data:
-                ca.crt: "${lutron2mqtt.pairing.ca}"
-                client.crt: "${lutron2mqtt.pairing.cert}"
-                client.key: "${lutron2mqtt.pairing.key}"
+                ca.crt: "${home.lutron2mqtt.pairing.ca}"
+                client.crt: "${home.lutron2mqtt.pairing.cert}"
+                client.key: "${home.lutron2mqtt.pairing.key}"
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
+          install:
+            components:
+              - home-assistant
 
   - name: leaves out the metrics component when telemetry.metrics.enabled is false
     values:
@@ -52,17 +56,18 @@ cases:
       telemetry:
         metrics:
           enabled: false
-      lutron2mqtt:
-        enabled: true
-        hub_ip: 192.0.2.10
-        hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-        pairing:
-          ca: fake-ca
-          cert: fake-cert
-          key: fake-key
+      home:
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
     expect:
       flux:
-        - name: lutron2mqtt
+        - name: home
           install:
             components:
               - lutron2mqtt
@@ -70,12 +75,12 @@ cases:
               lutron2mqtt_metrics_enabled: "false"
     exclude:
       flux:
-        - name: lutron2mqtt
+        - name: home
           install:
             components:
               - lutron2mqtt/prometheus
 
-  - name: deploys nothing when lutron2mqtt.enabled is unset
+  - name: deploys nothing when home.lutron2mqtt.enabled is unset
     values:
       platform: docker
       mqtt:
@@ -84,19 +89,20 @@ cases:
           - homeassistant
     exclude:
       flux:
-        - name: lutron2mqtt
+        - name: home
 
-  - name: rejects lutron2mqtt.enabled when mqtt is off
+  - name: rejects home.lutron2mqtt.enabled when mqtt is off
     values:
       platform: docker
-      lutron2mqtt:
-        enabled: true
-        hub_ip: 192.0.2.10
-        hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-        pairing:
-          ca: fake-ca
-          cert: fake-cert
-          key: fake-key
+      home:
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
     expectError: true
 
   - name: rejects lutron2mqtt without the homeassistant topic root
@@ -104,61 +110,65 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      lutron2mqtt:
-        enabled: true
-        hub_ip: 192.0.2.10
-        hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-        pairing:
-          ca: fake-ca
-          cert: fake-cert
-          key: fake-key
+      home:
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
     expectError: true
 
-  - name: rejects lutron2mqtt.enabled with no hub_ip
+  - name: rejects home.lutron2mqtt.enabled with no hub_ip
     values:
       platform: docker
       mqtt:
         enabled: true
         shared_roots:
           - homeassistant
-      lutron2mqtt:
-        enabled: true
-        hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-        pairing:
-          ca: fake-ca
-          cert: fake-cert
-          key: fake-key
+      home:
+        lutron2mqtt:
+          enabled: true
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
     expectError: true
 
-  - name: rejects lutron2mqtt.enabled with a missing pairing file
+  - name: rejects home.lutron2mqtt.enabled with a missing pairing file
     values:
       platform: docker
       mqtt:
         enabled: true
         shared_roots:
           - homeassistant
-      lutron2mqtt:
-        enabled: true
-        hub_ip: 192.0.2.10
-        hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-        pairing:
-          ca: fake-ca
-          cert: fake-cert
+      home:
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
     expectError: true
 
-  - name: rejects a lutron2mqtt.hub_ip that is not an IPv4 address
+  - name: rejects a home.lutron2mqtt.hub_ip that is not an IPv4 address
     values:
       platform: docker
       mqtt:
         enabled: true
         shared_roots:
           - homeassistant
-      lutron2mqtt:
-        enabled: true
-        hub_ip: hub.example.com
-        hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
-        pairing:
-          ca: fake-ca
-          cert: fake-cert
-          key: fake-key
+      home:
+        lutron2mqtt:
+          enabled: true
+          hub_ip: hub.example.com
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
     expectError: true

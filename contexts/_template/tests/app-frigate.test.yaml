@@ -3,17 +3,18 @@
 # and needs the MQTT broker of core.
 
 cases:
-  - name: accepts frigate.enabled with a private domain
+  - name: accepts home.frigate.enabled with a private domain
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
+      home:
+        frigate:
+          enabled: true
 
-  - name: accepts a frigate.storage_class override
+  - name: accepts a home.frigate.storage_class override
     values:
       platform: docker
       mqtt:
@@ -23,31 +24,34 @@ cases:
           driver: mayastor
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: replicated
+      home:
+        frigate:
+          enabled: true
+          storage_class: replicated
 
-  - name: accepts frigate.storage_class single
+  - name: accepts home.frigate.storage_class single
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: single
+      home:
+        frigate:
+          enabled: true
+          storage_class: single
 
-  - name: rejects a frigate.storage_class outside the enum
+  - name: rejects a home.frigate.storage_class outside the enum
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: fast
+      home:
+        frigate:
+          enabled: true
+          storage_class: fast
     expectError: true
 
   - name: rejects an unknown frigate key
@@ -57,9 +61,10 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        cpu_limit: 2
+      home:
+        frigate:
+          enabled: true
+          cpu_limit: 2
     expectError: true
 
   - name: fails composition without dns.private_domain
@@ -67,60 +72,66 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      frigate:
-        enabled: true
+      home:
+        frigate:
+          enabled: true
     expectError: true
 
   - name: skips the domain check when frigate is disabled
     values:
-      frigate:
-        enabled: false
+      home:
+        frigate:
+          enabled: false
 
-  - name: accepts frigate.gateway internal
+  - name: accepts home.frigate.gateway internal
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        gateway: internal
+      home:
+        frigate:
+          enabled: true
+          gateway: internal
 
-  - name: rejects frigate.gateway outside the enum
+  - name: rejects home.frigate.gateway outside the enum
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        gateway: lan
+      home:
+        frigate:
+          enabled: true
+          gateway: lan
     expectError: true
 
-  - name: fails composition when frigate.gateway is external
+  - name: fails composition when home.frigate.gateway is external
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        gateway: external
+      home:
+        frigate:
+          enabled: true
+          gateway: external
     expectError: true
 
-  - name: fails composition when frigate.gateway is both
+  - name: fails composition when home.frigate.gateway is both
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        gateway: both
+      home:
+        frigate:
+          enabled: true
+          gateway: both
     expectError: true
 
   - name: skips the gateway check when frigate is disabled
@@ -130,23 +141,25 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: false
-        gateway: external
+      home:
+        frigate:
+          enabled: false
+          gateway: external
 
-  - name: fails composition for frigate.storage_class replicated on the default driver
+  - name: fails composition for home.frigate.storage_class replicated on the default driver
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: replicated
+      home:
+        frigate:
+          enabled: true
+          storage_class: replicated
     expectError: true
 
-  - name: fails composition for frigate.storage_class replicated on longhorn without ha
+  - name: fails composition for home.frigate.storage_class replicated on longhorn without ha
     values:
       platform: docker
       mqtt:
@@ -156,12 +169,13 @@ cases:
           driver: longhorn
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: replicated
+      home:
+        frigate:
+          enabled: true
+          storage_class: replicated
     expectError: true
 
-  - name: accepts frigate.storage_class replicated on longhorn with ha
+  - name: accepts home.frigate.storage_class replicated on longhorn with ha
     values:
       platform: docker
       mqtt:
@@ -172,11 +186,12 @@ cases:
           driver: longhorn
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: replicated
+      home:
+        frigate:
+          enabled: true
+          storage_class: replicated
 
-  - name: accepts frigate.storage_class replicated on mayastor
+  - name: accepts home.frigate.storage_class replicated on mayastor
     values:
       platform: docker
       mqtt:
@@ -186,11 +201,12 @@ cases:
           driver: mayastor
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: replicated
+      home:
+        frigate:
+          enabled: true
+          storage_class: replicated
 
-  - name: fails composition for frigate.storage_class replicated on openebs
+  - name: fails composition for home.frigate.storage_class replicated on openebs
     values:
       platform: docker
       mqtt:
@@ -200,23 +216,26 @@ cases:
           driver: openebs
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: replicated
+      home:
+        frigate:
+          enabled: true
+          storage_class: replicated
     expectError: true
 
   - name: fails composition without mqtt.enabled
     values:
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
+      home:
+        frigate:
+          enabled: true
     expectError: true
 
   - name: skips the mqtt check when frigate is disabled
     values:
-      frigate:
-        enabled: false
+      home:
+        frigate:
+          enabled: false
 
   - name: deploys the workload and its volumes after the broker install
     values:
@@ -225,12 +244,13 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
+      home:
+        frigate:
+          enabled: true
     expect:
       flux:
-        - name: frigate
-          path: frigate
+        - name: home
+          path: home
           dependsOn:
             - mqtt-install
           install:
@@ -246,11 +266,12 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
+      home:
+        frigate:
+          enabled: true
     expect:
       flux:
-        - name: frigate
+        - name: home
           install:
             substitutions:
               frigate_config_size: 1Gi
@@ -263,28 +284,30 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        config_size: 2Gi
-        media_size: 1Ti
+      home:
+        frigate:
+          enabled: true
+          config_size: 2Gi
+          media_size: 1Ti
     expect:
       flux:
-        - name: frigate
+        - name: home
           install:
             substitutions:
               frigate_config_size: 2Gi
               frigate_media_size: 1Ti
 
-  - name: rejects a frigate.media_size that is not a quantity
+  - name: rejects a home.frigate.media_size that is not a quantity
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        media_size: big
+      home:
+        frigate:
+          enabled: true
+          media_size: big
     expectError: true
 
   - name: routes under the default frigate hostname with no node selector
@@ -294,59 +317,61 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
+      home:
+        frigate:
+          enabled: true
     expect:
       flux:
-        - name: frigate
+        - name: home
           install:
             substitutions:
               frigate_node_selector: '{}'
           resources:
-            - name: routes
-              substitutions:
+            - substitutions:
                 frigate_hostname: frigate.home.example.com
 
-  - name: routes under a frigate.hostname override
+  - name: routes under a home.frigate.hostname override
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        hostname: cameras.home.example.com
+      home:
+        frigate:
+          enabled: true
+          hostname: cameras.home.example.com
     expect:
       flux:
-        - name: frigate
+        - name: home
           resources:
-            - name: routes
-              substitutions:
+            - substitutions:
                 frigate_hostname: cameras.home.example.com
 
-  - name: rejects a frigate.hostname that is not a hostname
+  - name: rejects a home.frigate.hostname that is not a hostname
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        hostname: Cameras
+      home:
+        frigate:
+          enabled: true
+          hostname: Cameras
     expectError: true
 
-  - name: fails composition for a frigate.hostname outside the private domain
+  - name: fails composition for a home.frigate.hostname outside the private domain
     values:
       platform: docker
       mqtt:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        hostname: cameras.other.io
+      home:
+        frigate:
+          enabled: true
+          hostname: cameras.other.io
     expectError: true
 
   - name: passes the node selector to the workload
@@ -356,14 +381,15 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        node_selector:
-          disk: ssd
-          zone: a
+      home:
+        frigate:
+          enabled: true
+          node_selector:
+            disk: ssd
+            zone: a
     expect:
       flux:
-        - name: frigate
+        - name: home
           install:
             substitutions:
               frigate_node_selector: '{  "disk": "ssd",  "zone": "a"}'
@@ -375,16 +401,17 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: single
+      home:
+        frigate:
+          enabled: true
+          storage_class: single
     expect:
       flux:
-        - name: frigate
+        - name: home
           install:
             components:
               - frigate
-              - storage/single
+              - frigate/storage/single
 
   - name: adds the replicated storage class to each volume
     values:
@@ -396,16 +423,17 @@ cases:
           driver: mayastor
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
-        storage_class: replicated
+      home:
+        frigate:
+          enabled: true
+          storage_class: replicated
     expect:
       flux:
-        - name: frigate
+        - name: home
           install:
             components:
               - frigate
-              - storage/replicated
+              - frigate/storage/replicated
 
   - name: publishes the route under the private domain
     values:
@@ -414,15 +442,15 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: true
+      home:
+        frigate:
+          enabled: true
     expect:
       flux:
-        - name: frigate
+        - name: home
           resources:
-            - name: routes
-              components:
-                - gateway
+            - components:
+                - frigate/gateway
               substitutions:
                 frigate_hostname: frigate.home.example.com
 
@@ -433,8 +461,9 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      frigate:
-        enabled: false
+      home:
+        frigate:
+          enabled: false
     exclude:
       flux:
-        - name: frigate
+        - name: home

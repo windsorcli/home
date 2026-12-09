@@ -1,0 +1,186 @@
+# home layer tests
+# The five home apps share one Flux layer. These cases check the rules that every app facet follows.
+
+cases:
+  - name: deploys no home layer when home is absent
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+    exclude:
+      flux:
+        - name: home
+
+  - name: deploys no home layer when every app is disabled
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: false
+        zigbee2mqtt:
+          enabled: false
+        tuya2mqtt:
+          enabled: false
+        lutron2mqtt:
+          enabled: false
+        frigate:
+          enabled: false
+    exclude:
+      flux:
+        - name: home
+
+  - name: merges every enabled app into one home layer
+    values: &all
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+          storage_class: single
+        zigbee2mqtt:
+          enabled: true
+          storage_class: single
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+          profiles:
+            - |
+              name: Fake profile
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+        frigate:
+          enabled: true
+          storage_class: single
+    expect:
+      flux:
+        - name: home
+          path: home
+          dependsOn:
+            - mqtt-install
+          install:
+            timeout: 10m
+            interval: 5m
+            components:
+              - home-assistant
+              - home-assistant/storage/single
+              - zigbee2mqtt
+              - zigbee2mqtt/storage/single
+              - tuya2mqtt
+              - lutron2mqtt
+              - frigate
+              - frigate/storage/single
+          resources:
+            - components:
+                - home-assistant/gateway
+                - zigbee2mqtt/gateway
+                - frigate/gateway
+
+  - name: scopes each Secret and ConfigMap to the namespace of its app
+    values: *all
+    expect:
+      flux:
+        - name: home
+          secrets:
+            tuya2mqtt-devices:
+              namespaces:
+                - tuya2mqtt
+            tuya2mqtt-profiles:
+              namespaces:
+                - tuya2mqtt
+            lutron2mqtt-pairing:
+              namespaces:
+                - lutron2mqtt
+
+  - name: rejects an unknown key under home
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        jellyfin:
+          enabled: true
+    expectError: true
+
+  - name: rejects the old top-level home_assistant key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home_assistant:
+        enabled: true
+    expectError: true
+
+  - name: rejects the old top-level zigbee2mqtt key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      zigbee2mqtt:
+        enabled: true
+    expectError: true
+
+  - name: rejects the old top-level tuya2mqtt key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      tuya2mqtt:
+        enabled: true
+    expectError: true
+
+  - name: rejects the old top-level lutron2mqtt key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      lutron2mqtt:
+        enabled: true
+    expectError: true
+
+  - name: rejects the old top-level frigate key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      frigate:
+        enabled: true
+    expectError: true
