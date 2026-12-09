@@ -24,6 +24,7 @@ flux:
     install:
       components:
         - tuya2mqtt
+        - "${(home.automations.enabled ?? false) == true ? 'tuya2mqtt/automations' : ''}"
         - "${(telemetry.metrics.enabled ?? true) == true ? 'tuya2mqtt/prometheus' : ''}"
       timeout: 10m
       interval: 5m

@@ -1,0 +1,277 @@
+# app-automations.yaml facet tests
+# The facet needs the core MQTT broker. Each routine becomes one MQTTUser through the chart.
+
+cases:
+  - name: deploys the runner with its routines
+    values: &runner
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: pico-dimmer
+              connections:
+                mqtt:
+                  subscribe:
+                    - lutron2mqtt/+/+/action
+                  publish:
+                    - zigbee2mqtt/hall_light/set
+              resources:
+                limits:
+                  memory: 256Mi
+    expect:
+      flux:
+        - name: home
+          path: home
+          dependsOn:
+            - mqtt-install
+          install:
+            timeout: 10m
+            interval: 5m
+            components:
+              - automations
+            substitutions:
+              automations_routines: "[  {    \"connections\": {      \"mqtt\": {        \"publish\": [          \"zigbee2mqtt/hall_light/set\"        ],        \"subscribe\": [          \"lutron2mqtt/+/+/action\"        ]      }    },    \"name\": \"pico-dimmer\",    \"resources\": {      \"limits\": {        \"memory\": \"256Mi\"      }    }  }]"
+
+  - name: puts the routine code in a ConfigMap of the automations namespace
+    values: *runner
+    expect:
+      flux:
+        - name: home
+          configMaps:
+            automations-python:
+              namespaces:
+                - automations
+              files:
+                - "${home.automations.files ?? 'automations/*.py'}"
+
+  - name: reads the routine code from the user pattern
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          files: code/*.py
+          routines:
+            - name: nightly
+    expect:
+      flux:
+        - name: home
+          configMaps:
+            automations-python:
+              files:
+                - "${home.automations.files ?? 'automations/*.py'}"
+
+  - name: leaves out the ConfigMap when there are no routines
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - automations
+            substitutions:
+              automations_routines: "[]"
+    exclude:
+      flux:
+        - name: home
+          configMaps:
+            automations-python: {}
+
+  - name: grants the automations namespace on each enabled bridge
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        automations:
+          enabled: true
+        zigbee2mqtt:
+          enabled: true
+          storage_class: single
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+          profiles:
+            - |
+              name: Fake profile
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - automations
+              - zigbee2mqtt/automations
+              - tuya2mqtt/automations
+              - lutron2mqtt/automations
+
+  - name: grants nothing on a bridge when the runner is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+          profiles:
+            - |
+              name: Fake profile
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - tuya2mqtt
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - tuya2mqtt/automations
+              - automations
+
+  - name: deploys nothing when home.automations.enabled is unset
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+    exclude:
+      flux:
+        - name: home
+
+  - name: deploys nothing when home.automations.enabled is false
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: false
+    exclude:
+      flux:
+        - name: home
+
+  - name: rejects home.automations.enabled when mqtt is off
+    values:
+      platform: docker
+      home:
+        automations:
+          enabled: true
+    expectError: true
+
+  - name: rejects two routines with the same name
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: pico-dimmer
+            - name: pico-dimmer
+    expectError: true
+
+  - name: rejects a routine name that is not a DNS label
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: Pico_Dimmer
+    expectError: true
+
+  - name: rejects a password key on a routine
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: pico-dimmer
+              connections:
+                mqtt:
+                  password: secret
+    expectError: true
+
+  - name: rejects more than 32 routines
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: r01
+            - name: r02
+            - name: r03
+            - name: r04
+            - name: r05
+            - name: r06
+            - name: r07
+            - name: r08
+            - name: r09
+            - name: r10
+            - name: r11
+            - name: r12
+            - name: r13
+            - name: r14
+            - name: r15
+            - name: r16
+            - name: r17
+            - name: r18
+            - name: r19
+            - name: r20
+            - name: r21
+            - name: r22
+            - name: r23
+            - name: r24
+            - name: r25
+            - name: r26
+            - name: r27
+            - name: r28
+            - name: r29
+            - name: r30
+            - name: r31
+            - name: r32
+            - name: r33
+    expectError: true
