@@ -2,7 +2,7 @@
 # The facet takes optional storage_class and gateway keys and needs dns.private_domain for its host name.
 
 cases:
-  - name: accepts home_assistant.enabled with a private domain
+  - name: accepts home.assistant.enabled with a private domain
     values:
       platform: docker
       mqtt:
@@ -11,10 +11,11 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
 
-  - name: accepts a home_assistant.storage_class override
+  - name: accepts a home.assistant.storage_class override
     values:
       platform: docker
       mqtt:
@@ -26,11 +27,12 @@ cases:
           driver: mayastor
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: replicated
+      home:
+        assistant:
+          enabled: true
+          storage_class: replicated
 
-  - name: accepts home_assistant.storage_class single
+  - name: accepts home.assistant.storage_class single
     values:
       platform: docker
       mqtt:
@@ -39,11 +41,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: single
+      home:
+        assistant:
+          enabled: true
+          storage_class: single
 
-  - name: rejects a home_assistant.storage_class outside the enum
+  - name: rejects a home.assistant.storage_class outside the enum
     values:
       platform: docker
       mqtt:
@@ -52,12 +55,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: fast
+      home:
+        assistant:
+          enabled: true
+          storage_class: fast
     expectError: true
 
-  - name: rejects an unknown home_assistant key
+  - name: rejects an unknown home.assistant key
     values:
       platform: docker
       mqtt:
@@ -66,10 +70,11 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        node_selector:
-          disk: ssd
+      home:
+        assistant:
+          enabled: true
+          node_selector:
+            disk: ssd
     expectError: true
 
   - name: fails composition without dns.private_domain
@@ -79,16 +84,18 @@ cases:
         enabled: true
         shared_roots:
           - homeassistant
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     expectError: true
 
-  - name: skips the domain check when home_assistant is disabled
+  - name: skips the domain check when home.assistant is disabled
     values:
-      home_assistant:
-        enabled: false
+      home:
+        assistant:
+          enabled: false
 
-  - name: accepts home_assistant.gateway internal
+  - name: accepts home.assistant.gateway internal
     values:
       platform: docker
       mqtt:
@@ -97,11 +104,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        gateway: internal
+      home:
+        assistant:
+          enabled: true
+          gateway: internal
 
-  - name: rejects home_assistant.gateway outside the enum
+  - name: rejects home.assistant.gateway outside the enum
     values:
       platform: docker
       mqtt:
@@ -110,12 +118,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        gateway: lan
+      home:
+        assistant:
+          enabled: true
+          gateway: lan
     expectError: true
 
-  - name: fails composition when home_assistant.gateway is external
+  - name: fails composition when home.assistant.gateway is external
     values:
       platform: docker
       mqtt:
@@ -124,12 +133,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        gateway: external
+      home:
+        assistant:
+          enabled: true
+          gateway: external
     expectError: true
 
-  - name: fails composition when home_assistant.gateway is both
+  - name: fails composition when home.assistant.gateway is both
     values:
       platform: docker
       mqtt:
@@ -138,20 +148,22 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        gateway: both
+      home:
+        assistant:
+          enabled: true
+          gateway: both
     expectError: true
 
-  - name: skips the gateway check when home_assistant is disabled
+  - name: skips the gateway check when home.assistant is disabled
     values:
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: false
-        gateway: external
+      home:
+        assistant:
+          enabled: false
+          gateway: external
 
-  - name: fails composition for home_assistant.storage_class replicated on the default driver
+  - name: fails composition for home.assistant.storage_class replicated on the default driver
     values:
       platform: docker
       mqtt:
@@ -160,12 +172,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: replicated
+      home:
+        assistant:
+          enabled: true
+          storage_class: replicated
     expectError: true
 
-  - name: fails composition for home_assistant.storage_class replicated on longhorn without ha
+  - name: fails composition for home.assistant.storage_class replicated on longhorn without ha
     values:
       platform: docker
       mqtt:
@@ -177,12 +190,13 @@ cases:
           driver: longhorn
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: replicated
+      home:
+        assistant:
+          enabled: true
+          storage_class: replicated
     expectError: true
 
-  - name: accepts home_assistant.storage_class replicated on longhorn with ha
+  - name: accepts home.assistant.storage_class replicated on longhorn with ha
     values:
       platform: docker
       mqtt:
@@ -195,11 +209,12 @@ cases:
           driver: longhorn
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: replicated
+      home:
+        assistant:
+          enabled: true
+          storage_class: replicated
 
-  - name: accepts home_assistant.storage_class replicated on mayastor
+  - name: accepts home.assistant.storage_class replicated on mayastor
     values:
       platform: docker
       mqtt:
@@ -211,11 +226,12 @@ cases:
           driver: mayastor
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: replicated
+      home:
+        assistant:
+          enabled: true
+          storage_class: replicated
 
-  - name: fails composition for home_assistant.storage_class replicated on openebs
+  - name: fails composition for home.assistant.storage_class replicated on openebs
     values:
       platform: docker
       mqtt:
@@ -227,9 +243,10 @@ cases:
           driver: openebs
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: replicated
+      home:
+        assistant:
+          enabled: true
+          storage_class: replicated
     expectError: true
 
   - name: deploys Home Assistant in the install tier
@@ -241,12 +258,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     expect:
       flux:
-        - name: home-assistant
-          path: home-assistant
+        - name: home
+          path: home
           install:
             timeout: 10m
             interval: 5m
@@ -262,16 +280,17 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: single
+      home:
+        assistant:
+          enabled: true
+          storage_class: single
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant
-              - storage/single
+              - home-assistant/storage/single
 
   - name: adds the replicated storage class to each volume
     values:
@@ -285,16 +304,17 @@ cases:
           driver: mayastor
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        storage_class: replicated
+      home:
+        assistant:
+          enabled: true
+          storage_class: replicated
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant
-              - storage/replicated
+              - home-assistant/storage/replicated
 
   - name: publishes the routes under the private domain
     values:
@@ -305,29 +325,30 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           resources:
-            - name: routes
-              components:
-                - gateway
+            - components:
+                - home-assistant/gateway
               substitutions:
                 home_assistant_domain: home.example.com
 
-  - name: deploys nothing when home_assistant is disabled
+  - name: deploys nothing when home.assistant is disabled
     values:
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: false
+      home:
+        assistant:
+          enabled: false
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
 
-  - name: rejects a home_assistant.mqtt password, which the broker issues
+  - name: rejects a home.assistant.mqtt password, which the broker issues
     values:
       platform: docker
       mqtt:
@@ -336,10 +357,11 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        mqtt:
-          homeassistant_password: user-set
+      home:
+        assistant:
+          enabled: true
+          mqtt:
+            homeassistant_password: user-set
     expectError: true
 
   - name: trusts the default pod cidr as a reverse proxy
@@ -351,12 +373,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     expect:
       flux:
-        - name: home-assistant
-          path: home-assistant
+        - name: home
+          path: home
           install:
             timeout: 10m
             interval: 5m
@@ -374,15 +397,16 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        trusted_proxies:
-          - 10.42.0.0/16
-          - 192.168.1.5
+      home:
+        assistant:
+          enabled: true
+          trusted_proxies:
+            - 10.42.0.0/16
+            - 192.168.1.5
     expect:
       flux:
-        - name: home-assistant
-          path: home-assistant
+        - name: home
+          path: home
           install:
             timeout: 10m
             interval: 5m
@@ -391,7 +415,7 @@ cases:
             substitutions:
               home_assistant_trusted_proxies: 10.42.0.0/16, 192.168.1.5
 
-  - name: serves home assistant at home_assistant.domain when it is the bare private domain
+  - name: serves home assistant at home.assistant.domain when it is the bare private domain
     values:
       platform: docker
       mqtt:
@@ -400,22 +424,22 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+          domain: home.example.com
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           resources:
-            - name: routes
-              components:
-                - gateway
-                - gateway/domain
+            - components:
+                - home-assistant/gateway
+                - home-assistant/gateway/domain
               substitutions:
                 home_assistant_domain: home.example.com
                 home_assistant_host: home.example.com
 
-  - name: accepts a home_assistant.domain one label under the private domain
+  - name: accepts a home.assistant.domain one label under the private domain
     values:
       platform: docker
       mqtt:
@@ -424,20 +448,20 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        domain: ha.home.example.com
+      home:
+        assistant:
+          enabled: true
+          domain: ha.home.example.com
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           resources:
-            - name: routes
-              components:
-                - gateway/domain
+            - components:
+                - home-assistant/gateway/domain
               substitutions:
                 home_assistant_host: ha.home.example.com
 
-  - name: adds no host when home_assistant.domain is unset
+  - name: adds no host when home.assistant.domain is unset
     values:
       platform: docker
       mqtt:
@@ -446,24 +470,23 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           resources:
-            - name: routes
-              components:
-                - gateway
+            - components:
+                - home-assistant/gateway
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
           resources:
-            - name: routes
-              components:
-                - gateway/domain
+            - components:
+                - home-assistant/gateway/domain
 
-  - name: adds no host when home_assistant.domain is the default host name
+  - name: adds no host when home.assistant.domain is the default host name
     values:
       platform: docker
       mqtt:
@@ -472,18 +495,18 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        domain: home-assistant.home.example.com
+      home:
+        assistant:
+          enabled: true
+          domain: home-assistant.home.example.com
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
           resources:
-            - name: routes
-              components:
-                - gateway/domain
+            - components:
+                - home-assistant/gateway/domain
 
-  - name: rejects a home_assistant.domain outside the private domain
+  - name: rejects a home.assistant.domain outside the private domain
     values:
       platform: docker
       mqtt:
@@ -492,12 +515,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        domain: home.other.com
+      home:
+        assistant:
+          enabled: true
+          domain: home.other.com
     expectError: true
 
-  - name: rejects a home_assistant.domain two labels under the private domain
+  - name: rejects a home.assistant.domain two labels under the private domain
     values:
       platform: docker
       mqtt:
@@ -506,9 +530,10 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        domain: a.b.home.example.com
+      home:
+        assistant:
+          enabled: true
+          domain: a.b.home.example.com
     expectError: true
 
   - name: installs each pinned custom component
@@ -520,16 +545,17 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        custom_components:
-          - repo: make-all/tuya-local
-            version: 2026.11.2
-          - repo: example/other-integration
-            version: v1.0.0
+      home:
+        assistant:
+          enabled: true
+          custom_components:
+            - repo: make-all/tuya-local
+              version: 2026.11.2
+            - repo: example/other-integration
+              version: v1.0.0
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant
@@ -546,11 +572,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant/custom-components
@@ -564,12 +591,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        custom_components: []
+      home:
+        assistant:
+          enabled: true
+          custom_components: []
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant/custom-components
@@ -583,10 +611,11 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        custom_components:
-          - repo: make-all/tuya-local
+      home:
+        assistant:
+          enabled: true
+          custom_components:
+            - repo: make-all/tuya-local
     expectError: true
 
   - name: rejects a custom component repo that is not owner/name
@@ -598,11 +627,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        custom_components:
-          - repo: https://github.com/make-all/tuya-local
-            version: 2026.11.2
+      home:
+        assistant:
+          enabled: true
+          custom_components:
+            - repo: https://github.com/make-all/tuya-local
+              version: 2026.11.2
     expectError: true
 
   - name: rejects a custom component version with a space
@@ -614,11 +644,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        custom_components:
-          - repo: make-all/tuya-local
-            version: 2026.11.2 latest
+      home:
+        assistant:
+          enabled: true
+          custom_components:
+            - repo: make-all/tuya-local
+              version: 2026.11.2 latest
     expectError: true
 
   - name: appends the archive sha256 to a custom component pin
@@ -630,15 +661,16 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        custom_components:
-          - repo: make-all/tuya-local
-            version: 2026.11.2
-            sha256: cb9885c448ebff3697815f29ffa70e92959d8ace279a5471e84365f218c6076f
+      home:
+        assistant:
+          enabled: true
+          custom_components:
+            - repo: make-all/tuya-local
+              version: 2026.11.2
+              sha256: cb9885c448ebff3697815f29ffa70e92959d8ace279a5471e84365f218c6076f
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant/custom-components
@@ -654,15 +686,16 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        custom_components:
-          - repo: make-all/tuya-local
-            version: 2026.11.2
-            sha256: not-a-digest
+      home:
+        assistant:
+          enabled: true
+          custom_components:
+            - repo: make-all/tuya-local
+              version: 2026.11.2
+              sha256: not-a-digest
     expectError: true
 
-  - name: deploys no tuya2mqtt with home_assistant alone
+  - name: deploys no tuya2mqtt with home.assistant alone
     values:
       platform: docker
       mqtt:
@@ -671,13 +704,17 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     exclude:
       flux:
-        - name: tuya2mqtt
+        - name: home
+          install:
+            components:
+              - tuya2mqtt
 
-  - name: rejects the removed home_assistant.tuya2mqtt.enabled key
+  - name: rejects the removed home.assistant.tuya2mqtt.enabled key
     values:
       platform: docker
       mqtt:
@@ -686,13 +723,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        tuya2mqtt:
+      home:
+        assistant:
           enabled: true
+          tuya2mqtt:
+            enabled: true
     expectError: true
 
-  - name: rejects the removed home_assistant.tuya2mqtt.devices key
+  - name: rejects the removed home.assistant.tuya2mqtt.devices key
     values:
       platform: docker
       mqtt:
@@ -701,13 +739,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        tuya2mqtt:
-          devices: []
+      home:
+        assistant:
+          enabled: true
+          tuya2mqtt:
+            devices: []
     expectError: true
 
-  - name: rejects the removed home_assistant.tuya2mqtt.profiles key
+  - name: rejects the removed home.assistant.tuya2mqtt.profiles key
     values:
       platform: docker
       mqtt:
@@ -716,13 +755,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        tuya2mqtt:
-          profiles: []
+      home:
+        assistant:
+          enabled: true
+          tuya2mqtt:
+            profiles: []
     expectError: true
 
-  - name: deploys no lutron2mqtt with home_assistant alone
+  - name: deploys no lutron2mqtt with home.assistant alone
     values:
       platform: docker
       mqtt:
@@ -731,13 +771,17 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     exclude:
       flux:
-        - name: lutron2mqtt
+        - name: home
+          install:
+            components:
+              - lutron2mqtt
 
-  - name: rejects the removed home_assistant.lutron2mqtt.enabled key
+  - name: rejects the removed home.assistant.lutron2mqtt.enabled key
     values:
       platform: docker
       mqtt:
@@ -746,13 +790,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        lutron2mqtt:
+      home:
+        assistant:
           enabled: true
+          lutron2mqtt:
+            enabled: true
     expectError: true
 
-  - name: rejects the removed home_assistant.lutron2mqtt.hub_ip key
+  - name: rejects the removed home.assistant.lutron2mqtt.hub_ip key
     values:
       platform: docker
       mqtt:
@@ -761,13 +806,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        lutron2mqtt:
-          hub_ip: 192.0.2.10
+      home:
+        assistant:
+          enabled: true
+          lutron2mqtt:
+            hub_ip: 192.0.2.10
     expectError: true
 
-  - name: rejects the removed home_assistant.lutron2mqtt.hub_fingerprint key
+  - name: rejects the removed home.assistant.lutron2mqtt.hub_fingerprint key
     values:
       platform: docker
       mqtt:
@@ -776,13 +822,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        lutron2mqtt:
-          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+      home:
+        assistant:
+          enabled: true
+          lutron2mqtt:
+            hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
     expectError: true
 
-  - name: rejects the removed home_assistant.lutron2mqtt.pairing key
+  - name: rejects the removed home.assistant.lutron2mqtt.pairing key
     values:
       platform: docker
       mqtt:
@@ -791,11 +838,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        lutron2mqtt:
-          pairing:
-            ca: fake-ca
+      home:
+        assistant:
+          enabled: true
+          lutron2mqtt:
+            pairing:
+              ca: fake-ca
     expectError: true
 
   - name: mounts the user Home Assistant config when enabled
@@ -807,23 +855,24 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
+      home:
+        assistant:
           enabled: true
+          config:
+            enabled: true
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant/config
           configMaps:
             home-assistant-config:
               files:
-                - "${home_assistant.config.files ?? 'home-assistant/configuration.yaml'}"
+                - "${home.assistant.config.files ?? 'home-assistant/configuration.yaml'}"
             home-assistant-packages:
               files:
-                - "${home_assistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
+                - "${home.assistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
 
   - name: reads the Home Assistant config from the user patterns
     values:
@@ -834,15 +883,16 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
+      home:
+        assistant:
           enabled: true
-          files: tests/fixtures/ha-config/configuration.yaml
-          package_files: tests/fixtures/ha-config/packages/*.yaml
+          config:
+            enabled: true
+            files: tests/fixtures/ha-config/configuration.yaml
+            package_files: tests/fixtures/ha-config/packages/*.yaml
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           configMaps:
             home-assistant-config:
               data:
@@ -860,11 +910,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant/config
@@ -881,14 +932,15 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
-          enabled: false
-          files: config/ha/configuration.yaml
+      home:
+        assistant:
+          enabled: true
+          config:
+            enabled: false
+            files: config/ha/configuration.yaml
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
           install:
             components:
               - home-assistant/config
@@ -905,19 +957,20 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
+      home:
+        assistant:
           enabled: true
-          secrets:
-            latitude: "37.5"
+          config:
+            enabled: true
+            secrets:
+              latitude: "37.5"
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           secrets:
             home-assistant-secrets:
               data:
-                secrets.yaml: "${toJSON(home_assistant.config.secrets)}"
+                secrets.yaml: "${toJSON(home.assistant.config.secrets)}"
 
   - name: leaves the Home Assistant secrets file to the user when unset
     values:
@@ -928,13 +981,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
+      home:
+        assistant:
           enabled: true
+          config:
+            enabled: true
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
           secrets:
             home-assistant-secrets: {}
 
@@ -947,15 +1001,16 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
-          enabled: false
-          secrets:
-            latitude: "37.5"
+      home:
+        assistant:
+          enabled: true
+          config:
+            enabled: false
+            secrets:
+              latitude: "37.5"
     exclude:
       flux:
-        - name: home-assistant
+        - name: home
           secrets:
             home-assistant-secrets: {}
 
@@ -968,12 +1023,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
+      home:
+        assistant:
           enabled: true
-          secrets:
-            latitude: 37.5
+          config:
+            enabled: true
+            secrets:
+              latitude: 37.5
     expectError: true
 
   - name: rejects a Home Assistant config file with another name
@@ -985,14 +1041,15 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
+      home:
+        assistant:
           enabled: true
-          files: home-assistant/ha-main.yaml
+          config:
+            enabled: true
+            files: home-assistant/ha-main.yaml
     expectError: true
 
-  - name: rejects the removed home_assistant.config.checksum
+  - name: rejects the removed home.assistant.config.checksum
     values:
       platform: docker
       mqtt:
@@ -1001,14 +1058,15 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
+      home:
+        assistant:
           enabled: true
-          checksum: abc123
+          config:
+            enabled: true
+            checksum: abc123
     expectError: true
 
-  - name: rejects an unknown key in home_assistant.config
+  - name: rejects an unknown key in home.assistant.config
     values:
       platform: docker
       mqtt:
@@ -1017,11 +1075,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        config:
+      home:
+        assistant:
           enabled: true
-          path: /config
+          config:
+            enabled: true
+            path: /config
     expectError: true
 
   - name: waits for the broker install before the workloads
@@ -1033,11 +1092,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     expect:
       flux:
-        - name: home-assistant
+        - name: home
           dependsOn:
             - mqtt-install
 
@@ -1045,8 +1105,9 @@ cases:
     values:
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     expectError: true
 
   - name: fails composition without the homeassistant shared root
@@ -1056,11 +1117,12 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     expectError: true
 
-  - name: deploys no Zigbee2MQTT with home_assistant alone
+  - name: deploys no Zigbee2MQTT with home.assistant alone
     values:
       platform: docker
       mqtt:
@@ -1069,15 +1131,19 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
+      home:
+        assistant:
+          enabled: true
     exclude:
       flux:
-        - name: zigbee2mqtt
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt
       terraform:
         - name: zigbee2mqtt-auth-token
 
-  - name: rejects the removed home_assistant.zigbee2mqtt.gateway
+  - name: rejects the removed home.assistant.zigbee2mqtt.gateway
     values:
       platform: docker
       mqtt:
@@ -1086,13 +1152,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        zigbee2mqtt:
-          gateway: internal
+      home:
+        assistant:
+          enabled: true
+          zigbee2mqtt:
+            gateway: internal
     expectError: true
 
-  - name: rejects the removed home_assistant.zigbee2mqtt.auth_token
+  - name: rejects the removed home.assistant.zigbee2mqtt.auth_token
     values:
       platform: docker
       mqtt:
@@ -1101,13 +1168,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        zigbee2mqtt:
-          auth_token: token
+      home:
+        assistant:
+          enabled: true
+          zigbee2mqtt:
+            auth_token: token
     expectError: true
 
-  - name: rejects the removed home_assistant.zigbee2mqtt.config
+  - name: rejects the removed home.assistant.zigbee2mqtt.config
     values:
       platform: docker
       mqtt:
@@ -1116,8 +1184,9 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      home_assistant:
-        enabled: true
-        zigbee2mqtt:
-          config: {enabled: true}
+      home:
+        assistant:
+          enabled: true
+          zigbee2mqtt:
+            config: {enabled: true}
     expectError: true

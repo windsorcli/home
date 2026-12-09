@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: PersistentVolumeClaim
+      namespace: zigbee2mqtt
+    patch: |-
+      - op: add
+        path: /spec/storageClassName
+        value: single

@@ -10,12 +10,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
+      home:
+        zigbee2mqtt:
+          enabled: true
     expect:
       flux:
-        - name: zigbee2mqtt
-          path: zigbee2mqtt
+        - name: home
+          path: home
           dependsOn:
             - mqtt-install
           install:
@@ -25,15 +26,17 @@ cases:
               - zigbee2mqtt
               - zigbee2mqtt/prometheus
           resources:
-            - name: routes
-              components:
-                - gateway
+            - components:
+                - zigbee2mqtt/gateway
               substitutions:
                 zigbee2mqtt_domain: home.example.com
     exclude:
       flux:
-        - name: home-assistant
-        - name: zigbee2mqtt
+        - name: home
+          install:
+            components:
+              - home-assistant
+        - name: home
           install:
             components:
               - zigbee2mqtt/config
@@ -49,11 +52,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: false
+      home:
+        zigbee2mqtt:
+          enabled: false
     exclude:
       flux:
-        - name: zigbee2mqtt
+        - name: home
       terraform:
         - name: zigbee2mqtt-auth-token
 
@@ -69,17 +73,18 @@ cases:
       telemetry:
         metrics:
           enabled: false
-      zigbee2mqtt:
-        enabled: true
+      home:
+        zigbee2mqtt:
+          enabled: true
     expect:
       flux:
-        - name: zigbee2mqtt
+        - name: home
           install:
             components:
               - zigbee2mqtt
     exclude:
       flux:
-        - name: zigbee2mqtt
+        - name: home
           install:
             components:
               - zigbee2mqtt/prometheus
@@ -89,8 +94,9 @@ cases:
       platform: docker
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
+      home:
+        zigbee2mqtt:
+          enabled: true
     expectError: true
 
   - name: fails composition without the homeassistant shared root
@@ -100,8 +106,9 @@ cases:
         enabled: true
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
+      home:
+        zigbee2mqtt:
+          enabled: true
     expectError: true
 
   - name: fails composition without dns.private_domain
@@ -111,11 +118,12 @@ cases:
         enabled: true
         shared_roots:
           - homeassistant
-      zigbee2mqtt:
-        enabled: true
+      home:
+        zigbee2mqtt:
+          enabled: true
     expectError: true
 
-  - name: accepts zigbee2mqtt.gateway internal
+  - name: accepts home.zigbee2mqtt.gateway internal
     values:
       platform: docker
       mqtt:
@@ -124,11 +132,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        gateway: internal
+      home:
+        zigbee2mqtt:
+          enabled: true
+          gateway: internal
 
-  - name: fails composition when zigbee2mqtt.gateway is external
+  - name: fails composition when home.zigbee2mqtt.gateway is external
     values:
       platform: docker
       mqtt:
@@ -137,12 +146,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        gateway: external
+      home:
+        zigbee2mqtt:
+          enabled: true
+          gateway: external
     expectError: true
 
-  - name: fails composition when zigbee2mqtt.gateway is both
+  - name: fails composition when home.zigbee2mqtt.gateway is both
     values:
       platform: docker
       mqtt:
@@ -151,12 +161,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        gateway: both
+      home:
+        zigbee2mqtt:
+          enabled: true
+          gateway: both
     expectError: true
 
-  - name: rejects zigbee2mqtt.gateway outside the enum
+  - name: rejects home.zigbee2mqtt.gateway outside the enum
     values:
       platform: docker
       mqtt:
@@ -165,9 +176,10 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        gateway: lan
+      home:
+        zigbee2mqtt:
+          enabled: true
+          gateway: lan
     expectError: true
 
   - name: adds the single storage class
@@ -179,16 +191,17 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        storage_class: single
+      home:
+        zigbee2mqtt:
+          enabled: true
+          storage_class: single
     expect:
       flux:
-        - name: zigbee2mqtt
+        - name: home
           install:
             components:
               - zigbee2mqtt
-              - storage/single
+              - zigbee2mqtt/storage/single
 
   - name: adds the replicated storage class
     values:
@@ -202,16 +215,17 @@ cases:
           driver: mayastor
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        storage_class: replicated
+      home:
+        zigbee2mqtt:
+          enabled: true
+          storage_class: replicated
     expect:
       flux:
-        - name: zigbee2mqtt
+        - name: home
           install:
             components:
               - zigbee2mqtt
-              - storage/replicated
+              - zigbee2mqtt/storage/replicated
 
   - name: fails composition for a replicated class on the default driver
     values:
@@ -222,12 +236,13 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        storage_class: replicated
+      home:
+        zigbee2mqtt:
+          enabled: true
+          storage_class: replicated
     expectError: true
 
-  - name: rejects a zigbee2mqtt.storage_class outside the enum
+  - name: rejects a home.zigbee2mqtt.storage_class outside the enum
     values:
       platform: docker
       mqtt:
@@ -236,9 +251,10 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        storage_class: fast
+      home:
+        zigbee2mqtt:
+          enabled: true
+          storage_class: fast
     expectError: true
 
   - name: generates the web UI token when unset
@@ -250,8 +266,9 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
+      home:
+        zigbee2mqtt:
+          enabled: true
     terraformOutputs:
       zigbee2mqtt-auth-token:
         value: generated-token
@@ -260,7 +277,7 @@ cases:
         - name: zigbee2mqtt-auth-token
           path: generated-secret
       flux:
-        - name: zigbee2mqtt
+        - name: home
           secrets:
             zigbee2mqtt-frontend:
               data:
@@ -275,16 +292,17 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        auth_token: token-supplied
+      home:
+        zigbee2mqtt:
+          enabled: true
+          auth_token: token-supplied
     expect:
       flux:
-        - name: zigbee2mqtt
+        - name: home
           secrets:
             zigbee2mqtt-frontend:
               data:
-                auth-token: "${zigbee2mqtt.auth_token}"
+                auth-token: "${home.zigbee2mqtt.auth_token}"
     exclude:
       terraform:
         - name: zigbee2mqtt-auth-token
@@ -298,10 +316,11 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        secret_ttl_days: 90
-        secret_rotation: "2"
+      home:
+        zigbee2mqtt:
+          enabled: true
+          secret_ttl_days: 90
+          secret_rotation: "2"
     terraformOutputs:
       zigbee2mqtt-auth-token:
         value: generated-token
@@ -322,13 +341,14 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        config:
+      home:
+        zigbee2mqtt:
           enabled: true
+          config:
+            enabled: true
     expect:
       flux:
-        - name: zigbee2mqtt
+        - name: home
           install:
             components:
               - zigbee2mqtt
@@ -336,7 +356,7 @@ cases:
           configMaps:
             zigbee2mqtt-config:
               files:
-                - "${zigbee2mqtt.config.files ?? 'zigbee2mqtt/*.yaml'}"
+                - "${home.zigbee2mqtt.config.files ?? 'zigbee2mqtt/*.yaml'}"
 
   - name: reads the config from the user pattern
     values:
@@ -347,20 +367,21 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        config:
+      home:
+        zigbee2mqtt:
           enabled: true
-          files: tests/fixtures/zigbee2mqtt-config/*.yaml
+          config:
+            enabled: true
+            files: tests/fixtures/zigbee2mqtt-config/*.yaml
     expect:
       flux:
-        - name: zigbee2mqtt
+        - name: home
           configMaps:
             zigbee2mqtt-config:
               data:
                 devices.yaml: "fixture: devices\n"
 
-  - name: rejects zigbee2mqtt.config.checksum
+  - name: rejects home.zigbee2mqtt.config.checksum
     values:
       platform: docker
       mqtt:
@@ -369,14 +390,15 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        config:
+      home:
+        zigbee2mqtt:
           enabled: true
-          checksum: def456
+          config:
+            enabled: true
+            checksum: def456
     expectError: true
 
-  - name: rejects an unknown key in zigbee2mqtt.config
+  - name: rejects an unknown key in home.zigbee2mqtt.config
     values:
       platform: docker
       mqtt:
@@ -385,11 +407,12 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        config:
+      home:
+        zigbee2mqtt:
           enabled: true
-          devices: {}
+          config:
+            enabled: true
+            devices: {}
     expectError: true
 
   - name: rejects an unknown zigbee2mqtt key
@@ -401,7 +424,8 @@ cases:
           - homeassistant
       dns:
         private_domain: home.example.com
-      zigbee2mqtt:
-        enabled: true
-        node_selector: {}
+      home:
+        zigbee2mqtt:
+          enabled: true
+          node_selector: {}
     expectError: true

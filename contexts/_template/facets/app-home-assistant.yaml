@@ -4,77 +4,79 @@ metadata:
   name: app-home-assistant
   description: Home Assistant (opt-in)
 
-when: home_assistant.enabled == true
+when: home.assistant.enabled == true
 
 requires:
   - when: mqtt.enabled != true
-    message: home_assistant.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home_assistant.enabled to false.
+    message: home.assistant.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home.assistant.enabled to false.
   - when: mqtt.enabled == true && !('homeassistant' in (mqtt.shared_roots ?? []))
     message: Home Assistant discovery needs the homeassistant topic root. Add homeassistant to mqtt.shared_roots.
   - paths:
       - dns.private_domain
     message: Home Assistant publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
-  - when: (home_assistant.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
-    message: home_assistant.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home_assistant.storage_class.
-  - when: (home_assistant.gateway ?? 'internal') == 'external' || (home_assistant.gateway ?? 'internal') == 'both'
-    message: home_assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.gateway to internal, or remove it.
+  - when: (home.assistant.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+    message: home.assistant.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.assistant.storage_class.
+  - when: (home.assistant.gateway ?? 'internal') == 'external' || (home.assistant.gateway ?? 'internal') == 'both'
+    message: home.assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.assistant.gateway to internal, or remove it.
   - when: >-
-      (home_assistant.domain ?? '') != '' && home_assistant.domain != dns.private_domain &&
-      !(hasSuffix(home_assistant.domain, '.' + dns.private_domain) &&
-      trimSuffix(home_assistant.domain, '.' + dns.private_domain) != '' &&
-      !(trimSuffix(home_assistant.domain, '.' + dns.private_domain) contains '.'))
-    message: home_assistant.domain MUST be dns.private_domain or one label under it, because the gateway certificate covers only those names.
+      (home.assistant.domain ?? '') != '' && home.assistant.domain != dns.private_domain &&
+      !(hasSuffix(home.assistant.domain, '.' + dns.private_domain) &&
+      trimSuffix(home.assistant.domain, '.' + dns.private_domain) != '' &&
+      !(trimSuffix(home.assistant.domain, '.' + dns.private_domain) contains '.'))
+    message: home.assistant.domain MUST be dns.private_domain or one label under it, because the gateway certificate covers only those names.
 
 config:
   - name: home_assistant_gateway
-    value: "${home_assistant.gateway ?? 'internal'}"
+    value: "${home.assistant.gateway ?? 'internal'}"
 
 # Flux
 # =============================================================================
 # Core installs before home, so the csi and gateway layers exist when these apply.
 flux:
-  - name: home-assistant
-    path: home-assistant
+  - name: home
+    path: home
     dependsOn:
       - mqtt-install
     install:
       components:
         - home-assistant
-        - "${home_assistant.storage_class == 'single' ? 'storage/single' : ''}"
-        - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
-        - "${len(home_assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
-        - "${home_assistant.config.enabled == true ? 'home-assistant/config' : ''}"
+        - "${home.assistant.storage_class == 'single' ? 'home-assistant/storage/single' : ''}"
+        - "${home.assistant.storage_class == 'replicated' ? 'home-assistant/storage/replicated' : ''}"
+        - "${len(home.assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
+        - "${home.assistant.config.enabled == true ? 'home-assistant/config' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
-        home_assistant_trusted_proxies: ${join(home_assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
-        home_assistant_custom_components: "${join(map(home_assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
+        home_assistant_trusted_proxies: ${join(home.assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
+        home_assistant_custom_components: "${join(map(home.assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
     resources:
-      - name: routes
-        components:
-          - gateway
-          - "${(home_assistant.domain ?? '') not in ['', 'home-assistant.' + dns.private_domain] ? 'gateway/domain' : ''}"
+      - components:
+          - home-assistant/gateway
+          - "${(home.assistant.domain ?? '') not in ['', 'home-assistant.' + dns.private_domain] ? 'home-assistant/gateway/domain' : ''}"
         substitutions:
           home_assistant_domain: ${dns.private_domain}
-          home_assistant_host: ${home_assistant.domain ?? ''}
+          home_assistant_host: ${home.assistant.domain ?? ''}
 
   # ConfigMaps, from files in the user's project.
   # Home Assistant configuration.yaml and packages.
-  - name: home-assistant
-    when: home_assistant.config.enabled == true
+  - name: home
+    when: home.assistant.config.enabled == true
     configMaps:
       home-assistant-config:
+        namespaces: [home-assistant]
         files:
-          - "${home_assistant.config.files ?? 'home-assistant/configuration.yaml'}"
+          - "${home.assistant.config.files ?? 'home-assistant/configuration.yaml'}"
       home-assistant-packages:
+        namespaces: [home-assistant]
         files:
-          - "${home_assistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
+          - "${home.assistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
 
   # Secrets, from the user's values.
   # Declared only when set, so a Secret that the user provides stays.
-  - name: home-assistant
-    when: home_assistant.config.enabled == true && home_assistant.config.secrets != nil
+  - name: home
+    when: home.assistant.config.enabled == true && home.assistant.config.secrets != nil
     secrets:
       home-assistant-secrets:
+        namespaces: [home-assistant]
         data:
-          secrets.yaml: ${toJSON(home_assistant.config.secrets)}
+          secrets.yaml: ${toJSON(home.assistant.config.secrets)}

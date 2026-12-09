@@ -12,13 +12,13 @@ Each app is off until you turn it on in `values.yaml`.
 
 | Facet | App | Value key |
 | --- | --- | --- |
-| `app-home-assistant` | [Home Assistant](https://www.home-assistant.io) | `home_assistant` |
-| `app-zigbee2mqtt` | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | `zigbee2mqtt` |
-| `app-tuya2mqtt` | [tuya2mqtt](https://github.com/windsorcli/tuya2mqtt) | `tuya2mqtt` |
-| `app-lutron2mqtt` | [lutron2mqtt](https://github.com/windsorcli/lutron2mqtt) | `lutron2mqtt` |
+| `app-home-assistant` | [Home Assistant](https://www.home-assistant.io) | `home.assistant` |
+| `app-zigbee2mqtt` | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | `home.zigbee2mqtt` |
+| `app-tuya2mqtt` | [tuya2mqtt](https://github.com/windsorcli/tuya2mqtt) | `home.tuya2mqtt` |
+| `app-lutron2mqtt` | [lutron2mqtt](https://github.com/windsorcli/lutron2mqtt) | `home.lutron2mqtt` |
 | `app-jellyfin` | [Jellyfin](https://jellyfin.org) | `jellyfin` |
 | `app-immich` | [Immich](https://immich.app) | `immich` |
-| `app-frigate` | [Frigate](https://frigate.video) | `frigate` |
+| `app-frigate` | [Frigate](https://frigate.video) | `home.frigate` |
 
 Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Frigate use the MQTT broker of Core, which is off by default. Turn it on, and add the `homeassistant` topic root that Home Assistant discovery uses:
 
@@ -31,18 +31,27 @@ mqtt:
 
 The facets are placeholders. They declare the `enabled` key of each app and no workloads yet.
 
-To give Home Assistant another host name, such as the bare private domain, set `home_assistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
+To give Home Assistant another host name, such as the bare private domain, set `home.assistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
+
+### The home layer
+
+Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Frigate deploy in one Flux layer, `home`. Flux applies the workloads with the Kustomization `home-install` and the routes with `home-resources`. Each app keeps its own namespace.
+
+`home-install` waits until each enabled app is ready. Thus one app that is not ready holds `home-install` not Ready. Then `home-resources` waits, and no app gets a new route. For example, a Zigbee2MQTT pod with no Zigbee dongle on its node, or a Frigate pod with no video device, holds the layer. The pod of that app is Pending or not Ready in the namespace of the app, so `kubectl get pods -n <namespace>` shows which app it is.
+
+The apps share one timeout of 10 minutes. A manifest that the API server rejects stops the apply of all apps in the layer.
 
 ### Home Assistant custom integrations
 
-To install a custom integration, add its GitHub repository and a release tag to `home_assistant.custom_components`:
+To install a custom integration, add its GitHub repository and a release tag to `home.assistant.custom_components`:
 
 ```yaml
-home_assistant:
-  custom_components:
-    - repo: make-all/tuya-local
-      # renovate: datasource=github-releases depName=make-all/tuya-local package=make-all/tuya-local
-      version: 2026.11.2
+home:
+  assistant:
+    custom_components:
+      - repo: make-all/tuya-local
+        # renovate: datasource=github-releases depName=make-all/tuya-local package=make-all/tuya-local
+        version: 2026.11.2
 ```
 
 An init container downloads the source archive of each tag from GitHub. It copies each `custom_components/<domain>` directory of the archive into `/config/custom_components/<domain>` and replaces the directory that is there. If a download or an extract fails, the init container fails and Home Assistant does not start. GitHub can move a tag, so the archive of a tag can change. To fail on a changed archive, set `sha256` to the SHA-256 digest of the archive. Renovate does not update `sha256`, so update it with each new `version`.
@@ -53,27 +62,28 @@ The `# renovate:` comment above `version` lets Renovate open a PR for each new r
 
 ### Home Assistant config
 
-To keep the Home Assistant config in Git, set `home_assistant.config.enabled` to `true`. Then put the files in your project:
+To keep the Home Assistant config in Git, set `home.assistant.config.enabled` to `true`. Then put the files in your project:
 
 | Project file | ConfigMap | Mount | Value that changes the pattern |
 | --- | --- | --- | --- |
-| `home-assistant/configuration.yaml` | `home-assistant-config` | `/config/configuration.yaml` | `home_assistant.config.files` |
-| `home-assistant/packages/*.yaml` | `home-assistant-packages` | `/config/packages` | `home_assistant.config.package_files` |
+| `home-assistant/configuration.yaml` | `home-assistant-config` | `/config/configuration.yaml` | `home.assistant.config.files` |
+| `home-assistant/packages/*.yaml` | `home-assistant-packages` | `/config/packages` | `home.assistant.config.package_files` |
 
 `configuration.yaml` is required, and Home Assistant does not start without it. The packages are optional. Each pattern is relative to the project root, and the [ConfigMaps reference](https://github.com/windsorcli/cli/blob/main/docs/reference/configmaps.md) gives the rules for it.
 
 Home Assistant reads the values for `!secret` from the Secret `home-assistant-secrets` in the `home-assistant` namespace. Its key `secrets.yaml` mounts at `/config/secrets.yaml`, and Home Assistant does not start until the Secret exists. Do not put `secrets.yaml` in a folder that a pattern reads, because a ConfigMap is plaintext.
 
-To have Windsor create the Secret, set `home_assistant.config.secrets` to a map of secret name to value:
+To have Windsor create the Secret, set `home.assistant.config.secrets` to a map of secret name to value:
 
 ```yaml
-home_assistant:
-  config:
-    enabled: true
-    secrets:
-      latitude: ${secret("home", "location", "latitude")}
-      longitude: ${secret("home", "location", "longitude")}
-      elevation: "12"
+home:
+  assistant:
+    config:
+      enabled: true
+      secrets:
+        latitude: ${secret("home", "location", "latitude")}
+        longitude: ${secret("home", "location", "longitude")}
+        elevation: "12"
 ```
 
 Each value is a string, so quote a number. Home Assistant converts the string for `latitude`, `longitude` and `elevation`, and `elevation` MUST be a whole number.
@@ -86,7 +96,7 @@ Each mount is read-only, so changes from the UI to these files fail. The other f
 
 ### Zigbee2MQTT devices and groups
 
-To keep the Zigbee2MQTT device and group names in Git, set `zigbee2mqtt.config.enabled` to `true`. Then put `devices.yaml` and `groups.yaml` in the `zigbee2mqtt` folder of your project. To read them from another place, set `zigbee2mqtt.config.files` to a pattern such as `config/zigbee/*.yaml`. Windsor creates the ConfigMap `zigbee2mqtt-config` from the files. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing file counts as an empty map.
+To keep the Zigbee2MQTT device and group names in Git, set `home.zigbee2mqtt.config.enabled` to `true`. Then put `devices.yaml` and `groups.yaml` in the `zigbee2mqtt` folder of your project. To read them from another place, set `home.zigbee2mqtt.config.files` to a pattern such as `config/zigbee/*.yaml`. Windsor creates the ConfigMap `zigbee2mqtt-config` from the files. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing file counts as an empty map.
 
 Before each start, an init container merges the two files into `configuration.yaml` on the Zigbee2MQTT volume. For each IEEE address or group ID in your files, each key of your entry replaces the same key on the volume. Devices, groups and keys that only the volume has stay, such as a device that you paired after the last change. The merge does not change other keys, such as the network key, and it fails if a change to one of them would occur. Before it writes, it copies the last file to `configuration.yaml.windsor-backup`. On the first start the volume has no `configuration.yaml` yet, so your names apply from the next start.
 
@@ -169,14 +179,14 @@ This applies to a cluster where `home_assistant.enabled` already runs Zigbee2MQT
 
    | Old value | New value |
    | --- | --- |
-   | `home_assistant.enabled`, for Zigbee2MQTT | `zigbee2mqtt.enabled: true` |
-   | `home_assistant.zigbee2mqtt.gateway` | `zigbee2mqtt.gateway` |
-   | `home_assistant.zigbee2mqtt.auth_token` | `zigbee2mqtt.auth_token` |
-   | `home_assistant.zigbee2mqtt.config.enabled` | `zigbee2mqtt.config.enabled` |
-   | `home_assistant.zigbee2mqtt.config.files` | `zigbee2mqtt.config.files` |
-   | `home_assistant.storage_class`, for Zigbee2MQTT | `zigbee2mqtt.storage_class` |
-   | `home_assistant.secret_rotation` | `zigbee2mqtt.secret_rotation` |
-   | `home_assistant.secret_ttl_days` | `zigbee2mqtt.secret_ttl_days` |
+   | `home_assistant.enabled`, for Zigbee2MQTT | `home.zigbee2mqtt.enabled: true` |
+   | `home_assistant.zigbee2mqtt.gateway` | `home.zigbee2mqtt.gateway` |
+   | `home_assistant.zigbee2mqtt.auth_token` | `home.zigbee2mqtt.auth_token` |
+   | `home_assistant.zigbee2mqtt.config.enabled` | `home.zigbee2mqtt.config.enabled` |
+   | `home_assistant.zigbee2mqtt.config.files` | `home.zigbee2mqtt.config.files` |
+   | `home_assistant.storage_class`, for Zigbee2MQTT | `home.zigbee2mqtt.storage_class` |
+   | `home_assistant.secret_rotation` | `home.zigbee2mqtt.secret_rotation` |
+   | `home_assistant.secret_ttl_days` | `home.zigbee2mqtt.secret_ttl_days` |
 
    ```bash
    windsor apply
@@ -257,6 +267,6 @@ Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage
 | Frigate | `frigate` | `frigate-config` | `/config` | Event database | No |
 | Frigate | `frigate` | `frigate-media` | `/media/frigate` | Recordings, clips, and snapshots | No |
 
-tuya2mqtt has no volume. Its device list is in `tuya2mqtt.devices` in `values.yaml`.
+tuya2mqtt has no volume. Its device list is in `home.tuya2mqtt.devices` in `values.yaml`.
 
-lutron2mqtt has no volume. Its hub address and fingerprint are in `lutron2mqtt` in `values.yaml`, and the pairing files are in the `lutron2mqtt-pairing` Secret.
+lutron2mqtt has no volume. Its hub address and fingerprint are in `home.lutron2mqtt` in `values.yaml`, and the pairing files are in the `lutron2mqtt-pairing` Secret.

@@ -135,6 +135,20 @@ addon-database    → CloudNativePG
 - A facet must not assume another optional facet is applied — use `?? default` for safety
 - Avoid cross-facet `config` overrides unless you are explicitly extending a base value
 
+## The home layer
+
+The apps below the `home` schema key share one Flux layer, `home`. Flux applies it as `home-install` and `home-resources`. The CLI merges the `flux` entries that have the same name. Thus each facet of a home app MUST obey these rules:
+
+- Set `name: home`, `path: home`, and `dependsOn: [mqtt-install]`.
+- Put the manifests in `kustomize/home/install/<app>/` and `kustomize/home/resources/<app>/`. Start each component path with the app, such as `zigbee2mqtt/prometheus`. The base `kustomization.yaml` of each layer has no resources and no namespace.
+- Put the Namespace of the app in the install component of the app. Set `namespace` on each resource and on each patch target. A patch target with no namespace changes the objects of all apps in the layer.
+- Start each substitution name with the app, such as `tuya2mqtt_metrics_enabled`. When two facets set one name, the last facet wins.
+- Set `namespaces: [<app namespace>]` on each Secret and ConfigMap. Without it, Flux writes the object to each namespace of the layer.
+- Set `timeout: 10m` and `interval: 5m`. The last facet wins, so a different value changes the layer for all apps.
+- Use one resources variant with no `name` and no `when`. Two `when` values on one variant combine with AND.
+- Set no `wait` and no `healthChecks`. The layer keeps the default, `wait: true`.
+- Make the facet `when` false when `home` is absent, such as `home.<app>.enabled == true`.
+
 ## Kustomization naming
 
 Kustomization `name` values are the stable identifiers that `dependsOn` and facet tests reference. Use descriptive kebab-case names:

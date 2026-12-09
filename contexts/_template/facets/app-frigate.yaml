@@ -4,48 +4,47 @@ metadata:
   name: app-frigate
   description: Frigate camera recorder (opt-in)
 
-when: frigate.enabled == true
+when: home.frigate.enabled == true
 
 requires:
   - when: mqtt.enabled != true
-    message: frigate.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set frigate.enabled to false.
+    message: home.frigate.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home.frigate.enabled to false.
   - paths:
       - dns.private_domain
     message: Frigate publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
-  - when: (frigate.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
-    message: frigate.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove frigate.storage_class.
-  - when: (frigate.gateway ?? 'internal') == 'external' || (frigate.gateway ?? 'internal') == 'both'
-    message: frigate.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set frigate.gateway to internal, or remove it.
-  - when: (frigate.hostname ?? '') != '' && !(frigate.hostname endsWith ('.' + dns.private_domain))
-    message: frigate.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove frigate.hostname.
+  - when: (home.frigate.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+    message: home.frigate.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.frigate.storage_class.
+  - when: (home.frigate.gateway ?? 'internal') == 'external' || (home.frigate.gateway ?? 'internal') == 'both'
+    message: home.frigate.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.frigate.gateway to internal, or remove it.
+  - when: (home.frigate.hostname ?? '') != '' && !(home.frigate.hostname endsWith ('.' + dns.private_domain))
+    message: home.frigate.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove home.frigate.hostname.
 
 config:
   - name: frigate_gateway
-    value: "${frigate.gateway ?? 'internal'}"
+    value: "${home.frigate.gateway ?? 'internal'}"
 
 # Flux
 # =============================================================================
 # Core installs before home, so the csi, gateway, and devices layers exist when this applies.
 # Frigate needs devices.enabled and devices.gpu.drivers with intel in core.
 flux:
-  - name: frigate
-    path: frigate
+  - name: home
+    path: home
     dependsOn:
       - mqtt-install
     install:
       components:
         - frigate
-        - "${frigate.storage_class == 'single' ? 'storage/single' : ''}"
-        - "${frigate.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        - "${home.frigate.storage_class == 'single' ? 'frigate/storage/single' : ''}"
+        - "${home.frigate.storage_class == 'replicated' ? 'frigate/storage/replicated' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
-        frigate_config_size: ${frigate.config_size ?? '1Gi'}
-        frigate_media_size: ${frigate.media_size ?? '50Gi'}
-        frigate_node_selector: '${replace(toJSON(frigate.node_selector ?? {}), "\n", "")}'
+        frigate_config_size: ${home.frigate.config_size ?? '1Gi'}
+        frigate_media_size: ${home.frigate.media_size ?? '50Gi'}
+        frigate_node_selector: '${replace(toJSON(home.frigate.node_selector ?? {}), "\n", "")}'
     resources:
-      - name: routes
-        components:
-          - gateway
+      - components:
+          - frigate/gateway
         substitutions:
-          frigate_hostname: ${frigate.hostname ?? ('frigate.' + dns.private_domain)}
+          frigate_hostname: ${home.frigate.hostname ?? ('frigate.' + dns.private_domain)}
