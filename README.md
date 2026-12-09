@@ -262,7 +262,7 @@ kubectl -n frigate annotate pvc frigate-config frigate-media kustomize.toolkit.f
 
 **Rename a patch directory.** A project that patches an app with a directory named after an old Kustomization, such as `patches/zigbee2mqtt-install`, MUST rename the directory to `patches/home-install`. A patch target needs the `namespace` of its app, because `home-install` holds every app.
 
-**Check the Home Assistant secrets.** `home.assistant.config.secrets` makes Windsor create the Secret `home-assistant-secrets` and overwrite a Secret of that name. If you keep the Secret in `blueprint.yaml` or made it with `kubectl`, either move its values into `home.assistant.config.secrets` or leave the value unset.
+**Check the Home Assistant secrets.** `home.assistant.config.secrets` makes Windsor create the Secret `home-assistant-secrets` and overwrite a Secret of that name. If you made the Secret with `kubectl`, or declare it in `blueprint.yaml`, choose one source. To let Windsor own it, move the values into `home.assistant.config.secrets` and remove the entry from `blueprint.yaml`; with both set, the `secrets.yaml` key of the blueprint wins. To keep your own Secret, leave the value unset.
 
 ### MQTT bridge alerts
 
