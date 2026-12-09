@@ -1,5 +1,5 @@
 # home layer tests
-# The five home apps share one Flux layer. These cases check the rules that every app facet follows.
+# The six home apps share one Flux layer. These cases check the rules that every app facet follows.
 
 cases:
   - name: deploys no home layer when home is absent
@@ -34,6 +34,8 @@ cases:
         lutron2mqtt:
           enabled: false
         frigate:
+          enabled: false
+        automations:
           enabled: false
     exclude:
       flux:
@@ -76,6 +78,8 @@ cases:
         frigate:
           enabled: true
           storage_class: single
+        automations:
+          enabled: true
     expect:
       flux:
         - name: home
@@ -94,6 +98,10 @@ cases:
               - lutron2mqtt
               - frigate
               - frigate/storage/single
+              - automations
+              - zigbee2mqtt/automations
+              - tuya2mqtt/automations
+              - lutron2mqtt/automations
           resources:
             - components:
                 - home-assistant/gateway

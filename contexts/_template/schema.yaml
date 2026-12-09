@@ -229,6 +229,90 @@ properties:
             description: The three pairing files. They go to the lutron2mqtt-pairing Secret.
         additionalProperties: false
 
+      automations:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Run the automation runner. It runs each routine in its own pod with its own MQTT user. Needs mqtt.enabled.
+          files:
+            type: string
+            description: Glob in the project for the routine code. Unset uses automations/*.py. The facet puts the files in the ConfigMap automations-python, with one key for each file. A routine named pico-dimmer runs pico-dimmer.py. The code is not secret, and a routine can read the code of the others.
+          routines:
+            type: array
+            maxItems: 32
+            description: One routine for each item. Each name MUST be unique.
+            items:
+              type: object
+              properties:
+                name:
+                  type: string
+                  pattern: ^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$
+                  description: Routine name. It sets the entry file <name>.py, the Deployment automation-<name>, and the MQTT user automations-<name>.
+                runtime:
+                  type: string
+                  enum:
+                    - python
+                  default: python
+                  description: Runtime of the routine. python is the only runtime.
+                connections:
+                  type: object
+                  properties:
+                    mqtt:
+                      type: object
+                      properties:
+                        subscribe:
+                          type: array
+                          maxItems: 64
+                          items:
+                            type: string
+                            minLength: 1
+                            maxLength: 1024
+                          description: Topic filters that the routine reads. A filter on a bridge needs the grant that the bridge facet adds. A filter MUST NOT start with $ or cover every topic.
+                        publish:
+                          type: array
+                          maxItems: 63
+                          items:
+                            type: string
+                            minLength: 1
+                            maxLength: 1024
+                          description: Topic filters that the routine writes. The routine can always write below automations-<name>/.
+                        rotation:
+                          type: string
+                          description: Change this string to get a new MQTT password for the routine.
+                      additionalProperties: false
+                  additionalProperties: false
+                resources:
+                  type: object
+                  properties:
+                    requests:
+                      type: object
+                      properties:
+                        cpu:
+                          type: string
+                          pattern: ^([0-9]+m|[0-9]+(\.[0-9]+)?)$
+                        memory:
+                          type: string
+                          pattern: ^[0-9]+(\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$
+                      additionalProperties: false
+                    limits:
+                      type: object
+                      properties:
+                        cpu:
+                          type: string
+                          pattern: ^([0-9]+m|[0-9]+(\.[0-9]+)?)$
+                        memory:
+                          type: string
+                          pattern: ^[0-9]+(\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$
+                      additionalProperties: false
+                  additionalProperties: false
+                  description: CPU and memory of the routine pod. Each field that you set replaces the default of the chart, 10m and 48Mi requests with a 128Mi memory limit. If you raise requests.memory above 128Mi, also set limits.memory.
+              required:
+                - name
+              additionalProperties: false
+        additionalProperties: false
+
       frigate:
         type: object
         properties:

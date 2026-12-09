@@ -1,0 +1,37 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: app-automations
+  description: Automation runner that runs each routine in its own pod with its own MQTT user (opt-in)
+
+when: home.automations.enabled == true
+
+requires:
+  - when: mqtt.enabled != true
+    message: home.automations.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home.automations.enabled to false.
+  - when: "len(home.automations.routines ?? []) != len(uniq(map(home.automations.routines ?? [], #.name)))"
+    message: home.automations.routines has two routines with the same name. Give each routine its own name.
+
+# Flux
+# =============================================================================
+flux:
+  - name: home
+    path: home
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - automations
+      timeout: 10m
+      interval: 5m
+      substitutions:
+        automations_routines: '${replace(toJSON(home.automations.routines ?? []), "\n", "")}'
+
+  # Routine code, from files in the user's project.
+  - name: home
+    when: len(home.automations.routines ?? []) > 0
+    configMaps:
+      automations-python:
+        namespaces: [automations]
+        files:
+          - "${home.automations.files ?? 'automations/*.py'}"

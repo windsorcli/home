@@ -16,11 +16,12 @@ Each app is off until you turn it on in `values.yaml`.
 | `app-zigbee2mqtt` | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | `home.zigbee2mqtt` |
 | `app-tuya2mqtt` | [tuya2mqtt](https://github.com/windsorcli/tuya2mqtt) | `home.tuya2mqtt` |
 | `app-lutron2mqtt` | [lutron2mqtt](https://github.com/windsorcli/lutron2mqtt) | `home.lutron2mqtt` |
+| `app-automations` | [Automation runner](https://github.com/windsorcli/mqtt-automation) | `home.automations` |
 | `app-jellyfin` | [Jellyfin](https://jellyfin.org) | `jellyfin` |
 | `app-immich` | [Immich](https://immich.app) | `immich` |
 | `app-frigate` | [Frigate](https://frigate.video) | `home.frigate` |
 
-Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Frigate use the MQTT broker of Core, which is off by default. Turn it on, and add the `homeassistant` topic root that Home Assistant discovery uses:
+Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt, Frigate and the automation runner use the MQTT broker of Core, which is off by default. Turn it on, and add the `homeassistant` topic root that Home Assistant discovery uses:
 
 ```yaml
 mqtt:
@@ -35,11 +36,50 @@ To give Home Assistant another host name, such as the bare private domain, set `
 
 ### The home layer
 
-Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Frigate deploy in one Flux layer, `home`. Flux applies the workloads with the Kustomization `home-install` and the routes with `home-resources`. Each app keeps its own namespace.
+Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt, Frigate and the automation runner deploy in one Flux layer, `home`. Flux applies the workloads with the Kustomization `home-install` and the routes with `home-resources`. Each app keeps its own namespace.
 
 `home-install` waits until each enabled app is ready. Thus one app that is not ready holds `home-install` not Ready. Then `home-resources` waits, and no app gets a new route. For example, a Zigbee2MQTT pod with no Zigbee dongle on its node, or a Frigate pod with no video device, holds the layer. The pod of that app is Pending or not Ready in the namespace of the app, so `kubectl get pods -n <namespace>` shows which app it is.
 
 The apps share one timeout of 10 minutes. A manifest that the API server rejects stops the apply of all apps in the layer.
+
+### Automations
+
+The automation runner runs each routine in its own pod, with its own MQTT user. Turn it on and list the routines in `values.yaml`:
+
+```yaml
+mqtt:
+  enabled: true
+home:
+  automations:
+    enabled: true
+    routines:
+      - name: pico-dimmer
+        connections:
+          mqtt:
+            subscribe:
+              - lutron2mqtt/+/+/action
+            publish:
+              - zigbee2mqtt/hall_light/set
+        resources:
+          limits:
+            memory: 256Mi
+```
+
+Put the Python code of the routines in `automations/*.py` in the project. The facet copies the files into the ConfigMap `automations-python` in the namespace `automations`. To read the files from another place, set `home.automations.files` to a glob. Do not put secrets in these files, because the ConfigMap is not encrypted.
+
+Each routine has these keys:
+
+- `name` is a DNS label of up to 32 characters. Each name MUST be unique. The facet fails composition when two routines share a name.
+- `runtime` is `python`, the only runtime.
+- `connections.mqtt.subscribe` and `connections.mqtt.publish` list the topic filters that the routine may read and write. The chart makes one `MQTTUser` for each routine from these lists.
+- `connections.mqtt.rotation` sets how often the broker credentials of the routine rotate.
+- `resources` sets the CPU and memory requests and limits of the pod.
+
+You can set up to 32 routines. The facet fails composition when `mqtt.enabled` is not `true`.
+
+When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and lutron2mqtt) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
+
+The runner has no `home-assistant` connection yet.
 
 ### Home Assistant custom integrations
 

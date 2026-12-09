@@ -46,6 +46,7 @@ flux:
     install:
       components:
         - zigbee2mqtt
+        - "${(home.automations.enabled ?? false) == true ? 'zigbee2mqtt/automations' : ''}"
         - "${(telemetry.metrics.enabled ?? true) == true ? 'zigbee2mqtt/prometheus' : ''}"
         - "${home.zigbee2mqtt.config.enabled == true ? 'zigbee2mqtt/config' : ''}"
         - "${home.zigbee2mqtt.storage_class == 'single' ? 'zigbee2mqtt/storage/single' : ''}"
