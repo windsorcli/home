@@ -28,6 +28,17 @@ requires:
 config:
   - name: immich_gateway
     value: "${immich.gateway ?? 'internal'}"
+  # Core's hosted Keycloak registers this client and writes Secret immich-oidc.
+  - name: identity
+    when: immich.oidc.enabled == true
+    value:
+      clients:
+        immich:
+          namespace: immich
+          redirect_uris:
+            - "https://${immich.hostname ?? ('immich.' + dns.private_domain)}${workstation.runtime == 'docker-desktop' ? ':8443' : ''}/auth/login"
+            - "https://${immich.hostname ?? ('immich.' + dns.private_domain)}${workstation.runtime == 'docker-desktop' ? ':8443' : ''}/user-settings"
+            - app.immich:///oauth-callback
 
 # Flux
 # =============================================================================
@@ -42,6 +53,7 @@ flux:
         - "${immich.storage_class == 'single' ? 'storage/single' : ''}"
         - "${immich.storage_class == 'replicated' ? 'storage/replicated' : ''}"
         - "${immich.oidc.enabled == true ? 'oidc' : ''}"
+        - "${immich.oidc.enabled == true && (identity.driver ?? 'keycloak') == 'keycloak' ? 'oidc/keycloak' : ''}"
       timeout: 15m
       interval: 5m
       substitutions:
@@ -49,30 +61,13 @@ flux:
         immich_model_cache_size: ${immich.model_cache_size ?? '5Gi'}
         immich_database_size: ${immich.database_size ?? '5Gi'}
         immich_node_selector: '${replace(toJSON(immich.node_selector ?? {}), "\n", "")}'
-        immich_oidc_issuer: ${identity_client.issuer ?? ''}
+        immich_oidc_issuer: ${identity_provider.issuer ?? ''}
     resources:
       - name: routes
         components:
           - gateway
         substitutions:
           immich_hostname: ${immich.hostname ?? ('immich.' + dns.private_domain)}
-
-  # The client registration runs without dependsOn: the immich pod waits for its Secret.
-  - name: immich-oidc-client
-    when: immich.oidc.enabled == true && (identity.driver ?? 'keycloak') == 'keycloak'
-    path: oidc-client
-    install:
-      components:
-        - keycloak
-      timeout: 10m
-      interval: 1m
-      substitutions:
-        oidc_client_id: immich
-        oidc_client_namespace: immich
-        oidc_client_realm: ${identity_client.realm}
-        oidc_client_secret_name: immich-oidc
-        oidc_client_redirect_uris: https://${immich.hostname ?? ('immich.' + dns.private_domain)}/auth/login,https://${immich.hostname ?? ('immich.' + dns.private_domain)}/user-settings,app.immich:///oauth-callback
-        keycloak_admin_secret: ${identity_client.keycloak_admin_secret}
 
   # The client secret of the external provider.
   - name: immich

@@ -323,7 +323,7 @@ cases:
         storage_class: replicated
     expectError: true
 
-  - name: adds the oidc component and the client registration with the keycloak driver
+  - name: declares the realm client and grants its Secret with the keycloak driver
     values:
       platform: docker
       database:
@@ -349,23 +349,17 @@ cases:
             components:
               - immich
               - oidc
+              - oidc/keycloak
             substitutions:
               immich_oidc_issuer: https://keycloak.home.example.com/realms/platform
-        - name: immich-oidc-client
-          path: oidc-client
-          install:
-            components:
-              - keycloak
-            interval: 1m
-            substitutions:
-              oidc_client_id: immich
-              oidc_client_namespace: immich
-              oidc_client_realm: platform
-              oidc_client_secret_name: immich-oidc
-              oidc_client_redirect_uris: https://immich.home.example.com/auth/login,https://immich.home.example.com/user-settings,app.immich:///oauth-callback
-              keycloak_admin_secret: keycloak-initial-admin
+        - name: identity
+          resources:
+            - components:
+                - keycloak/realm
+              substitutions:
+                keycloak_clients: '{"immich":{"namespace":"immich","redirect_uris":["https://immich.home.example.com/auth/login","https://immich.home.example.com/user-settings","app.immich:///oauth-callback"]}}'
 
-  - name: registers the redirect URIs under an immich.hostname override
+  - name: follows immich.hostname, identity.keycloak.hostname, and the realm
     values:
       platform: docker
       database:
@@ -380,6 +374,9 @@ cases:
         private_domain: home.example.com
       identity:
         enabled: true
+        keycloak:
+          hostname: https://sso.home.example.com
+          realm: house
       immich:
         enabled: true
         hostname: photos.home.example.com
@@ -387,12 +384,48 @@ cases:
           enabled: true
     expect:
       flux:
-        - name: immich-oidc-client
+        - name: immich
           install:
             substitutions:
-              oidc_client_redirect_uris: https://photos.home.example.com/auth/login,https://photos.home.example.com/user-settings,app.immich:///oauth-callback
+              immich_oidc_issuer: https://sso.home.example.com/realms/house
+        - name: identity
+          resources:
+            - components:
+                - keycloak/realm
+              substitutions:
+                keycloak_clients: '{"immich":{"namespace":"immich","redirect_uris":["https://photos.home.example.com/auth/login","https://photos.home.example.com/user-settings","app.immich:///oauth-callback"]}}'
 
-  - name: writes the client secret and skips the registration with the oidc driver
+  - name: adds the gateway port to the redirect URIs on docker-desktop
+    values:
+      platform: docker
+      database:
+        postgres:
+          enabled: true
+      telemetry:
+        metrics:
+          enabled: false
+        logs:
+          enabled: false
+      dns:
+        private_domain: home.example.com
+      workstation:
+        runtime: docker-desktop
+      identity:
+        enabled: true
+      immich:
+        enabled: true
+        oidc:
+          enabled: true
+    expect:
+      flux:
+        - name: identity
+          resources:
+            - components:
+                - keycloak/realm
+              substitutions:
+                keycloak_clients: '{"immich":{"namespace":"immich","redirect_uris":["https://immich.home.example.com:8443/auth/login","https://immich.home.example.com:8443/user-settings","app.immich:///oauth-callback"]}}'
+
+  - name: writes the client secret and grants no Role with the oidc driver
     values:
       dns:
         private_domain: home.example.com
@@ -421,7 +454,10 @@ cases:
                 client-secret: ${immich.oidc.client_secret}
     exclude:
       flux:
-        - name: immich-oidc-client
+        - name: immich
+          install:
+            components:
+              - oidc/keycloak
 
   - name: omits the oidc parts when immich.oidc is off
     values:
@@ -442,7 +478,11 @@ cases:
         enabled: true
     exclude:
       flux:
-        - name: immich-oidc-client
+        - name: immich
+          install:
+            components:
+              - oidc
+              - oidc/keycloak
 
   - name: fails when immich.oidc.enabled is true and identity is off
     values:
