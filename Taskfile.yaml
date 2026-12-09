@@ -13,12 +13,19 @@ tasks:
     cmds:
       - task: test:blueprint
       - task: test:zigbee2mqtt-merge
+      - task: test:prometheus-rules
 
   test:blueprint:
     desc: Run Windsor blueprint tests
     silent: true
     cmds:
       - windsor test
+
+  test:prometheus-rules:
+    desc: Test the PrometheusRule alerts with promtool
+    silent: true
+    cmds:
+      - scripts/test-prometheus-rules.sh
 
   test:zigbee2mqtt-merge:
     desc: Run the Zigbee2MQTT merge script tests in the Zigbee2MQTT image

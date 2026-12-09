@@ -1,0 +1,22 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: zigbee2mqtt-alerts
+  namespace: zigbee2mqtt
+  labels:
+    app.kubernetes.io/name: zigbee2mqtt
+spec:
+  groups:
+    - name: zigbee2mqtt.rules
+      rules:
+        - alert: Zigbee2mqttDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="zigbee2mqtt",deployment="zigbee2mqtt"} < 1
+            or absent(kube_deployment_status_replicas_available{namespace="zigbee2mqtt",deployment="zigbee2mqtt"})
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Zigbee2MQTT down
+            description: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has had no available replica for 5 minutes."

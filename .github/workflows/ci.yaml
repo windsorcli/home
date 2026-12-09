@@ -75,7 +75,7 @@ jobs:
       - name: Setup tools
         uses: windsorcli/core/.github/actions/setup-tools@main
         with:
-          tools: terraform,task,yq
+          tools: terraform,task,yq,promtool
 
       - name: Install Windsor CLI
         uses: windsorcli/action@main

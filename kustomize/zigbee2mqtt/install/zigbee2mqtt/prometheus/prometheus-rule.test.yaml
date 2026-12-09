@@ -1,0 +1,54 @@
+---
+rule_files:
+  - .rendered-rule.yml
+
+evaluation_interval: 1m
+
+tests:
+  # No available replica
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="zigbee2mqtt",deployment="zigbee2mqtt"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: Zigbee2mqttDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: Zigbee2mqttDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: zigbee2mqtt
+              deployment: zigbee2mqtt
+            exp_annotations:
+              summary: Zigbee2MQTT down
+              description: Deployment zigbee2mqtt/zigbee2mqtt has had no available replica for 5 minutes.
+
+  # Series absent
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: Zigbee2mqttDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: Zigbee2mqttDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: zigbee2mqtt
+              deployment: zigbee2mqtt
+            exp_annotations:
+              summary: Zigbee2MQTT down
+              description: Deployment zigbee2mqtt/zigbee2mqtt has had no available replica for 5 minutes.
+
+  # One available replica
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="zigbee2mqtt",deployment="zigbee2mqtt"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: Zigbee2mqttDown
+        exp_alerts: []

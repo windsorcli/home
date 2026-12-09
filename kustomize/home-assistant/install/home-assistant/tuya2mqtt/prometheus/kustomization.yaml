@@ -4,6 +4,7 @@ resources:
   - service.yaml
   - servicemonitor.yaml
   - network-policy.yaml
+  - prometheus-rule.yaml
 patches:
   - target:
       kind: Deployment
