@@ -24,7 +24,7 @@ tasks:
     desc: Run the Zigbee2MQTT merge script tests in the Zigbee2MQTT image
     silent: true
     vars:
-      DIR: kustomize/home-assistant/install/home-assistant/zigbee2mqtt/config
+      DIR: kustomize/zigbee2mqtt/install/zigbee2mqtt/config
     cmds:
       - |
         image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)

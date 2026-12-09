@@ -84,32 +84,6 @@ properties:
       secret_rotation:
         type: string
         description: Any new value regenerates every generated secret at the next apply.
-      zigbee2mqtt:
-        type: object
-        properties:
-          gateway:
-            type: string
-            enum:
-              - internal
-              - external
-              - both
-            description: Gateway that carries the Zigbee2MQTT route. Unset reads home_assistant.gateway. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
-          auth_token:
-            type: string
-            sensitive: true
-            description: Token for the Zigbee2MQTT web UI, stored in the zigbee2mqtt-frontend Secret. Generated when unset.
-          config:
-            type: object
-            properties:
-              enabled:
-                type: boolean
-                default: false
-                description: Merge your devices.yaml and groups.yaml into configuration.yaml on the Zigbee2MQTT volume before each start. Windsor creates the ConfigMap zigbee2mqtt-config from files in your project. A missing file counts as empty. Each key of an entry replaces the same key on the volume, and devices, groups and keys that only the volume has stay. The merge refuses to change any other key, such as the network key.
-              files:
-                type: string
-                description: Pattern for devices.yaml and groups.yaml, relative to the project root. Unset reads zigbee2mqtt/*.yaml.
-            additionalProperties: false
-        additionalProperties: false
       tuya2mqtt:
         type: object
         properties:
@@ -202,6 +176,51 @@ properties:
           - single
           - replicated
         description: StorageClass for each Home Assistant volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+    additionalProperties: false
+
+  zigbee2mqtt:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+        default: false
+        description: Deploy Zigbee2MQTT. Needs mqtt.enabled, homeassistant in mqtt.shared_roots, and a devices.serial.zigbee key.
+      gateway:
+        type: string
+        enum:
+          - internal
+          - external
+          - both
+        description: Gateway that carries the Zigbee2MQTT route. Unset is internal. external and both fail composition in home v0.1.0.
+      auth_token:
+        type: string
+        sensitive: true
+        description: Token for the Zigbee2MQTT web UI, stored in the zigbee2mqtt-frontend Secret. Generated when unset.
+      config:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Merge your devices.yaml and groups.yaml into configuration.yaml on the Zigbee2MQTT volume before each start. Windsor creates the ConfigMap zigbee2mqtt-config from files in your project. A missing file counts as empty. Each key of an entry replaces the same key on the volume, and devices, groups and keys that only the volume has stay. The merge refuses to change any other key, such as the network key.
+          files:
+            type: string
+            description: Pattern for devices.yaml and groups.yaml, relative to the project root. Unset reads zigbee2mqtt/*.yaml.
+        additionalProperties: false
+      storage_class:
+        type: string
+        enum:
+          - single
+          - replicated
+        description: StorageClass for the Zigbee2MQTT volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+      secret_ttl_days:
+        type: integer
+        minimum: 0
+        default: 0
+        description: Days before the generated token regenerates. 0 never expires it. Restart Zigbee2MQTT after it changes.
+      secret_rotation:
+        type: string
+        description: Any new value regenerates the generated token at the next apply.
     additionalProperties: false
 
   jellyfin:

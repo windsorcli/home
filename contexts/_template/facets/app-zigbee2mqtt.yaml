@@ -1,0 +1,81 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: app-zigbee2mqtt
+  description: Zigbee2MQTT bridge from a Zigbee adapter to the MQTT broker (opt-in)
+
+when: zigbee2mqtt.enabled == true
+
+requires:
+  - when: mqtt.enabled != true
+    message: zigbee2mqtt.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set zigbee2mqtt.enabled to false.
+  - when: mqtt.enabled == true && !('homeassistant' in (mqtt.shared_roots ?? []))
+    message: Zigbee2MQTT discovery needs the homeassistant topic root. Add homeassistant to mqtt.shared_roots.
+  - paths:
+      - dns.private_domain
+    message: Zigbee2MQTT publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
+  - when: (zigbee2mqtt.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+    message: zigbee2mqtt.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove zigbee2mqtt.storage_class.
+  - when: (zigbee2mqtt.gateway ?? 'internal') == 'external' || (zigbee2mqtt.gateway ?? 'internal') == 'both'
+    message: zigbee2mqtt.gateway is external or both, but home v0.1.0 has no external gateway. Set zigbee2mqtt.gateway to internal, or remove it.
+
+config:
+  - name: zigbee2mqtt_gateway
+    value: "${zigbee2mqtt.gateway ?? 'internal'}"
+
+# Terraform
+# =============================================================================
+terraform:
+  # Generates the web UI token unless set by zigbee2mqtt.auth_token.
+  - name: zigbee2mqtt-auth-token
+    path: generated-secret
+    when: (zigbee2mqtt.auth_token ?? '') == ''
+    inputs:
+      rotation: "${zigbee2mqtt.secret_rotation ?? ''}"
+      ttl_days: ${zigbee2mqtt.secret_ttl_days ?? 0}
+
+# Flux
+# =============================================================================
+# Core installs before home, so the csi and gateway layers exist when these apply.
+# Zigbee2MQTT needs devices.enabled and a devices.serial.zigbee key in core.
+flux:
+  - name: zigbee2mqtt
+    path: zigbee2mqtt
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - zigbee2mqtt
+        - "${zigbee2mqtt.config.enabled == true ? 'zigbee2mqtt/config' : ''}"
+        - "${zigbee2mqtt.storage_class == 'single' ? 'storage/single' : ''}"
+        - "${zigbee2mqtt.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+      timeout: 10m
+      interval: 5m
+    resources:
+      - name: routes
+        components:
+          - gateway
+        substitutions:
+          zigbee2mqtt_domain: ${dns.private_domain}
+
+  # Devices and groups, from files in the user's project.
+  - name: zigbee2mqtt
+    when: zigbee2mqtt.config.enabled == true
+    configMaps:
+      zigbee2mqtt-config:
+        files:
+          - "${zigbee2mqtt.config.files ?? 'zigbee2mqtt/*.yaml'}"
+
+  # Web UI token, from the user's value or the generated one.
+  - name: zigbee2mqtt
+    when: (zigbee2mqtt.auth_token ?? '') != ''
+    secrets:
+      zigbee2mqtt-frontend:
+        data:
+          auth-token: ${zigbee2mqtt.auth_token}
+  - name: zigbee2mqtt
+    when: (zigbee2mqtt.auth_token ?? '') == ''
+    secrets:
+      zigbee2mqtt-frontend:
+        data:
+          auth-token: ${terraform_output('zigbee2mqtt-auth-token', 'value')}
