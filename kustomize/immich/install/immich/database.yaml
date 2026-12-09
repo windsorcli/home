@@ -12,7 +12,7 @@ spec:
     shared_preload_libraries:
       - vchord.so
   affinity:
-    nodeSelector: ${immich_node_selector:={}}
+    nodeSelector: ${immich_node_selector}
   storage:
     size: ${immich_database_size:=5Gi}
   resources:
