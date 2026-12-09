@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-home-assistant
-  description: Home Assistant, Zigbee2MQTT, tuya2mqtt (opt-in), and lutron2mqtt (opt-in)
+  description: Home Assistant, tuya2mqtt (opt-in), and lutron2mqtt (opt-in)
 
 when: home_assistant.enabled == true
 
@@ -18,8 +18,6 @@ requires:
     message: home_assistant.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home_assistant.storage_class.
   - when: (home_assistant.gateway ?? 'internal') == 'external' || (home_assistant.gateway ?? 'internal') == 'both'
     message: home_assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.gateway to internal, or remove it.
-  - when: (home_assistant.zigbee2mqtt.gateway ?? 'internal') == 'external' || (home_assistant.zigbee2mqtt.gateway ?? 'internal') == 'both'
-    message: home_assistant.zigbee2mqtt.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home_assistant.zigbee2mqtt.gateway to internal, or remove it.
   - when: home_assistant.tuya2mqtt.enabled == true && len(home_assistant.tuya2mqtt.devices ?? []) == 0
     message: home_assistant.tuya2mqtt.enabled is true, but home_assistant.tuya2mqtt.devices is empty. Add at least one device, or set enabled to false.
   - when: home_assistant.lutron2mqtt.enabled == true
@@ -40,25 +38,10 @@ requires:
 config:
   - name: home_assistant_gateway
     value: "${home_assistant.gateway ?? 'internal'}"
-  - name: zigbee2mqtt_gateway
-    value: "${home_assistant.zigbee2mqtt.gateway ?? home_assistant.gateway ?? 'internal'}"
-
-# Terraform
-# =============================================================================
-# One generated secret for each value the user leaves unset.
-terraform:
-  # Generates the Zigbee2MQTT frontend token unless set by home_assistant.zigbee2mqtt.auth_token.
-  - name: zigbee2mqtt-auth-token
-    path: generated-secret
-    when: (home_assistant.zigbee2mqtt.auth_token ?? '') == ''
-    inputs:
-      rotation: "${home_assistant.secret_rotation ?? ''}"
-      ttl_days: ${home_assistant.secret_ttl_days ?? 0}
 
 # Flux
 # =============================================================================
 # Core installs before home, so the csi and gateway layers exist when these apply.
-# Zigbee2MQTT needs devices.enabled and a devices.serial.zigbee key in core.
 flux:
   - name: home-assistant
     path: home-assistant
@@ -67,7 +50,6 @@ flux:
     install:
       components:
         - home-assistant
-        - home-assistant/zigbee2mqtt
         - "${home_assistant.tuya2mqtt.enabled == true ? 'home-assistant/tuya2mqtt' : ''}"
         - "${home_assistant.tuya2mqtt.enabled == true && (telemetry.metrics.enabled ?? true) == true ? 'home-assistant/tuya2mqtt/prometheus' : ''}"
         - "${home_assistant.lutron2mqtt.enabled == true ? 'home-assistant/lutron2mqtt' : ''}"
@@ -76,7 +58,6 @@ flux:
         - "${home_assistant.storage_class == 'replicated' ? 'storage/replicated' : ''}"
         - "${len(home_assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
         - "${home_assistant.config.enabled == true ? 'home-assistant/config' : ''}"
-        - "${home_assistant.zigbee2mqtt.config.enabled == true ? 'home-assistant/zigbee2mqtt/config' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
@@ -107,27 +88,8 @@ flux:
       home-assistant-packages:
         files:
           - "${home_assistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
-  # Zigbee2MQTT devices and groups.
-  - name: home-assistant
-    when: home_assistant.zigbee2mqtt.config.enabled == true
-    configMaps:
-      zigbee2mqtt-config:
-        files:
-          - "${home_assistant.zigbee2mqtt.config.files ?? 'zigbee2mqtt/*.yaml'}"
 
-  # Secrets, from the user's value or the generated one.
-  - name: home-assistant
-    when: (home_assistant.zigbee2mqtt.auth_token ?? '') != ''
-    secrets:
-      zigbee2mqtt-frontend:
-        data:
-          auth-token: ${home_assistant.zigbee2mqtt.auth_token}
-  - name: home-assistant
-    when: (home_assistant.zigbee2mqtt.auth_token ?? '') == ''
-    secrets:
-      zigbee2mqtt-frontend:
-        data:
-          auth-token: ${terraform_output('zigbee2mqtt-auth-token', 'value')}
+  # Secrets, from the user's values.
   # Declared only when set, so a Secret that the user provides stays.
   - name: home-assistant
     when: home_assistant.config.enabled == true && home_assistant.config.secrets != nil
