@@ -128,6 +128,13 @@ flux:
       zigbee2mqtt-frontend:
         data:
           auth-token: ${terraform_output('zigbee2mqtt-auth-token', 'value')}
+  # Declared only when set, so a Secret that the user provides stays.
+  - name: home-assistant
+    when: home_assistant.config.enabled == true && home_assistant.config.secrets != nil
+    secrets:
+      home-assistant-secrets:
+        data:
+          secrets.yaml: ${toJSON(home_assistant.config.secrets)}
   - name: home-assistant
     when: home_assistant.tuya2mqtt.enabled == true
     secrets:

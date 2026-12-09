@@ -59,9 +59,27 @@ To keep the Home Assistant config in Git, set `home_assistant.config.enabled` to
 
 `configuration.yaml` is required, and Home Assistant does not start without it. The packages are optional. Each pattern is relative to the project root, and the [ConfigMaps reference](https://github.com/windsorcli/cli/blob/main/docs/reference/configmaps.md) gives the rules for it.
 
-You MUST also create the Secret `home-assistant-secrets`, with the key `secrets.yaml`, in the `home-assistant` namespace. Do not put `secrets.yaml` in a folder that a pattern reads, because a ConfigMap is plaintext. Home Assistant does not start until the Secret exists. It mounts at `/config/secrets.yaml`.
+Home Assistant reads the values for `!secret` from the Secret `home-assistant-secrets` in the `home-assistant` namespace. Its key `secrets.yaml` mounts at `/config/secrets.yaml`, and Home Assistant does not start until the Secret exists. Do not put `secrets.yaml` in a folder that a pattern reads, because a ConfigMap is plaintext.
 
-Each mount is read-only, so changes from the UI to these files fail. The other files on the volume, such as `.storage`, stay. After you change a file, run `windsor apply`. Windsor updates the ConfigMap and restarts Home Assistant.
+To have Windsor create the Secret, set `home_assistant.config.secrets` to a map of secret name to value:
+
+```yaml
+home_assistant:
+  config:
+    enabled: true
+    secrets:
+      latitude: ${secret("home", "location", "latitude")}
+      longitude: ${secret("home", "location", "longitude")}
+      elevation: "12"
+```
+
+Each value is a string, so quote a number. Home Assistant converts the string for `latitude`, `longitude` and `elevation`, and `elevation` MUST be a whole number.
+
+When the value is set, Windsor overwrites a Secret of that name, including one that you made with `kubectl`. If your `blueprint.yaml` declares the same Secret, its `secrets.yaml` key wins. After you remove the value, `windsor apply --prune` or `windsor upgrade` deletes the Secret that Windsor made.
+
+When the value is unset, you MUST provide the Secret yourself, with `kubectl` or in your `blueprint.yaml`.
+
+Each mount is read-only, so changes from the UI to these files fail. The other files on the volume, such as `.storage`, stay. After you change a file or a secret value, run `windsor apply`. Windsor updates the ConfigMap or Secret and restarts Home Assistant.
 
 ### Zigbee2MQTT devices and groups
 
