@@ -18,6 +18,8 @@ requires:
     message: home.assistant.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.assistant.storage_class.
   - when: (home.assistant.gateway ?? 'internal') == 'external' || (home.assistant.gateway ?? 'internal') == 'both'
     message: home.assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.assistant.gateway to internal, or remove it.
+  - when: home.assistant.database.enabled == true && database.postgres.enabled != true
+    message: home.assistant.database.enabled is true, but database.postgres.enabled is off, so core runs no CloudNativePG operator. Set database.postgres.enabled to true, or set home.assistant.database.enabled to false.
   - when: >-
       (home.assistant.domain ?? '') != '' && home.assistant.domain != dns.private_domain &&
       !(hasSuffix(home.assistant.domain, '.' + dns.private_domain) &&
@@ -31,7 +33,8 @@ config:
 
 # Flux
 # =============================================================================
-# Core installs before home, so the csi and gateway layers exist when these apply.
+# Core installs before home, so the csi, gateway, and database layers exist when these apply.
+# The recorder database needs database.postgres.enabled in core for the CloudNativePG operator.
 flux:
   - name: home
     path: home
@@ -44,12 +47,17 @@ flux:
         - "${home.assistant.storage_class == 'replicated' ? 'home-assistant/storage/replicated' : ''}"
         - "${len(home.assistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
         - "${home.assistant.config.enabled == true ? 'home-assistant/config' : ''}"
+        - "${(home.assistant.database.enabled ?? (database.postgres.enabled == true)) ? 'home-assistant/database' : ''}"
+        - "${(home.assistant.database.enabled ?? (database.postgres.enabled == true)) && home.assistant.config.enabled != true ? 'home-assistant/database/managed-config' : ''}"
         - "${(home.automations.enabled ?? false) == true ? 'home-assistant/automations' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
         home_assistant_trusted_proxies: ${join(home.assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
         home_assistant_custom_components: "${join(map(home.assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
+        home_assistant_size: ${home.assistant.size ?? '5Gi'}
+        home_assistant_database_size: ${home.assistant.database.size ?? '10Gi'}
+        home_assistant_database_instances: "${(topology ?? 'single-node') == 'ha' ? 3 : 1}"
         home_assistant_runner_access: ${home.automations.home_assistant.access ?? 'control'}
     resources:
       - components:

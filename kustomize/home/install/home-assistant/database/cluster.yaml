@@ -1,0 +1,27 @@
+# CNPG creates the home-assistant-db-app Secret and the home-assistant-db-rw Service.
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: home-assistant-db
+  namespace: home-assistant
+spec:
+  instances: ${home_assistant_database_instances:=1}
+  # CNPG replicates the data, so the volumes stay on single.
+  storage:
+    size: ${home_assistant_database_size:=10Gi}
+    storageClass: single
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: preferred
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  bootstrap:
+    initdb:
+      database: homeassistant
+      owner: homeassistant
