@@ -55,6 +55,8 @@ flux:
       substitutions:
         home_assistant_trusted_proxies: ${join(home.assistant.trusted_proxies ?? ['10.244.0.0/16'], ', ')}
         home_assistant_custom_components: "${join(map(home.assistant.custom_components ?? [], #.repo + '@' + #.version + ((#.sha256 ?? '') != '' ? '#' + #.sha256 : '')), ' ')}"
+        home_assistant_size: ${home.assistant.size ?? '5Gi'}
+        home_assistant_database_size: ${home.assistant.database.size ?? '10Gi'}
         home_assistant_database_instances: "${(topology ?? 'single-node') == 'ha' ? 3 : 1}"
         home_assistant_runner_access: ${home.automations.home_assistant.access ?? 'control'}
     resources:

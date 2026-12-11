@@ -86,6 +86,10 @@ properties:
               enabled:
                 type: boolean
                 description: Run the recorder on a CloudNativePG Cluster, home-assistant-db. Unset follows database.postgres.enabled. Set false to keep SQLite. The cluster has 3 instances when topology is ha, otherwise 1. With home.assistant.config.enabled, your configuration.yaml MUST set recorder db_url to !env_var HOME_ASSISTANT_DB_URL.
+              size:
+                type: string
+                pattern: ^[0-9]+(Mi|Gi|Ti)$
+                description: Volume size of each database instance, as a Kubernetes quantity. Unset uses 10Gi. You can raise it later if the StorageClass allows expansion.
             additionalProperties: false
           secret_ttl_days:
             type: integer
@@ -95,6 +99,10 @@ properties:
           secret_rotation:
             type: string
             description: Any new value regenerates every generated secret at the next apply.
+          size:
+            type: string
+            pattern: ^[0-9]+(Mi|Gi|Ti)$
+            description: Size of the Home Assistant config volume, as a Kubernetes quantity. Unset uses 5Gi. You can raise it later if the StorageClass allows expansion.
           storage_class:
             type: string
             enum:

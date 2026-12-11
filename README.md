@@ -34,7 +34,7 @@ The facets are placeholders. They declare the `enabled` key of each app and no w
 
 ### Home Assistant recorder database
 
-When `database.postgres.enabled` is `true` in Core, Home Assistant keeps its history in a CloudNativePG `Cluster` named `home-assistant-db` instead of a SQLite file. The cluster has 3 instances on separate nodes when `topology` is `ha`, otherwise 1. The volumes are 10Gi on the `single` StorageClass, because CloudNativePG replicates the data. Set `home.assistant.database.enabled` to `false` to keep SQLite.
+When `database.postgres.enabled` is `true` in Core, Home Assistant keeps its history in a CloudNativePG `Cluster` named `home-assistant-db` instead of a SQLite file. The cluster has 3 instances on separate nodes when `topology` is `ha`, otherwise 1. Each volume is 10Gi by default (`home.assistant.database.size`) on the `single` StorageClass, because CloudNativePG replicates the data. Set `home.assistant.database.enabled` to `false` to keep SQLite.
 
 The pod gets the URL in `HOME_ASSISTANT_DB_URL`, from the `home-assistant-db-app` Secret through the `home-assistant-db-rw` Service. Without `home.assistant.config.enabled`, an init container adds `recorder` to the generated `configuration.yaml`. With your own `configuration.yaml`, add it yourself:
 
@@ -44,6 +44,8 @@ recorder:
 ```
 
 The new database starts empty. The old history stays in `home-assistant_v2.db` on the volume and is not imported. Set `enabled` to `false` to go back to it.
+
+`home.assistant.size` sets the size of the config volume, 5Gi by default.
 
 To give Home Assistant another host name, such as the bare private domain, set `home.assistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
 

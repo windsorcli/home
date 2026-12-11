@@ -9,7 +9,7 @@ spec:
   instances: ${home_assistant_database_instances:=1}
   # CNPG replicates the data, so the volumes stay on single.
   storage:
-    size: 10Gi
+    size: ${home_assistant_database_size:=10Gi}
     storageClass: single
   affinity:
     enablePodAntiAffinity: true

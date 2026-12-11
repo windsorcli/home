@@ -1415,3 +1415,64 @@ cases:
           database:
             instances: 2
     expectError: true
+
+  - name: sizes the volumes from the size keys
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      database:
+        postgres:
+          enabled: true
+      home:
+        assistant:
+          enabled: true
+          size: 20Gi
+          database:
+            size: 30Gi
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              home_assistant_size: 20Gi
+              home_assistant_database_size: 30Gi
+
+  - name: sizes the volumes with the defaults
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              home_assistant_size: 5Gi
+              home_assistant_database_size: 10Gi
+
+  - name: rejects a size that is not a quantity
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+          size: big
+    expectError: true
