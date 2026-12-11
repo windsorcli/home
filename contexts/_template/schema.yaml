@@ -80,6 +80,22 @@ properties:
                 type: string
                 description: Pattern for the package files, relative to the project root. They mount at /config/packages. Unset reads home-assistant/packages/*.yaml.
             additionalProperties: false
+          database:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+                description: Run the recorder database on a CloudNativePG Cluster, home-assistant-db, in the home-assistant namespace. Unset turns it on when database.postgres.enabled and home.assistant.config.enabled are both true. It needs both. The pod gets the database URL in the environment variable HOME_ASSISTANT_DB_URL, so your configuration.yaml MUST set recorder db_url to !env_var HOME_ASSISTANT_DB_URL. Without that, Home Assistant keeps its SQLite file. A new database starts empty, and the history in SQLite stays on the volume.
+              instances:
+                type: integer
+                minimum: 1
+                maximum: 3
+                description: Postgres instances, one primary and the rest replicas. They spread across nodes when the cluster has enough. Unset uses 2. The volumes use the single StorageClass, because CloudNativePG replicates the data.
+              size:
+                type: string
+                pattern: ^[0-9]+(Mi|Gi|Ti)$
+                description: Size of the volume of each instance. Unset uses 5Gi.
+            additionalProperties: false
           secret_ttl_days:
             type: integer
             minimum: 0
@@ -93,7 +109,7 @@ properties:
             enum:
               - single
               - replicated
-            description: StorageClass for each Home Assistant volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+            description: StorageClass for each Home Assistant volume. The recorder database always uses single, because CloudNativePG replicates it. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
         additionalProperties: false
 
       zigbee2mqtt:

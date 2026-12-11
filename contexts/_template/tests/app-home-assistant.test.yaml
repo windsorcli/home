@@ -1258,3 +1258,193 @@ cases:
           zigbee2mqtt:
             config: {enabled: true}
     expectError: true
+
+  - name: adds the recorder database when core runs postgres and the config is mounted
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      database:
+        postgres:
+          enabled: true
+      home:
+        assistant:
+          enabled: true
+          config:
+            enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/config
+              - home-assistant/database
+            substitutions:
+              home_assistant_database_instances: "2"
+              home_assistant_database_size: 5Gi
+
+  - name: sets the recorder database instances and size
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      database:
+        postgres:
+          enabled: true
+      home:
+        assistant:
+          enabled: true
+          config:
+            enabled: true
+          database:
+            instances: 3
+            size: 10Gi
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/config
+              - home-assistant/database
+            substitutions:
+              home_assistant_database_instances: "3"
+              home_assistant_database_size: 10Gi
+
+  - name: keeps SQLite when the recorder database is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      database:
+        postgres:
+          enabled: true
+      home:
+        assistant:
+          enabled: true
+          config:
+            enabled: true
+          database:
+            enabled: false
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/config
+
+  - name: keeps SQLite when core runs no postgres
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+          config:
+            enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/config
+
+  - name: keeps SQLite when the config is not mounted
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      database:
+        postgres:
+          enabled: true
+      home:
+        assistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+
+  - name: fails composition when the recorder database needs postgres in core
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+          config:
+            enabled: true
+          database:
+            enabled: true
+    expectError: true
+
+  - name: fails composition when the recorder database has no mounted config
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      database:
+        postgres:
+          enabled: true
+      home:
+        assistant:
+          enabled: true
+          database:
+            enabled: true
+    expectError: true
+
+  - name: rejects a recorder database with four instances
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      database:
+        postgres:
+          enabled: true
+      home:
+        assistant:
+          enabled: true
+          config:
+            enabled: true
+          database:
+            instances: 4
+    expectError: true
