@@ -7,7 +7,7 @@ metadata:
   namespace: home-assistant
 spec:
   instances: ${home_assistant_database_instances:=2}
-  # The volume is local to its node. CNPG replicates the data, so replicated storage would copy it again.
+  # CNPG replicates the data, so the volumes stay on single.
   storage:
     size: ${home_assistant_database_size:=5Gi}
     storageClass: single

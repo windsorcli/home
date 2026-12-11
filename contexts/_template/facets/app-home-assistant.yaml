@@ -19,9 +19,9 @@ requires:
   - when: (home.assistant.gateway ?? 'internal') == 'external' || (home.assistant.gateway ?? 'internal') == 'both'
     message: home.assistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.assistant.gateway to internal, or remove it.
   - when: home.assistant.database.enabled == true && database.postgres.enabled != true
-    message: home.assistant.database.enabled is true, but database.postgres.enabled is off in core, so the CloudNativePG operator is missing. Set database.postgres.enabled to true, or set home.assistant.database.enabled to false.
+    message: home.assistant.database.enabled is true, but database.postgres.enabled is off, so core runs no CloudNativePG operator. Set database.postgres.enabled to true, or set home.assistant.database.enabled to false.
   - when: home.assistant.database.enabled == true && home.assistant.config.enabled != true
-    message: home.assistant.database.enabled is true, but home.assistant.config.enabled is off. Home Assistant reads the database URL from your configuration.yaml, so set home.assistant.config.enabled to true, or set home.assistant.database.enabled to false.
+    message: home.assistant.database.enabled is true, but home.assistant.config.enabled is off, so no configuration.yaml sets db_url. Set home.assistant.config.enabled to true, or set home.assistant.database.enabled to false.
   - when: >-
       (home.assistant.domain ?? '') != '' && home.assistant.domain != dns.private_domain &&
       !(hasSuffix(home.assistant.domain, '.' + dns.private_domain) &&

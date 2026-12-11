@@ -1,5 +1,4 @@
-# Gives the recorder its database URL. The home-assistant-db-rw Service follows a failover.
-# configuration.yaml reads it with: recorder: { db_url: !env_var HOME_ASSISTANT_DB_URL }
+# The URL uses the home-assistant-db-rw Service. configuration.yaml reads it with !env_var.
 ---
 apiVersion: apps/v1
 kind: Deployment
