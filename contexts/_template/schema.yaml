@@ -85,16 +85,7 @@ properties:
             properties:
               enabled:
                 type: boolean
-                description: Run the recorder on a CloudNativePG Cluster, home-assistant-db. Unset turns it on when database.postgres.enabled and home.assistant.config.enabled are true. Your configuration.yaml MUST set recorder db_url to !env_var HOME_ASSISTANT_DB_URL. The new database starts empty.
-              instances:
-                type: integer
-                minimum: 1
-                maximum: 3
-                description: Number of Postgres instances. Unset uses 2.
-              size:
-                type: string
-                pattern: ^[0-9]+(Mi|Gi|Ti)$
-                description: Volume size of each instance. Unset uses 5Gi.
+                description: Run the recorder on a CloudNativePG Cluster, home-assistant-db. Unset follows database.postgres.enabled. Set false to keep SQLite. The cluster has 3 instances when topology is ha, otherwise 1. With home.assistant.config.enabled, your configuration.yaml MUST set recorder db_url to !env_var HOME_ASSISTANT_DB_URL.
             additionalProperties: false
           secret_ttl_days:
             type: integer

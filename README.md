@@ -34,18 +34,16 @@ The facets are placeholders. They declare the `enabled` key of each app and no w
 
 ### Home Assistant recorder database
 
-Home Assistant keeps its history in a SQLite file on its volume. When `database.postgres.enabled` is `true` in Core, Home can run the recorder on a CloudNativePG `Cluster` named `home-assistant-db`. It runs 2 instances by default (`home.assistant.database.instances`, 1 to 3) on the `single` StorageClass, because CloudNativePG replicates the data.
+When `database.postgres.enabled` is `true` in Core, Home Assistant keeps its history in a CloudNativePG `Cluster` named `home-assistant-db` instead of a SQLite file. The cluster has 3 instances on separate nodes when `topology` is `ha`, otherwise 1. The volumes are 10Gi on the `single` StorageClass, because CloudNativePG replicates the data. Set `home.assistant.database.enabled` to `false` to keep SQLite.
 
-The database is on when `database.postgres.enabled` and `home.assistant.config.enabled` are `true`. Set `home.assistant.database.enabled` to override. The value `true` fails composition without `database.postgres.enabled`.
-
-The pod gets the URL in `HOME_ASSISTANT_DB_URL`, from the `home-assistant-db-app` Secret through the `home-assistant-db-rw` Service. Set it in your `configuration.yaml`:
+The pod gets the URL in `HOME_ASSISTANT_DB_URL`, from the `home-assistant-db-app` Secret through the `home-assistant-db-rw` Service. Without `home.assistant.config.enabled`, an init container adds `recorder` to the generated `configuration.yaml`. With your own `configuration.yaml`, add it yourself:
 
 ```yaml
 recorder:
   db_url: !env_var HOME_ASSISTANT_DB_URL
 ```
 
-The new database starts empty. The old history stays in `home-assistant_v2.db` on the volume and is not imported. Remove the `db_url` line to go back to it.
+The new database starts empty. The old history stays in `home-assistant_v2.db` on the volume and is not imported. Set `enabled` to `false` to go back to it.
 
 To give Home Assistant another host name, such as the bare private domain, set `home.assistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
 

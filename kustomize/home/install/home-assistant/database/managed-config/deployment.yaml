@@ -1,0 +1,31 @@
+# Without a user configuration.yaml, points the generated one at the database.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-assistant
+  namespace: home-assistant
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: recorder
+          # artifact: type=image name=ghcr.io/home-assistant/home-assistant
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+          command:
+            - python3
+            - -c
+            - |
+              import os
+              path = "/config/configuration.yaml"
+              text = open(path).read() if os.path.exists(path) else "default_config:\n"
+              if not any(line.startswith("recorder:") for line in text.splitlines()):
+                  text = text.rstrip("\n") + "\n\nrecorder:\n  db_url: !env_var HOME_ASSISTANT_DB_URL\n"
+                  with open(path + ".tmp", "w") as f:
+                      f.write(text)
+                  os.replace(path + ".tmp", path)
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: config
+              mountPath: /config

@@ -1259,7 +1259,7 @@ cases:
             config: {enabled: true}
     expectError: true
 
-  - name: adds the recorder database when core runs postgres and the config is mounted
+  - name: runs the recorder on one instance when core runs postgres
     values:
       platform: docker
       mqtt:
@@ -1274,21 +1274,18 @@ cases:
       home:
         assistant:
           enabled: true
-          config:
-            enabled: true
     expect:
       flux:
         - name: home
           install:
             components:
               - home-assistant
-              - home-assistant/config
               - home-assistant/database
+              - home-assistant/database/managed-config
             substitutions:
-              home_assistant_database_instances: "2"
-              home_assistant_database_size: 5Gi
+              home_assistant_database_instances: "1"
 
-  - name: sets the recorder database instances and size
+  - name: runs the recorder on three instances when topology is ha
     values:
       platform: docker
       mqtt:
@@ -1300,27 +1297,22 @@ cases:
       database:
         postgres:
           enabled: true
+      topology: ha
       home:
         assistant:
           enabled: true
-          config:
-            enabled: true
-          database:
-            instances: 3
-            size: 10Gi
     expect:
       flux:
         - name: home
           install:
             components:
               - home-assistant
-              - home-assistant/config
               - home-assistant/database
+              - home-assistant/database/managed-config
             substitutions:
               home_assistant_database_instances: "3"
-              home_assistant_database_size: 10Gi
 
-  - name: keeps SQLite when the recorder database is off
+  - name: leaves the recorder config to the user when config is mounted
     values:
       platform: docker
       mqtt:
@@ -1337,6 +1329,30 @@ cases:
           enabled: true
           config:
             enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/config
+              - home-assistant/database
+
+  - name: keeps SQLite when database.enabled is false
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      database:
+        postgres:
+          enabled: true
+      home:
+        assistant:
+          enabled: true
           database:
             enabled: false
     expect:
@@ -1345,7 +1361,6 @@ cases:
           install:
             components:
               - home-assistant
-              - home-assistant/config
 
   - name: keeps SQLite when core runs no postgres
     values:
@@ -1359,31 +1374,6 @@ cases:
       home:
         assistant:
           enabled: true
-          config:
-            enabled: true
-    expect:
-      flux:
-        - name: home
-          install:
-            components:
-              - home-assistant
-              - home-assistant/config
-
-  - name: keeps SQLite when the config is not mounted
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      database:
-        postgres:
-          enabled: true
-      home:
-        assistant:
-          enabled: true
     expect:
       flux:
         - name: home
@@ -1391,7 +1381,7 @@ cases:
             components:
               - home-assistant
 
-  - name: fails composition when the recorder database needs postgres in core
+  - name: fails composition when database.enabled needs postgres in core
     values:
       platform: docker
       mqtt:
@@ -1403,13 +1393,11 @@ cases:
       home:
         assistant:
           enabled: true
-          config:
-            enabled: true
           database:
             enabled: true
     expectError: true
 
-  - name: fails composition when the recorder database has no mounted config
+  - name: rejects a home.assistant.database.instances key
     values:
       platform: docker
       mqtt:
@@ -1425,26 +1413,5 @@ cases:
         assistant:
           enabled: true
           database:
-            enabled: true
-    expectError: true
-
-  - name: rejects a recorder database with four instances
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      database:
-        postgres:
-          enabled: true
-      home:
-        assistant:
-          enabled: true
-          config:
-            enabled: true
-          database:
-            instances: 4
+            instances: 2
     expectError: true
