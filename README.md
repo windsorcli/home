@@ -289,8 +289,6 @@ To write the first file from the areas that you made in the UI, export the regis
 kubectl exec -n home-assistant deploy/home-assistant -c access-driver -- python3 /driver/driver.py rooms-export > home/rooms.yaml
 ```
 
-Until your `windsor` CLI has facet `configMaps`, make `home-rooms` with a kustomization of your own, with the file under the key `rooms.yaml`.
-
 ### Zigbee2MQTT devices and groups
 
 To keep the Zigbee2MQTT device and group names in Git, put `devices.yaml` and `groups.yaml` in `home/zigbee2mqtt` in your project. Windsor creates the ConfigMap `zigbee2mqtt-config` from the files. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing file counts as an empty map.
