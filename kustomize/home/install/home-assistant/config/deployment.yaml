@@ -44,9 +44,11 @@ spec:
         - name: project-files
           configMap:
             name: home-assistant-files
+            optional: true
         - name: project-packages
           configMap:
             name: home-assistant-packages
+            optional: true
         - name: project-files-script
           configMap:
             name: home-assistant-project-files
