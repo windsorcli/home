@@ -1,6 +1,6 @@
-# Mounts the user's Home Assistant config over the volume. Windsor creates the
-# ConfigMaps from the user's project. The Secret comes from a value or the user.
-# A subPath mount replaces one file, so .storage and automations.yaml stay on the volume.
+# Puts the project files on the volume before Home Assistant starts. Windsor creates the
+# ConfigMaps from the project. configuration.yaml is a file on the volume, not a mount,
+# so it stays when the project drops it. packages/ is a read-only mount.
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -10,32 +10,43 @@ metadata:
 spec:
   template:
     spec:
+      initContainers:
+        - name: project-files
+          # artifact: type=image name=ghcr.io/home-assistant/home-assistant
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+          command:
+            - python3
+            - /scripts/project-files.py
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: project-files
+              mountPath: /project
+              readOnly: true
+            - name: project-files-script
+              mountPath: /scripts
+              readOnly: true
       containers:
         - name: home-assistant
           volumeMounts:
-            - name: user-config
-              mountPath: /config/configuration.yaml
-              subPath: configuration.yaml
-              readOnly: true
-            - name: user-secrets
-              mountPath: /config/secrets.yaml
-              subPath: secrets.yaml
-              readOnly: true
-            - name: user-packages
+            - name: project-packages
               mountPath: /config/packages
               readOnly: true
       volumes:
-        - name: user-config
+        - name: project-files
           configMap:
-            name: home-assistant-config
-            # A missing key stops the pod instead of mounting an empty directory.
-            items:
-              - key: configuration.yaml
-                path: configuration.yaml
-        - name: user-secrets
-          secret:
-            secretName: home-assistant-secrets
-        - name: user-packages
+            name: home-assistant-files
+        - name: project-packages
           configMap:
             name: home-assistant-packages
-            optional: true
+        - name: project-files-script
+          configMap:
+            name: home-assistant-project-files

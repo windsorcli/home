@@ -739,7 +739,7 @@ cases:
               ca: fake-ca
     expectError: true
 
-  - name: mounts the user Home Assistant config when enabled
+  - name: mounts the project Home Assistant config by default
     values:
       platform: docker
       mqtt:
@@ -751,8 +751,6 @@ cases:
       home:
         homeassistant:
           enabled: true
-          config:
-            enabled: true
     expect:
       flux:
         - name: home
@@ -760,14 +758,17 @@ cases:
             components:
               - home-assistant/config
           configMaps:
-            home-assistant-config:
-              files:
-                - "${home.homeassistant.config.files ?? 'home-assistant/configuration.yaml'}"
             home-assistant-packages:
               files:
-                - "${home.homeassistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
+                - "${home.homeassistant.config.path ?? 'home-assistant'}/packages/*.yaml"
+            home-assistant-files:
+              files:
+                - "${home.homeassistant.config.path ?? 'home-assistant'}/configuration.yaml"
+                - "${home.homeassistant.config.path ?? 'home-assistant'}/automations.yaml"
+                - "${home.homeassistant.config.path ?? 'home-assistant'}/scripts.yaml"
+                - "${home.homeassistant.config.path ?? 'home-assistant'}/scenes.yaml"
 
-  - name: reads the Home Assistant config from the user patterns
+  - name: reads the Home Assistant files from the project path
     values:
       platform: docker
       mqtt:
@@ -780,43 +781,19 @@ cases:
         homeassistant:
           enabled: true
           config:
-            enabled: true
-            files: tests/fixtures/ha-config/configuration.yaml
-            package_files: tests/fixtures/ha-config/packages/*.yaml
+            path: tests/fixtures/ha-config
     expect:
       flux:
         - name: home
           configMaps:
-            home-assistant-config:
+            home-assistant-files:
               data:
                 configuration.yaml: "fixture: configuration\n"
             home-assistant-packages:
               data:
                 lights.yaml: "fixture: package\n"
 
-  - name: adds no user Home Assistant config when unset
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        homeassistant:
-          enabled: true
-    exclude:
-      flux:
-        - name: home
-          install:
-            components:
-              - home-assistant/config
-          configMaps:
-            home-assistant-config: {}
-            home-assistant-packages: {}
-
-  - name: adds no user Home Assistant config when disabled
+  - name: gives empty Home Assistant ConfigMaps when the folder is missing
     values:
       platform: docker
       mqtt:
@@ -829,17 +806,20 @@ cases:
         homeassistant:
           enabled: true
           config:
-            enabled: false
-            files: config/ha/configuration.yaml
-    exclude:
+            path: absent-folder
+    expect:
       flux:
         - name: home
           install:
             components:
               - home-assistant/config
           configMaps:
-            home-assistant-config: {}
-            home-assistant-packages: {}
+            home-assistant-packages:
+              namespaces:
+                - home-assistant
+            home-assistant-files:
+              namespaces:
+                - home-assistant
 
   - name: declares the Home Assistant secrets file from the value
     values:
@@ -854,12 +834,14 @@ cases:
         homeassistant:
           enabled: true
           config:
-            enabled: true
             secrets:
               latitude: "37.5"
     expect:
       flux:
         - name: home
+          install:
+            components:
+              - home-assistant/secrets
           secrets:
             home-assistant-secrets:
               data:
@@ -877,33 +859,12 @@ cases:
       home:
         homeassistant:
           enabled: true
-          config:
-            enabled: true
     exclude:
       flux:
         - name: home
-          secrets:
-            home-assistant-secrets: {}
-
-  - name: declares no Home Assistant secrets file when config is disabled
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        homeassistant:
-          enabled: true
-          config:
-            enabled: false
-            secrets:
-              latitude: "37.5"
-    exclude:
-      flux:
-        - name: home
+          install:
+            components:
+              - home-assistant/secrets
           secrets:
             home-assistant-secrets: {}
 
@@ -920,12 +881,11 @@ cases:
         homeassistant:
           enabled: true
           config:
-            enabled: true
             secrets:
               latitude: 37.5
     expectError: true
 
-  - name: rejects a Home Assistant config file with another name
+  - name: rejects the removed config.enabled
     values:
       platform: docker
       mqtt:
@@ -939,10 +899,9 @@ cases:
           enabled: true
           config:
             enabled: true
-            files: home-assistant/ha-main.yaml
     expectError: true
 
-  - name: rejects the removed home.homeassistant.config.checksum
+  - name: rejects the removed config.files
     values:
       platform: docker
       mqtt:
@@ -955,11 +914,42 @@ cases:
         homeassistant:
           enabled: true
           config:
-            enabled: true
+            files: home-assistant/configuration.yaml
+    expectError: true
+
+  - name: rejects the removed config.package_files
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+          config:
+            package_files: home-assistant/packages/*.yaml
+    expectError: true
+
+  - name: rejects the removed config.checksum
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+          config:
             checksum: abc123
     expectError: true
 
-  - name: rejects an unknown key in home.homeassistant.config
+  - name: rejects the Home Assistant path /config
     values:
       platform: docker
       mqtt:
@@ -972,8 +962,55 @@ cases:
         homeassistant:
           enabled: true
           config:
-            enabled: true
             path: /config
+    expectError: true
+
+  - name: rejects the Home Assistant path ../config
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+          config:
+            path: ../config
+    expectError: true
+
+  - name: rejects the Home Assistant path .hidden/ha
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+          config:
+            path: .hidden/ha
+    expectError: true
+
+  - name: rejects the Home Assistant path a/../b
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+          config:
+            path: a/../b
     expectError: true
 
   - name: waits for the broker install before the workloads
@@ -1137,7 +1174,7 @@ cases:
             substitutions:
               home_assistant_database_instances: "3"
 
-  - name: leaves the recorder config to the user when config is mounted
+  - name: installs the recorder init container with the project config files
     values:
       platform: docker
       mqtt:
@@ -1152,8 +1189,6 @@ cases:
       home:
         homeassistant:
           enabled: true
-          config:
-            enabled: true
     expect:
       flux:
         - name: home
@@ -1162,6 +1197,7 @@ cases:
               - home-assistant
               - home-assistant/config
               - home-assistant/database
+              - home-assistant/database/managed-config
 
   - name: keeps SQLite when database.enabled is false
     values:

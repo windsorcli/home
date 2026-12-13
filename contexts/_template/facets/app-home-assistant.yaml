@@ -43,9 +43,10 @@ flux:
         - home-assistant
         - "${(topology ?? 'single-node') == 'ha' && ((cluster.storage.driver ?? 'openebs') == 'mayastor' || (cluster.storage.driver ?? 'openebs') == 'longhorn') ? 'home-assistant/storage/replicated' : ''}"
         - "${len(home.homeassistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
-        - "${home.homeassistant.config.enabled == true ? 'home-assistant/config' : ''}"
+        - home-assistant/config
+        - "${home.homeassistant.config.secrets != nil ? 'home-assistant/secrets' : ''}"
         - "${(home.homeassistant.database.enabled ?? (database.postgres.enabled == true)) ? 'home-assistant/database' : ''}"
-        - "${(home.homeassistant.database.enabled ?? (database.postgres.enabled == true)) && home.homeassistant.config.enabled != true ? 'home-assistant/database/managed-config' : ''}"
+        - "${(home.homeassistant.database.enabled ?? (database.postgres.enabled == true)) ? 'home-assistant/database/managed-config' : ''}"
         - "${(home.automations.enabled ?? false) == true ? 'home-assistant/automations' : ''}"
       timeout: 10m
       interval: 5m
@@ -65,23 +66,25 @@ flux:
           home_assistant_host: ${home.homeassistant.domain ?? ''}
 
   # ConfigMaps, from files in the user's project.
-  # Home Assistant configuration.yaml and packages.
+  # A missing file gives no key, so each ConfigMap can be empty.
   - name: home
-    when: home.homeassistant.config.enabled == true
     configMaps:
-      home-assistant-config:
-        namespaces: [home-assistant]
-        files:
-          - "${home.homeassistant.config.files ?? 'home-assistant/configuration.yaml'}"
       home-assistant-packages:
         namespaces: [home-assistant]
         files:
-          - "${home.homeassistant.config.package_files ?? 'home-assistant/packages/*.yaml'}"
+          - "${home.homeassistant.config.path ?? 'home-assistant'}/packages/*.yaml"
+      home-assistant-files:
+        namespaces: [home-assistant]
+        files:
+          - "${home.homeassistant.config.path ?? 'home-assistant'}/configuration.yaml"
+          - "${home.homeassistant.config.path ?? 'home-assistant'}/automations.yaml"
+          - "${home.homeassistant.config.path ?? 'home-assistant'}/scripts.yaml"
+          - "${home.homeassistant.config.path ?? 'home-assistant'}/scenes.yaml"
 
   # Secrets, from the user's values.
   # Declared only when set, so a Secret that the user provides stays.
   - name: home
-    when: home.homeassistant.config.enabled == true && home.homeassistant.config.secrets != nil
+    when: home.homeassistant.config.secrets != nil
     secrets:
       home-assistant-secrets:
         namespaces: [home-assistant]

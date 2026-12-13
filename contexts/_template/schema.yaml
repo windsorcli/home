@@ -62,30 +62,23 @@ properties:
           config:
             type: object
             properties:
-              enabled:
-                type: boolean
-                default: false
-                description: Mount your own Home Assistant config. Windsor creates the ConfigMaps home-assistant-config and home-assistant-packages from files in your project. The pod also reads the Secret home-assistant-secrets, with the key secrets.yaml, in the home-assistant namespace. Set home.homeassistant.config.secrets to have Windsor create it. When that value is unset, you MUST provide the Secret. Each mount is read-only, and the other files on the volume stay.
+              path:
+                type: string
+                pattern: ^[^./][^/]*(/[^./][^/]*)*$
+                description: Folder in the project that holds the Home Assistant config, relative to the project root. Unset uses home-assistant. A path MUST NOT start under contexts/ or have a segment that starts with a dot. Windsor creates the ConfigMap home-assistant-packages from packages/*.yaml, mounted read-only at /config/packages. It creates home-assistant-files from configuration.yaml, automations.yaml, scripts.yaml and scenes.yaml. An init container copies configuration.yaml to the volume at each start, and copies each of the other three only when the volume has none. A missing file counts as absent. What the project lists wins at each apply, and the Home Assistant UI owns the rest.
               secrets:
                 type: object
                 additionalProperties:
                   type: string
                   sensitive: true
-                description: Values for !secret in your Home Assistant config, as a map of secret name to string. Windsor creates the Secret home-assistant-secrets from the map and overwrites a Secret of that name. Use a secret() reference for each private value. Each value is a string, so quote a number.
-              files:
-                type: string
-                pattern: (^|/)configuration\.yaml$
-                description: Pattern for configuration.yaml, relative to the project root. The file name MUST be configuration.yaml. Unset reads home-assistant/configuration.yaml. If the file does not exist, the Home Assistant pod does not start.
-              package_files:
-                type: string
-                description: Pattern for the package files, relative to the project root. They mount at /config/packages. Unset reads home-assistant/packages/*.yaml.
+                description: Values for !secret in your Home Assistant config, as a map of secret name to string. Windsor creates the Secret home-assistant-secrets from the map, mounts its key secrets.yaml at /config/secrets.yaml, and overwrites a Secret of that name. Use a secret() reference for each private value. Each value is a string, so quote a number. When unset, secrets.yaml is a file on the volume.
             additionalProperties: false
           database:
             type: object
             properties:
               enabled:
                 type: boolean
-                description: Run the recorder on a CloudNativePG Cluster, home-assistant-db. Unset follows database.postgres.enabled. Set false to keep SQLite. The cluster has 3 instances when topology is ha, otherwise 1. With home.homeassistant.config.enabled, your configuration.yaml MUST set recorder db_url to !env_var HOME_ASSISTANT_DB_URL.
+                description: Run the recorder on a CloudNativePG Cluster, home-assistant-db. Unset follows database.postgres.enabled. Set false to keep SQLite. The cluster has 3 instances when topology is ha, otherwise 1. When the project has a configuration.yaml, it MUST set recorder db_url to !env_var HOME_ASSISTANT_DB_URL.
               size:
                 type: string
                 pattern: ^[0-9]+(Mi|Gi|Ti)$
@@ -103,6 +96,15 @@ properties:
             type: string
             pattern: ^[0-9]+(Mi|Gi|Ti)$
             description: Size of the Home Assistant config volume, as a Kubernetes quantity. Unset uses 5Gi. You can raise it later if the StorageClass allows expansion.
+        additionalProperties: false
+
+      rooms:
+        type: object
+        properties:
+          file:
+            type: string
+            pattern: ^[^./][^/]*(/[^./][^/]*)*$
+            description: Rooms file in the project, relative to the project root. Unset uses rooms.yaml. The path MUST NOT start under contexts/ or have a segment that starts with a dot. The file is at the project root, and not in the Home Assistant folder, because the bridges and the routines use it with no Home Assistant.
         additionalProperties: false
 
       zigbee2mqtt:
@@ -126,13 +128,10 @@ properties:
           config:
             type: object
             properties:
-              enabled:
-                type: boolean
-                default: false
-                description: Merge your devices.yaml and groups.yaml into configuration.yaml on the Zigbee2MQTT volume before each start. Windsor creates the ConfigMap zigbee2mqtt-config from files in your project. A missing file counts as empty. Each key of an entry replaces the same key on the volume, and devices, groups and keys that only the volume has stay. The merge refuses to change any other key, such as the network key.
-              files:
+              path:
                 type: string
-                description: Pattern for devices.yaml and groups.yaml, relative to the project root. Unset reads zigbee2mqtt/*.yaml.
+                pattern: ^[^./][^/]*(/[^./][^/]*)*$
+                description: Folder in the project that holds devices.yaml and groups.yaml, relative to the project root. Unset uses zigbee2mqtt. A path MUST NOT start under contexts/ or have a segment that starts with a dot. Windsor creates the ConfigMap zigbee2mqtt-config from the two files, and an init container merges them into configuration.yaml on the Zigbee2MQTT volume before each start. A missing file counts as empty. Each key of an entry replaces the same key on the volume. Devices, groups and keys that the files do not list stay, and the UI owns them. The merge refuses to change any other key, such as the network key.
             additionalProperties: false
           storage_class:
             type: string
@@ -245,9 +244,10 @@ properties:
             type: boolean
             default: false
             description: Run the automation runner. It runs each routine in its own pod with its own MQTT user. Needs mqtt.enabled.
-          files:
+          path:
             type: string
-            description: Glob in the project for the routine code. Unset uses automations/*.py. The facet puts the files in the ConfigMap automations-python, with one key for each file. A routine named pico-dimmer runs pico-dimmer.py. The code is not secret, and a routine can read the code of the others.
+            pattern: ^[^./][^/]*(/[^./][^/]*)*$
+            description: Folder in the project that holds the routine code, relative to the project root. Unset uses routines. A path MUST NOT start under contexts/ or have a segment that starts with a dot. The facet puts each *.py file of the folder in the ConfigMap automations-python, with one key for each file. A routine named pico-dimmer runs pico-dimmer.py. The code is not secret, and a routine can read the code of the others.
           home_assistant:
             type: object
             properties:

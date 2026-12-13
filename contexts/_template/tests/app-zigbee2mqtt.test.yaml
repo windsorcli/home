@@ -36,12 +36,6 @@ cases:
           install:
             components:
               - home-assistant
-        - name: home
-          install:
-            components:
-              - zigbee2mqtt/config
-          configMaps:
-            zigbee2mqtt-config: {}
 
   - name: deploys nothing when zigbee2mqtt is disabled
     values:
@@ -332,7 +326,7 @@ cases:
             rotation: "2"
             ttl_days: 90
 
-  - name: merges the user devices and groups when enabled
+  - name: merges the project devices and groups by default
     values:
       platform: docker
       mqtt:
@@ -344,8 +338,6 @@ cases:
       home:
         zigbee2mqtt:
           enabled: true
-          config:
-            enabled: true
     expect:
       flux:
         - name: home
@@ -356,9 +348,10 @@ cases:
           configMaps:
             zigbee2mqtt-config:
               files:
-                - "${home.zigbee2mqtt.config.files ?? 'zigbee2mqtt/*.yaml'}"
+                - "${home.zigbee2mqtt.config.path ?? 'zigbee2mqtt'}/devices.yaml"
+                - "${home.zigbee2mqtt.config.path ?? 'zigbee2mqtt'}/groups.yaml"
 
-  - name: reads the config from the user pattern
+  - name: reads the config from the project path
     values:
       platform: docker
       mqtt:
@@ -371,8 +364,7 @@ cases:
         zigbee2mqtt:
           enabled: true
           config:
-            enabled: true
-            files: tests/fixtures/zigbee2mqtt-config/*.yaml
+            path: tests/fixtures/zigbee2mqtt-config
     expect:
       flux:
         - name: home
@@ -381,7 +373,7 @@ cases:
               data:
                 devices.yaml: "fixture: devices\n"
 
-  - name: rejects home.zigbee2mqtt.config.checksum
+  - name: rejects the removed config.enabled
     values:
       platform: docker
       mqtt:
@@ -395,6 +387,37 @@ cases:
           enabled: true
           config:
             enabled: true
+    expectError: true
+
+  - name: rejects the removed config.files
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+          config:
+            files: zigbee2mqtt/*.yaml
+    expectError: true
+
+  - name: rejects the config.checksum
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+          config:
             checksum: def456
     expectError: true
 
@@ -411,7 +434,6 @@ cases:
         zigbee2mqtt:
           enabled: true
           config:
-            enabled: true
             devices: {}
     expectError: true
 
