@@ -85,15 +85,6 @@ flux:
         files:
           - "${home.config.path ?? 'home'}/rooms.yaml"
 
-  # The routines mount rooms.yaml too.
-  - name: home
-    when: (home.automations.enabled ?? false) == true
-    configMaps:
-      home-rooms:
-        namespaces: [automations]
-        files:
-          - "${home.config.path ?? 'home'}/rooms.yaml"
-
   # Secrets, from the user's values.
   # Declared only when set, so a Secret that the user provides stays.
   - name: home
