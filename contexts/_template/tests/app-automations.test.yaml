@@ -2,6 +2,26 @@
 # The facet needs the core MQTT broker. Each routine becomes one MQTTUser through the chart.
 
 cases:
+  - name: makes home-rooms in the automations namespace with no Home Assistant
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        config:
+          path: tests/fixtures/home
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          configMaps:
+            home-rooms:
+              namespaces:
+                - automations
+              data:
+                rooms.yaml: "fixture: rooms\n"
+
   - name: deploys the runner with its routines
     values: &runner
       platform: docker

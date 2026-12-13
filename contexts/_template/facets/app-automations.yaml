@@ -27,6 +27,14 @@ flux:
       substitutions:
         automations_routines: '${replace(toJSON(home.automations.routines ?? []), "\n", "")}'
 
+  # Rooms and device names, from rooms.yaml in the user's project. Needs no Home Assistant.
+  - name: home
+    configMaps:
+      home-rooms:
+        namespaces: [automations]
+        files:
+          - "${home.config.path ?? 'home'}/rooms.yaml"
+
   # Routine code, from files in the user's project.
   - name: home
     when: len(home.automations.routines ?? []) > 0

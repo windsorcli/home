@@ -820,6 +820,33 @@ cases:
             home-assistant-files:
               namespaces:
                 - home-assistant
+            home-rooms:
+              namespaces:
+                - home-assistant
+
+  - name: makes home-rooms from rooms.yaml in the project
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        config:
+          path: tests/fixtures/home
+        homeassistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          configMaps:
+            home-rooms:
+              namespaces:
+                - home-assistant
+              data:
+                rooms.yaml: "fixture: rooms\n"
 
   - name: declares the Home Assistant secrets file from the value
     values:
