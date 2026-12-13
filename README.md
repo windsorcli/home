@@ -12,7 +12,7 @@ Each app is off until you turn it on in `values.yaml`.
 
 | Facet | App | Value key |
 | --- | --- | --- |
-| `app-home-assistant` | [Home Assistant](https://www.home-assistant.io) | `home.assistant` |
+| `app-home-assistant` | [Home Assistant](https://www.home-assistant.io) | `home.homeassistant` |
 | `app-zigbee2mqtt` | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | `home.zigbee2mqtt` |
 | `app-tuya2mqtt` | [tuya2mqtt](https://github.com/windsorcli/tuya2mqtt) | `home.tuya2mqtt` |
 | `app-lutron2mqtt` | [lutron2mqtt](https://github.com/windsorcli/lutron2mqtt) | `home.lutron2mqtt` |
@@ -34,9 +34,9 @@ The facets are placeholders. They declare the `enabled` key of each app and no w
 
 ### Home Assistant recorder database
 
-When `database.postgres.enabled` is `true` in Core, Home Assistant keeps its history in a CloudNativePG `Cluster` named `home-assistant-db` instead of a SQLite file. The cluster has 3 instances on separate nodes when `topology` is `ha`, otherwise 1. Each volume is 10Gi by default (`home.assistant.database.size`) on the `single` StorageClass, because CloudNativePG replicates the data. Set `home.assistant.database.enabled` to `false` to keep SQLite.
+When `database.postgres.enabled` is `true` in Core, Home Assistant keeps its history in a CloudNativePG `Cluster` named `home-assistant-db` instead of a SQLite file. The cluster has 3 instances on separate nodes when `topology` is `ha`, otherwise 1. Each volume is 10Gi by default (`home.homeassistant.database.size`) on the `single` StorageClass, because CloudNativePG replicates the data. Set `home.homeassistant.database.enabled` to `false` to keep SQLite.
 
-The pod gets the URL in `HOME_ASSISTANT_DB_URL`, from the `home-assistant-db-app` Secret through the `home-assistant-db-rw` Service. Without `home.assistant.config.enabled`, an init container adds `recorder` to the generated `configuration.yaml`. With your own `configuration.yaml`, add it yourself:
+The pod gets the URL in `HOME_ASSISTANT_DB_URL`, from the `home-assistant-db-app` Secret through the `home-assistant-db-rw` Service. Without `home.homeassistant.config.enabled`, an init container adds `recorder` to the generated `configuration.yaml`. With your own `configuration.yaml`, add it yourself:
 
 ```yaml
 recorder:
@@ -45,9 +45,9 @@ recorder:
 
 The new database starts empty. The old history stays in `home-assistant_v2.db` on the volume and is not imported. Set `enabled` to `false` to go back to it.
 
-`home.assistant.config_size` sets the size of the config volume, 5Gi by default. Home Assistant has no `storage_class` value. With `topology: ha` and the `mayastor` or `longhorn` driver, its volume uses the `replicated` class. Otherwise it uses the default class of the cluster.
+`home.homeassistant.config_size` sets the size of the config volume, 5Gi by default. Home Assistant has no `storage_class` value. With `topology: ha` and the `mayastor` or `longhorn` driver, its volume uses the `replicated` class. Otherwise it uses the default class of the cluster.
 
-To give Home Assistant another host name, such as the bare private domain, set `home.assistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
+To give Home Assistant another host name, such as the bare private domain, set `home.homeassistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
 
 ### The home layer
 
@@ -100,7 +100,7 @@ When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` i
 
 ### Home Assistant access for other apps
 
-When `home.assistant.enabled` is `true`, the Home Assistant pod runs an access driver. An app asks for a Home Assistant token with a `HomeAssistantUser` in its own namespace. The driver serves a claim only when its namespace has the label `homeassistant.windsorcli.dev/clients: "true"`:
+When `home.homeassistant.enabled` is `true`, the Home Assistant pod runs an access driver. An app asks for a Home Assistant token with a `HomeAssistantUser` in its own namespace. The driver serves a claim only when its namespace has the label `homeassistant.windsorcli.dev/clients: "true"`:
 
 ```yaml
 apiVersion: v1
@@ -138,11 +138,11 @@ These tokens and the driver have these risks:
 
 ### Home Assistant custom integrations
 
-To install a custom integration, add its GitHub repository and a release tag to `home.assistant.custom_components`:
+To install a custom integration, add its GitHub repository and a release tag to `home.homeassistant.custom_components`:
 
 ```yaml
 home:
-  assistant:
+  homeassistant:
     custom_components:
       - repo: make-all/tuya-local
         # renovate: datasource=github-releases depName=make-all/tuya-local package=make-all/tuya-local
@@ -157,22 +157,22 @@ The `# renovate:` comment above `version` lets Renovate open a PR for each new r
 
 ### Home Assistant config
 
-To keep the Home Assistant config in Git, set `home.assistant.config.enabled` to `true`. Then put the files in your project:
+To keep the Home Assistant config in Git, set `home.homeassistant.config.enabled` to `true`. Then put the files in your project:
 
 | Project file | ConfigMap | Mount | Value that changes the pattern |
 | --- | --- | --- | --- |
-| `home-assistant/configuration.yaml` | `home-assistant-config` | `/config/configuration.yaml` | `home.assistant.config.files` |
-| `home-assistant/packages/*.yaml` | `home-assistant-packages` | `/config/packages` | `home.assistant.config.package_files` |
+| `home-assistant/configuration.yaml` | `home-assistant-config` | `/config/configuration.yaml` | `home.homeassistant.config.files` |
+| `home-assistant/packages/*.yaml` | `home-assistant-packages` | `/config/packages` | `home.homeassistant.config.package_files` |
 
 `configuration.yaml` is required, and Home Assistant does not start without it. The packages are optional. Each pattern is relative to the project root, and the [ConfigMaps reference](https://github.com/windsorcli/cli/blob/main/docs/reference/configmaps.md) gives the rules for it.
 
 Home Assistant reads the values for `!secret` from the Secret `home-assistant-secrets` in the `home-assistant` namespace. Its key `secrets.yaml` mounts at `/config/secrets.yaml`, and Home Assistant does not start until the Secret exists. Do not put `secrets.yaml` in a folder that a pattern reads, because a ConfigMap is plaintext.
 
-To have Windsor create the Secret, set `home.assistant.config.secrets` to a map of secret name to value:
+To have Windsor create the Secret, set `home.homeassistant.config.secrets` to a map of secret name to value:
 
 ```yaml
 home:
-  assistant:
+  homeassistant:
     config:
       enabled: true
       secrets:

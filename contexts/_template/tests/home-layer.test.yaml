@@ -25,7 +25,7 @@ cases:
       dns:
         private_domain: home.example.com
       home:
-        assistant:
+        homeassistant:
           enabled: false
         zigbee2mqtt:
           enabled: false
@@ -51,7 +51,7 @@ cases:
       dns:
         private_domain: home.example.com
       home:
-        assistant:
+        homeassistant:
           enabled: true
         zigbee2mqtt:
           enabled: true
