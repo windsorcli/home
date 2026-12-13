@@ -16,6 +16,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+import rooms
+
 GROUP = "homeassistant.windsorcli.dev"
 FINALIZER = GROUP + "/user"
 CLIENTS_LABEL = GROUP + "/clients"
@@ -39,6 +41,8 @@ TIMEOUT = 30
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 JSON_PATCH = "application/json-patch+json"
 MERGE_PATCH = "application/merge-patch+json"
+ROOMS_PATH = "/etc/home-rooms/rooms.yaml"
+ROOMS_POLL = 10
 
 
 def log(message):
@@ -386,11 +390,13 @@ def secrets_path(namespace):
 
 
 class Driver:
-    def __init__(self, api, home_assistant, clock=time.time):
+    def __init__(self, api, home_assistant, clock=time.time, rooms_path=ROOMS_PATH):
         self.api = api
         self.ha = home_assistant
         self.clock = clock
         self.pending = {}
+        self.rooms_path = rooms_path
+        self.rooms_applied = None
 
     def secret_body(self, claim, token, existing=None):
         metadata = dict((existing or {}).get("metadata") or {})
@@ -567,6 +573,7 @@ class Driver:
         else:
             with admin:
                 retry = self.sync_users(admin, claims, labeled, now, results)
+                retry = self.sync_rooms(admin) or retry
         stamp = utc(now)
         for claim in claims:
             key = claim_key(claim)
@@ -580,6 +587,32 @@ class Driver:
                     log("skip %s/%s: %s: %s" % (key + (reason, message)))
         delays = [due - now for due in self.pending.values()] + ([RETRY] if retry else [])
         return max(min(delays), 1) if delays else None
+
+    def sync_rooms(self, admin):
+        """Applies rooms.yaml when it changed or a device entry had no match; returns True to retry soon."""
+        try:
+            text = read_rooms(self.rooms_path)
+        except OSError as e:
+            log("rooms: %s" % e)
+            return False
+        if text is None or text == self.rooms_applied:
+            return False
+        try:
+            data = rooms.load(text)
+        except rooms.RoomsError as e:
+            log("rooms: skip rooms.yaml: %s" % e)
+            self.rooms_applied = text
+            return False
+        try:
+            unmatched = rooms.Rooms(admin, log).apply(data)
+        except Refused as e:
+            log("rooms: Home Assistant refused %s" % e.command)
+            return True
+        except HomeAssistantUnavailable:
+            return True
+        if not unmatched:
+            self.rooms_applied = text
+        return False
 
     def sync_users(self, admin, claims, labeled, now, results):
         """Reconciles each claim against the Home Assistant user list and returns True to retry soon."""
@@ -619,12 +652,52 @@ class Driver:
         return retry
 
 
+def read_rooms(path):
+    """Returns the text of rooms.yaml, or None when the file does not exist."""
+    try:
+        with open(path) as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def watch_rooms(path, changed):
+    """Sets changed when the content of rooms.yaml changes."""
+    last = read_rooms(path)
+    while True:
+        time.sleep(ROOMS_POLL)
+        try:
+            text = read_rooms(path)
+        except OSError as e:
+            log("rooms: %s" % e)
+            continue
+        if text != last:
+            last = text
+            changed.set()
+
+
+def rooms_export(home_assistant):
+    with home_assistant.admin() as admin:
+        sys.stdout.write(rooms.dump(rooms.export(admin)))
+
+
 def main():
     driver = Driver(
         Api(),
         HomeAssistant(os.environ.get("HOME_ASSISTANT_URL", "http://127.0.0.1:8123"), os.environ.get("TOKEN_PATH", "/access/refresh-token")),
     )
+    if sys.argv[1:] == ["rooms-export"]:
+        try:
+            rooms_export(driver.ha)
+        except (NoAdminCredential, HomeAssistantUnavailable, Refused) as e:
+            print("rooms-export: %s" % (e or type(e).__name__), file=sys.stderr)
+            return 1
+        return 0
+    if sys.argv[1:]:
+        print("usage: driver.py [rooms-export]", file=sys.stderr)
+        return 2
     changed = threading.Event()
+    threading.Thread(target=watch_rooms, args=(driver.rooms_path, changed), daemon=True).start()
     for path, params in ((CLAIMS_PATH, {}), (NAMESPACES_PATH, {"labelSelector": CLIENTS_LABEL + "=true"})):
         threading.Thread(target=watch, args=(driver.api, path, params, changed), daemon=True).start()
     backoff, wait = 1, RESYNC

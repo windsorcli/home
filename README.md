@@ -258,6 +258,39 @@ When the value is set, Windsor overwrites a Secret of that name, including one t
 
 After you change a file or a secret value, run `windsor apply`. Windsor updates the ConfigMap or Secret and restarts Home Assistant.
 
+### Rooms and device names
+
+Put `rooms.yaml` in `home/` in your project (`home.config.path`) to name devices and group them into floors, areas and labels. Windsor creates the ConfigMap `home-rooms` from the file in the `home-assistant` namespace, and in the `automations` namespace when `home.automations.enabled` is `true`. The format and rules are in [`schemas/rooms.schema.json`](schemas/rooms.schema.json). The file is optional; without it the access driver changes nothing.
+
+```yaml
+floors:
+  - floor_id: upstairs
+    name: Upstairs
+    level: 1
+areas:
+  - area_id: loft
+    name: Loft
+    floor_id: upstairs
+labels:
+  - label_id: night_light
+    name: Night light
+devices:
+  - device: tuya2mqtt/bulb-6ec519
+    name_by_user: Reading lamp
+    area_id: loft
+    labels: [night_light]
+```
+
+The `access-driver` sidecar applies the file to the Home Assistant floor, area, label and device registries when it starts and when the file changes. It sets only the items and fields that the file lists and never deletes. A `device` entry matches the Home Assistant device by its bridge name; an `identifier` entry (`<domain>:<id>`) matches a Home Assistant identifier. When more than one device matches, the driver sets all of them and logs a warning. Home Assistant makes the ID of a new floor, area or label from its name, so the driver logs a warning when a new item gets an ID other than the one in the file.
+
+To write the first file from the areas that you made in the UI, export the registries:
+
+```bash
+kubectl exec -n home-assistant deploy/home-assistant -c access-driver -- python3 /driver/driver.py rooms-export > home/rooms.yaml
+```
+
+Until your `windsor` CLI has facet `configMaps`, make `home-rooms` with a kustomization of your own, with the file under the key `rooms.yaml`.
+
 ### Zigbee2MQTT devices and groups
 
 To keep the Zigbee2MQTT device and group names in Git, put `devices.yaml` and `groups.yaml` in `home/zigbee2mqtt` in your project. Windsor creates the ConfigMap `zigbee2mqtt-config` from the files. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing file counts as an empty map.

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/windsorcli/home/blob/main/schemas/rooms.schema.json",
+  "title": "rooms.yaml",
+  "description": "Floors, areas, labels, and device names that the access-driver applies to Home Assistant.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "floors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["floor_id", "name"],
+        "properties": {
+          "floor_id": {"$ref": "#/$defs/id"},
+          "name": {"type": "string", "minLength": 1},
+          "level": {"type": "integer"},
+          "icon": {"type": "string"},
+          "aliases": {"$ref": "#/$defs/strings"}
+        }
+      }
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["area_id", "name"],
+        "properties": {
+          "area_id": {"$ref": "#/$defs/id"},
+          "name": {"type": "string", "minLength": 1},
+          "floor_id": {"$ref": "#/$defs/id"},
+          "icon": {"type": "string"},
+          "aliases": {"$ref": "#/$defs/strings"},
+          "labels": {"$ref": "#/$defs/ids"}
+        }
+      }
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label_id", "name"],
+        "properties": {
+          "label_id": {"$ref": "#/$defs/id"},
+          "name": {"type": "string", "minLength": 1},
+          "icon": {"type": "string"},
+          "color": {"type": "string"},
+          "description": {"type": "string"}
+        }
+      }
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "oneOf": [{"required": ["device"]}, {"required": ["identifier"]}],
+        "properties": {
+          "device": {"type": "string", "pattern": "^[^/]+/.+$", "description": "A device key, <base>/<name>."},
+          "identifier": {"type": "string", "pattern": "^[^:]+:.+$", "description": "A Home Assistant identifier, <domain>:<id>."},
+          "name_by_user": {"type": "string", "minLength": 1},
+          "area_id": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+          "labels": {"$ref": "#/$defs/ids"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+    "ids": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+    "strings": {"type": "array", "items": {"type": "string"}}
+  }
+}

@@ -12,6 +12,7 @@ configMapGenerator:
     files:
       - bootstrap.py
       - driver.py
+      - rooms.py
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled

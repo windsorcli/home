@@ -81,6 +81,9 @@ spec:
             - name: access-driver
               mountPath: /driver
               readOnly: true
+            - name: home-rooms
+              mountPath: /etc/home-rooms
+              readOnly: true
             - name: kube-api-access
               mountPath: /var/run/secrets/kubernetes.io/serviceaccount
               readOnly: true
@@ -92,6 +95,10 @@ spec:
         - name: access-driver
           configMap:
             name: home-assistant-access
+        - name: home-rooms
+          configMap:
+            name: home-rooms
+            optional: true
         - name: kube-api-access
           projected:
             sources:

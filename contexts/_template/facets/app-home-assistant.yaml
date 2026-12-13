@@ -80,6 +80,19 @@ flux:
           - "${home.config.path ?? 'home'}/home-assistant/automations.yaml"
           - "${home.config.path ?? 'home'}/home-assistant/scripts.yaml"
           - "${home.config.path ?? 'home'}/home-assistant/scenes.yaml"
+      home-rooms:
+        namespaces: [home-assistant]
+        files:
+          - "${home.config.path ?? 'home'}/rooms.yaml"
+
+  # The routines mount rooms.yaml too.
+  - name: home
+    when: (home.automations.enabled ?? false) == true
+    configMaps:
+      home-rooms:
+        namespaces: [automations]
+        files:
+          - "${home.config.path ?? 'home'}/rooms.yaml"
 
   # Secrets, from the user's values.
   # Declared only when set, so a Secret that the user provides stays.
