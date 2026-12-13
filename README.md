@@ -135,8 +135,6 @@ A routine with events also runs when Home Assistant is not running. It gets no e
 
 The driver publishes through the `mqtt.publish` service of Home Assistant, so the MQTT integration of Home Assistant MUST be loaded. When `mqtt.publish` fails, the `Relay` condition of the claim is `False` with the reason `RelayUnavailable`.
 
-The automation runner chart 0.1.1, which home installs, does not accept the `home-assistant` key. A routine with events makes the `automations` HelmRelease fail until a chart that accepts it is installed.
-
 #### Home Assistant token for the runner
 
 When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` in the namespace `automations`, which has the label `homeassistant.windsorcli.dev/clients: "true"`. The access driver puts its token in the Secret `home-assistant-user-runner`. The runner has `control` access. To give it `read` access, set `home.automations.home_assistant.access` to `read`. The routines do not read this Secret yet.
