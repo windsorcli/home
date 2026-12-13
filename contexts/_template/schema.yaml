@@ -103,12 +103,6 @@ properties:
             type: string
             pattern: ^[0-9]+(Mi|Gi|Ti)$
             description: Size of the Home Assistant config volume, as a Kubernetes quantity. Unset uses 5Gi. You can raise it later if the StorageClass allows expansion.
-          storage_class:
-            type: string
-            enum:
-              - single
-              - replicated
-            description: StorageClass for each Home Assistant volume. The recorder database always uses single, because CloudNativePG replicates it. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
         additionalProperties: false
 
       zigbee2mqtt:

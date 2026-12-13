@@ -14,8 +14,6 @@ requires:
   - paths:
       - dns.private_domain
     message: Home Assistant publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
-  - when: (home.homeassistant.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
-    message: home.homeassistant.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.homeassistant.storage_class.
   - when: (home.homeassistant.gateway ?? 'internal') == 'external' || (home.homeassistant.gateway ?? 'internal') == 'both'
     message: home.homeassistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.homeassistant.gateway to internal, or remove it.
   - when: home.homeassistant.database.enabled == true && database.postgres.enabled != true
@@ -43,8 +41,7 @@ flux:
     install:
       components:
         - home-assistant
-        - "${home.homeassistant.storage_class == 'single' ? 'home-assistant/storage/single' : ''}"
-        - "${home.homeassistant.storage_class == 'replicated' ? 'home-assistant/storage/replicated' : ''}"
+        - "${(topology ?? 'single-node') == 'ha' && ((cluster.storage.driver ?? 'openebs') == 'mayastor' || (cluster.storage.driver ?? 'openebs') == 'longhorn') ? 'home-assistant/storage/replicated' : ''}"
         - "${len(home.homeassistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
         - "${home.homeassistant.config.enabled == true ? 'home-assistant/config' : ''}"
         - "${(home.homeassistant.database.enabled ?? (database.postgres.enabled == true)) ? 'home-assistant/database' : ''}"

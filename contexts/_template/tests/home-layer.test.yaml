@@ -53,7 +53,6 @@ cases:
       home:
         homeassistant:
           enabled: true
-          storage_class: single
         zigbee2mqtt:
           enabled: true
           storage_class: single
@@ -91,7 +90,6 @@ cases:
             interval: 5m
             components:
               - home-assistant
-              - home-assistant/storage/single
               - home-assistant/automations
               - zigbee2mqtt
               - zigbee2mqtt/storage/single
