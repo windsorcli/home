@@ -281,7 +281,7 @@ devices:
     labels: [night_light]
 ```
 
-The `access-driver` sidecar applies the file to the Home Assistant floor, area, label and device registries when it starts and when the file changes. It sets only the items and fields that the file lists and never deletes. A `device` entry matches the Home Assistant device by its bridge name; an `identifier` entry (`<domain>:<id>`) matches a Home Assistant identifier. When more than one device matches, the driver sets all of them and logs a warning. Home Assistant makes the ID of a new floor, area or label from its name, so the driver logs a warning when a new item gets an ID other than the one in the file.
+The `access-driver` sidecar applies the file to the Home Assistant floor, area, label and device registries when it starts and when the file changes. It sets only the items and fields that the file lists and never deletes. A `device` entry matches the Home Assistant device by its bridge name; an `identifier` entry (`<domain>:<id>`) matches a Home Assistant identifier. When more than one device matches, the driver sets all of them and logs a warning. The sidecar runs from the Home Assistant image, which has PyYAML. Home Assistant makes the ID of a new floor, area or label from its name, so the driver logs a warning when a new item gets an ID other than the one in the file.
 
 To write the first file from the areas that you made in the UI, export the registries:
 

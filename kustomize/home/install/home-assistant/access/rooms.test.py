@@ -222,7 +222,7 @@ class ExportTest(unittest.TestCase):
         admin_cm = Cm()
         with mock.patch("sys.stdout") as out:
             driver.rooms_export(Ha())
-        self.assertEqual("".join(c.args[0] for c in out.write.call_args_list), "labels:\n  - label_id: a\n    name: A\n")
+        self.assertEqual("".join(c.args[0] for c in out.write.call_args_list), "labels:\n- label_id: a\n  name: A\n")
 
 
 class DriverSyncTest(unittest.TestCase):

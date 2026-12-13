@@ -30,7 +30,7 @@ tasks:
       DIR: kustomize/home/install/home-assistant/access
     cmds:
       - |
-        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        image=$(awk '/image:/ {print $2; exit}' kustomize/home/install/home-assistant/deployment.yaml)
         for test in driver.test.py bootstrap.test.py rooms.test.py; do
           docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 "$test" || exit 1
         done

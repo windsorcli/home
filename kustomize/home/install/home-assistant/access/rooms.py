@@ -1,7 +1,8 @@
 """Reads, applies, and exports rooms.yaml: Home Assistant floors, areas, labels, and device names."""
 
-import json
 import re
+
+import yaml
 
 ID = re.compile(r"^[a-z0-9_]+$")
 BRIDGES = ("tuya2mqtt", "lutron2mqtt", "zigbee2mqtt")
@@ -13,125 +14,18 @@ FIELDS = {
 DEVICE_FIELDS = ("device", "identifier", "name_by_user", "area_id", "labels")
 LISTS = ("aliases", "labels")
 REGISTRIES = {"floors": "floor", "areas": "area", "labels": "label"}
-PLAIN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_ ./:-]*$")
-NUMBER = re.compile(r"^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$")
 
 
 class RoomsError(Exception):
     pass
 
 
-# YAML subset: block sequences of mappings, scalars, flow lists, comments. JSON also parses.
-def scalar(text):
-    text = text.strip()
-    if text[:1] == '"':
-        try:
-            return json.loads(text)
-        except ValueError:
-            raise RoomsError("bad quoted string: %s" % text)
-    if text[:1] == "'":
-        if len(text) < 2 or text[-1] != "'":
-            raise RoomsError("bad quoted string: %s" % text)
-        return text[1:-1].replace("''", "'")
-    if text in ("null", "~", ""):
-        return None
-    if text in ("true", "false"):
-        return text == "true"
-    if re.match(r"^[-+]?\d+$", text):
-        return int(text)
-    if NUMBER.match(text):
-        return float(text)
-    return text
-
-
-def split_flow(text):
-    items, depth, quote, current = [], 0, None, ""
-    for ch in text:
-        if quote:
-            current += ch
-            if ch == quote:
-                quote = None
-        elif ch in "\"'":
-            quote = ch
-            current += ch
-        elif ch == "," and depth == 0:
-            items.append(current)
-            current = ""
-        else:
-            current += ch
-    if quote:
-        raise RoomsError("unterminated quote in: %s" % text)
-    if current.strip():
-        items.append(current)
-    return items
-
-
-def value(text):
-    text = text.strip()
-    if text.startswith("["):
-        if not text.endswith("]"):
-            raise RoomsError("unterminated list: %s" % text)
-        return [scalar(item) for item in split_flow(text[1:-1])]
-    return scalar(text)
-
-
-def strip_comment(line):
-    quote = None
-    for i, ch in enumerate(line):
-        if quote:
-            if ch == quote:
-                quote = None
-        elif ch in "\"'":
-            quote = ch
-        elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
-            return line[:i]
-    return line
-
-
 def parse(text):
-    """Returns the mapping in text, a JSON object or the YAML subset of rooms.yaml."""
-    if text.lstrip().startswith("{"):
-        try:
-            return json.loads(text)
-        except ValueError as e:
-            raise RoomsError("invalid JSON: %s" % e)
-    result, section, item = {}, None, None
-    for number, raw in enumerate(text.splitlines(), 1):
-        line = strip_comment(raw).rstrip()
-        if not line.strip():
-            continue
-        if "\t" in line[: len(line) - len(line.lstrip())]:
-            raise RoomsError("line %d: tabs cannot indent" % number)
-        indent = len(line) - len(line.lstrip())
-        body = line.strip()
-        if indent == 0:
-            key, sep, rest = body.partition(":")
-            if not sep or rest.strip():
-                if rest.strip() in ("[]",):
-                    result[key.strip()] = []
-                    section = None
-                    continue
-                raise RoomsError("line %d: expected a top-level key such as floors:" % number)
-            section = result.setdefault(key.strip(), [])
-            item = None
-            continue
-        if section is None:
-            raise RoomsError("line %d: indented text outside a list" % number)
-        if body.startswith("- ") or body == "-":
-            item = {}
-            section.append(item)
-            body = body[1:].strip()
-            if not body:
-                continue
-        elif item is None:
-            raise RoomsError("line %d: expected a list item" % number)
-        key, sep, rest = body.partition(":")
-        if not sep:
-            raise RoomsError("line %d: expected key: value" % number)
-        if key.strip() in item:
-            raise RoomsError("line %d: duplicate key %s" % (number, key.strip()))
-        item[key.strip()] = value(rest)
-    return result
+    """Returns the mapping in text, or raises RoomsError."""
+    try:
+        return yaml.safe_load(text) or {}
+    except yaml.YAMLError as e:
+        raise RoomsError("invalid YAML: %s" % e)
 
 
 def validate(data):
@@ -286,40 +180,10 @@ class Rooms:
 
 
 # Export.
-def plain(text):
-    return bool(PLAIN.match(text)) and text not in ("null", "true", "false", "~") and not NUMBER.match(text) and not text.endswith(" ")
-
-
-def dump_scalar(v):
-    if v is None:
-        return "null"
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return str(v)
-    return v if plain(v) else json.dumps(v, ensure_ascii=False)
-
-
-def dump_value(v):
-    if isinstance(v, list):
-        return "[" + ", ".join(dump_scalar(i) for i in v) + "]"
-    return dump_scalar(v)
-
-
 def dump(data):
-    """Returns rooms.yaml text for data, in the YAML subset that parse reads."""
-    lines = []
-    for section in ("floors", "areas", "labels", "devices"):
-        items = data.get(section)
-        if not items:
-            continue
-        lines.append("%s:" % section)
-        for entry in items:
-            first = True
-            for field, v in entry.items():
-                lines.append("%s%s: %s" % ("  - " if first else "    ", field, dump_value(v)))
-                first = False
-    return "\n".join(lines) + "\n" if lines else "{}\n"
+    """Returns rooms.yaml text for data."""
+    data = {k: v for k, v in data.items() if v}
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True) if data else "{}\n"
 
 
 def export(admin):
