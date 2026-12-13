@@ -1,7 +1,9 @@
 # app-home-assistant.yaml facet tests
-# The facet takes optional storage_class and gateway keys and needs dns.private_domain for its host name.
+# The facet takes an optional gateway key and needs dns.private_domain for its host name.
 
 cases:
+
+
   - name: accepts home.assistant.enabled with a private domain
     values:
       platform: docker
@@ -14,52 +16,6 @@ cases:
       home:
         assistant:
           enabled: true
-
-  - name: accepts a home.assistant.storage_class override
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      cluster:
-        storage:
-          driver: mayastor
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: replicated
-
-  - name: accepts home.assistant.storage_class single
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: single
-
-  - name: rejects a home.assistant.storage_class outside the enum
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: fast
-    expectError: true
 
   - name: rejects an unknown home.assistant key
     values:
@@ -163,92 +119,6 @@ cases:
           enabled: false
           gateway: external
 
-  - name: fails composition for home.assistant.storage_class replicated on the default driver
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: replicated
-    expectError: true
-
-  - name: fails composition for home.assistant.storage_class replicated on longhorn without ha
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      cluster:
-        storage:
-          driver: longhorn
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: replicated
-    expectError: true
-
-  - name: accepts home.assistant.storage_class replicated on longhorn with ha
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      topology: ha
-      cluster:
-        storage:
-          driver: longhorn
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: replicated
-
-  - name: accepts home.assistant.storage_class replicated on mayastor
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      cluster:
-        storage:
-          driver: mayastor
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: replicated
-
-  - name: fails composition for home.assistant.storage_class replicated on openebs
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      cluster:
-        storage:
-          driver: openebs
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: replicated
-    expectError: true
-
   - name: deploys Home Assistant in the install tier
     values:
       platform: docker
@@ -270,51 +140,6 @@ cases:
             interval: 5m
             components:
               - home-assistant
-
-  - name: adds the single storage class to each volume
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: single
-    expect:
-      flux:
-        - name: home
-          install:
-            components:
-              - home-assistant
-              - home-assistant/storage/single
-
-  - name: adds the replicated storage class to each volume
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      cluster:
-        storage:
-          driver: mayastor
-      dns:
-        private_domain: home.example.com
-      home:
-        assistant:
-          enabled: true
-          storage_class: replicated
-    expect:
-      flux:
-        - name: home
-          install:
-            components:
-              - home-assistant
-              - home-assistant/storage/replicated
 
   - name: publishes the routes under the private domain
     values:
@@ -1475,4 +1300,109 @@ cases:
         assistant:
           enabled: true
           config_size: big
+    expectError: true
+
+  - name: uses the replicated storage class on mayastor with ha
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      topology: ha
+      cluster:
+        storage:
+          driver: mayastor
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/storage/replicated
+
+  - name: uses the replicated storage class on longhorn with ha
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      topology: ha
+      cluster:
+        storage:
+          driver: longhorn
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/storage/replicated
+
+  - name: keeps the cluster default class on the default driver with ha
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      topology: ha
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+
+  - name: keeps the cluster default class on mayastor without ha
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      cluster:
+        storage:
+          driver: mayastor
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+
+  - name: rejects home.assistant.storage_class
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        assistant:
+          enabled: true
+          storage_class: replicated
     expectError: true

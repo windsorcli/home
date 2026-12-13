@@ -45,7 +45,7 @@ recorder:
 
 The new database starts empty. The old history stays in `home-assistant_v2.db` on the volume and is not imported. Set `enabled` to `false` to go back to it.
 
-`home.assistant.config_size` sets the size of the config volume, 5Gi by default.
+`home.assistant.config_size` sets the size of the config volume, 5Gi by default. Home Assistant has no `storage_class` value. With `topology: ha` and the `mayastor` or `longhorn` driver, its volume uses the `replicated` class. Otherwise it uses the default class of the cluster.
 
 To give Home Assistant another host name, such as the bare private domain, set `home.assistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
 
