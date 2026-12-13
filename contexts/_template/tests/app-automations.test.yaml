@@ -650,7 +650,7 @@ cases:
                       secretName: s
     expectError: true
 
-  - name: rejects a header with no secretName
+  - name: rejects a header with no value and no secretName
     values:
       platform: docker
       mqtt:
@@ -667,7 +667,7 @@ cases:
                       name: Authorization
     expectError: true
 
-  - name: rejects a header value in the context values
+  - name: rejects a header with both a value and a secretName
     values:
       platform: docker
       mqtt:
@@ -685,6 +685,60 @@ cases:
                       secretName: s
                       value: abc
     expectError: true
+
+  - name: makes a Secret for each header with a value
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: blinds
+              connections:
+                http:
+                  - host: api.example.com
+                    header:
+                      name: Authorization
+                      value: ${secret("example_key")}
+                  - host: other.example.com
+            - name: lights
+              connections:
+                http:
+                  - host: plain.example.com
+                  - host: keyed.example.com
+                    header:
+                      name: X-Api-Key
+                      value: ${secret("keyed_key")}
+                  - host: own.example.com
+                    header:
+                      name: X-Own
+                      secretName: mine
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_routines: '[  {    "connections": {      "http": [        {          "header": {            "name": "Authorization",            "secretKey": "value",            "secretName": "automation-blinds-api.example.com"          },          "host": "api.example.com"        },        {          "host": "other.example.com"        }      ]    },    "name": "blinds"  },  {    "connections": {      "http": [        {          "host": "plain.example.com"        },        {          "header": {            "name": "X-Api-Key",            "secretKey": "value",            "secretName": "automation-lights-keyed.example.com"          },          "host": "keyed.example.com"        },        {          "header": {            "name": "X-Own",            "secretName": "mine"          },          "host": "own.example.com"        }      ]    },    "name": "lights"  }]'
+          secrets:
+            automation-blinds-api.example.com:
+              namespaces:
+                - automations
+              data:
+                value: ${home.automations.routines[0].connections.http[0].header.value}
+            automation-lights-keyed.example.com:
+              namespaces:
+                - automations
+              data:
+                value: ${home.automations.routines[1].connections.http[1].header.value}
+    exclude:
+      flux:
+        - name: home
+          secrets:
+            automation-blinds-other.example.com: {}
+            automation-lights-plain.example.com: {}
+            automation-lights-own.example.com: {}
 
   - name: rejects more than 8 http entries
     values:

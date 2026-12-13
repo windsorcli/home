@@ -17,6 +17,8 @@ requires:
     message: A routine in home.automations.routines lists the same http host twice. Give each host one entry.
   - when: "any(home.automations.routines ?? [], len(#.connections?.http ?? []) > 0 || #.connections?.weather != nil) && (home.automations.http.egressPolicy ?? 'cilium') == 'cilium' && automations_cni != 'cilium'"
     message: A routine in home.automations.routines has an http or weather connection, but the CNI is not Cilium. Install Cilium, or set home.automations.http.egressPolicy to public.
+  - when: "any(home.automations.routines ?? [], any(#.connections?.http ?? [], #.header != nil && ((#.header.value != nil) == (#.header.secretName != nil))))"
+    message: A header of an http connection in home.automations.routines has both value and secretName, or neither. Set one of them.
   - when: "any(home.automations.routines ?? [], #.connections?.weather != nil) && (home.automations.location.latitude ?? '') == ''"
     message: A routine in home.automations.routines has a weather connection, but home.automations.location is not set. Set home.automations.location.latitude and home.automations.location.longitude.
   - when: "((home.automations.location.latitude ?? '') == '') != ((home.automations.location.longitude ?? '') == '')"
@@ -28,6 +30,15 @@ config:
   # The CNI driver, with the rule of core: cilium on Talos, flannel on Docker Desktop.
   - name: automations_cni
     value: "${cluster.cni.driver ?? (workstation.runtime == 'docker-desktop' ? 'flannel' : (((cluster.driver ?? (platform == 'aws' ? 'eks' : (platform == 'azure' ? 'aks' : (platform == 'gcp' ? 'gke' : 'talos')))) == 'talos') ? 'cilium' : ''))}"
+
+  # The routines for the chart. A header with a value gets the name of the Secret that the facet makes.
+  - name: automations_routines_effective
+    value: >-
+      ${map(home.automations.routines ?? [], let r = #; fromPairs(map(toPairs(r), #[0] == 'connections' ? ['connections', fromPairs(map(toPairs(r.connections), #[0] == 'http' ? ['http', map(#[1], let e = #; e.header?.value == nil ? e : fromPairs(map(toPairs(e), #[0] == 'header' ? ['header', {name: e.header.name, secretName: 'automation-' + r.name + '-' + e.host, secretKey: 'value'}] : #)))] : #))] : #)))}
+  # One Secret for each header with a value, read from the context values.
+  - name: automations_header_secrets
+    value: >-
+      ${fromPairs(map(filter(0..(len(home.automations.routines ?? []) * 8 - 1), let j = # % 8; any((home.automations.routines[floor(# / 8)].connections?.http ?? [])[j:j + 1], #.header?.value != nil)), let i = floor(# / 8); let j = # % 8; let r = home.automations.routines[i]; ['automation-' + r.name + '-' + r.connections.http[j].host, {namespaces: ['automations'], data: {value: 'home.automations.routines[' + string(i) + '].connections.http[' + string(j) + '].header.value'}}]))}
 
 # Flux
 # =============================================================================
@@ -43,8 +54,12 @@ flux:
       timeout: 10m
       interval: 5m
       substitutions:
-        automations_routines: '${replace(toJSON(home.automations.routines ?? []), "\n", "")}'
+        automations_routines: '${replace(toJSON(automations_routines_effective), "\n", "")}'
         automations_http_egress_policy: ${home.automations.http.egressPolicy ?? 'cilium'}
+
+  # The Secrets of the headers that have a value.
+  - name: home
+    secrets: ${automations_header_secrets}
 
   # Rooms and device names, from rooms.yaml in the user's project. Needs no Home Assistant.
   - name: home

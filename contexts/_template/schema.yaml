@@ -350,17 +350,22 @@ properties:
                             description: TCP port of the host.
                           header:
                             type: object
-                            description: One request header that the runner adds to each request to this host. The value comes from the Secret that secretName names, which you make in the namespace automations. The chart mounts it and never changes it.
+                            description: One request header that the runner adds to each request to this host. Set value, and the facet makes the Secret. Or set secretName, for a Secret that you make in the namespace automations. A header MUST have one of the two.
                             properties:
                               name:
                                 type: string
                                 pattern: ^[A-Za-z0-9!#$%&'*+.^_`|~-]+$
                                 description: Name of the request header, such as Authorization.
+                              value:
+                                type: string
+                                minLength: 1
+                                sensitive: true
+                                description: The header value, such as ${secret("example_api_key")}. The facet makes the Secret automation-<routine>-<host> in the namespace automations from it.
                               secretName:
                                 type: string
                                 minLength: 1
                                 maxLength: 253
-                                description: Name of a Secret in the namespace automations that you made.
+                                description: Name of a Secret in the namespace automations that you made. The facet reads the name and never changes the Secret.
                               secretKey:
                                 type: string
                                 minLength: 1
@@ -368,7 +373,6 @@ properties:
                                 description: Key in the Secret that secretName names.
                             required:
                               - name
-                              - secretName
                             additionalProperties: false
                         required:
                           - host
