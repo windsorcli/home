@@ -45,17 +45,18 @@ cases:
               namespaces:
                 - automations
               files:
-                - "${home.automations.files ?? 'automations/*.py'}"
+                - "${home.config.path ?? 'home'}/routines/*.py"
 
-  - name: reads the routine code from the user pattern
+  - name: reads the routine code from home.config.path
     values:
       platform: docker
       mqtt:
         enabled: true
       home:
+        config:
+          path: code
         automations:
           enabled: true
-          files: code/*.py
           routines:
             - name: nightly
     expect:
@@ -64,7 +65,7 @@ cases:
           configMaps:
             automations-python:
               files:
-                - "${home.automations.files ?? 'automations/*.py'}"
+                - "${home.config.path ?? 'home'}/routines/*.py"
 
   - name: leaves out the ConfigMap when there are no routines
     values:
