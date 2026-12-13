@@ -167,7 +167,7 @@ Windsor pins the files of the `home-assistant` folder of your project, and Home 
 | `home-assistant/scripts.yaml` | `home-assistant-files` | `/config/scripts.yaml` | Copied only when the volume has none |
 | `home-assistant/scenes.yaml` | `home-assistant-files` | `/config/scenes.yaml` | Copied only when the volume has none |
 
-The `project-files` init container does the copies. Every file is optional, and a missing file gives an empty ConfigMap key set. Each path is relative to the project root, and the [ConfigMaps reference](https://github.com/windsorcli/cli/blob/main/docs/reference/configmaps.md) gives the rules for a pattern.
+The `project-files` init container does the copies. Every file is optional, and a missing file gives no ConfigMap key. Each path is relative to the project root, and the [ConfigMaps reference](https://github.com/windsorcli/cli/blob/main/docs/reference/configmaps.md) gives the rules for a pattern.
 
 The UI writes `automations.yaml`, `scripts.yaml` and `scenes.yaml`, so Home Assistant keeps the copy on the volume after the first start. A change to one of these files in the project does not replace it. To pin a file, copy it from the volume into the project, as the next section shows, and delete the file on the volume. The next start copies the project file.
 
