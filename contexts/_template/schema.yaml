@@ -99,7 +99,7 @@ properties:
           secret_rotation:
             type: string
             description: Any new value regenerates every generated secret at the next apply.
-          size:
+          config_size:
             type: string
             pattern: ^[0-9]+(Mi|Gi|Ti)$
             description: Size of the Home Assistant config volume, as a Kubernetes quantity. Unset uses 5Gi. You can raise it later if the StorageClass allows expansion.

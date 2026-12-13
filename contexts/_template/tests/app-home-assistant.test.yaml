@@ -1431,7 +1431,7 @@ cases:
       home:
         assistant:
           enabled: true
-          size: 20Gi
+          config_size: 20Gi
           database:
             size: 30Gi
     expect:
@@ -1474,5 +1474,5 @@ cases:
       home:
         assistant:
           enabled: true
-          size: big
+          config_size: big
     expectError: true
