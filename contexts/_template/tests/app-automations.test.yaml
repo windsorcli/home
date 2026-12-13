@@ -740,6 +740,38 @@ cases:
             automation-lights-plain.example.com: {}
             automation-lights-own.example.com: {}
 
+  - name: makes a Secret for a header on the eighth http entry of the last routine
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: first
+            - name: last
+              connections:
+                http:
+                  - host: h0.example.com
+                  - host: h1.example.com
+                  - host: h2.example.com
+                  - host: h3.example.com
+                  - host: h4.example.com
+                  - host: h5.example.com
+                  - host: h6.example.com
+                  - host: h7.example.com
+                    header:
+                      name: Authorization
+                      value: ${secret("eighth_key")}
+    expect:
+      flux:
+        - name: home
+          secrets:
+            automation-last-h7.example.com:
+              data:
+                value: ${home.automations.routines[1].connections.http[7].header.value}
+
   - name: rejects more than 8 http entries
     values:
       platform: docker
