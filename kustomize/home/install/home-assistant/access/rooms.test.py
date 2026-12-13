@@ -224,6 +224,15 @@ class ExportTest(unittest.TestCase):
             driver.rooms_export(Ha())
         self.assertEqual("".join(c.args[0] for c in out.write.call_args_list), "labels:\n- label_id: a\n  name: A\n")
 
+    def test_main_exits_0_on_success_and_1_on_failure(self):
+        with mock.patch.object(driver, "rooms_export"), mock.patch.object(driver, "Api"), mock.patch("sys.argv", ["driver.py", "rooms-export"]):
+            self.assertEqual(driver.main(), 0)
+        failure = mock.patch.object(driver, "rooms_export", side_effect=driver.HomeAssistantUnavailable("down"))
+        with failure, mock.patch.object(driver, "Api"), mock.patch("sys.argv", ["driver.py", "rooms-export"]), mock.patch("sys.stderr"):
+            self.assertEqual(driver.main(), 1)
+        with mock.patch.object(driver, "Api"), mock.patch("sys.argv", ["driver.py", "other"]), mock.patch("sys.stderr"):
+            self.assertEqual(driver.main(), 2)
+
 
 class DriverSyncTest(unittest.TestCase):
     def setUp(self):
