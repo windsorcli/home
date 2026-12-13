@@ -98,14 +98,6 @@ properties:
             description: Size of the Home Assistant config volume, as a Kubernetes quantity. Unset uses 5Gi. You can raise it later if the StorageClass allows expansion.
         additionalProperties: false
 
-      rooms:
-        type: object
-        properties:
-          file:
-            type: string
-            pattern: ^[^./][^/]*(/[^./][^/]*)*$
-            description: Rooms file in the project. Unset uses rooms.yaml. The path MUST NOT start under contexts/ or have a segment that starts with a dot. It sits at the project root because the bridges and routines use it without Home Assistant.
-        additionalProperties: false
 
       zigbee2mqtt:
         type: object

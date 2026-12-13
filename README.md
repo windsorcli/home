@@ -196,7 +196,7 @@ For Zigbee2MQTT, copy the device and group names the same way:
 kubectl -n zigbee2mqtt cp deploy/zigbee2mqtt:/app/data/configuration.yaml zigbee2mqtt/configuration.yaml
 ```
 
-Move the `devices:` and `groups:` maps of that file into `zigbee2mqtt/devices.yaml` and `zigbee2mqtt/groups.yaml`, and delete the copy. The `rooms-export` command of the `access-driver` exports the room data in the same way.
+Move the `devices:` and `groups:` maps of that file into `zigbee2mqtt/devices.yaml` and `zigbee2mqtt/groups.yaml`, and delete the copy.
 
 #### Move from a stock `/config`
 
