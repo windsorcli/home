@@ -242,6 +242,30 @@ properties:
                   - control
                 default: control
                 description: Home Assistant access of the runner when home.homeassistant.enabled is true. read reads each entity. control also calls services.
+          http:
+            type: object
+            properties:
+              egressPolicy:
+                type: string
+                enum:
+                  - cilium
+                  - public
+                default: cilium
+                description: How the runner limits the egress of a routine with an http or weather connection. cilium limits it by host name and needs the Cilium CNI. public allows each public address on the ports of the routine, so only the SDK limits the host. Use it on a cluster with no Cilium.
+            additionalProperties: false
+          location:
+            type: object
+            properties:
+              latitude:
+                type: string
+                sensitive: true
+                description: Latitude of the home in degrees, such as ${secret("home", "location", "latitude")}. Two decimals are enough.
+              longitude:
+                type: string
+                sensitive: true
+                description: Longitude of the home in degrees, such as ${secret("home", "location", "longitude")}.
+            additionalProperties: false
+            description: Location of the home, for a routine that uses weather. Set latitude and longitude together.
           routines:
             type: array
             maxItems: 32
@@ -300,6 +324,67 @@ properties:
                                 - state_changed
                                 - call_service
                           description: Home Assistant event types that the routine can trigger on, such as tag_scanned. The access driver publishes each event to homeassistant-events/<event_type>. state_changed and call_service are not permitted. The routine also needs an mqtt connection.
+                      additionalProperties: false
+                    http:
+                      type: array
+                      maxItems: 8
+                      description: External hosts that the routine can reach over HTTPS. Each host MUST be unique in the list. An entry with host "*" opens HTTPS on port 443 to each public address, and MUST NOT have port or header. Named hosts need Cilium, or home.automations.http.egressPolicy set to public.
+                      items:
+                        type: object
+                        properties:
+                          host:
+                            type: string
+                            maxLength: 253
+                            description: A fully qualified DNS name, or "*". A name MUST NOT be an IP address, MUST NOT have a wildcard, and MUST NOT end in .local or .cluster.local.
+                            anyOf:
+                              - const: "*"
+                              - allOf:
+                                  - pattern: ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$
+                                  - not:
+                                      pattern: \.local$
+                          port:
+                            type: integer
+                            minimum: 1
+                            maximum: 65535
+                            default: 443
+                            description: TCP port of the host.
+                          header:
+                            type: object
+                            description: One request header that the runner adds to each request to this host. The value comes from the Secret that secretName names, which you make in the namespace automations. The chart mounts it and never changes it.
+                            properties:
+                              name:
+                                type: string
+                                pattern: ^[A-Za-z0-9!#$%&'*+.^_`|~-]+$
+                                description: Name of the request header, such as Authorization.
+                              secretName:
+                                type: string
+                                minLength: 1
+                                maxLength: 253
+                                description: Name of a Secret in the namespace automations that you made.
+                              secretKey:
+                                type: string
+                                minLength: 1
+                                default: value
+                                description: Key in the Secret that secretName names.
+                            required:
+                              - name
+                              - secretName
+                            additionalProperties: false
+                        required:
+                          - host
+                        allOf:
+                          - if:
+                              properties:
+                                host:
+                                  const: "*"
+                            then:
+                              properties:
+                                port: false
+                                header: false
+                        additionalProperties: false
+                    weather:
+                      type: object
+                      description: Weather data from Open-Meteo for the location of the home. Set it to {} for a routine that imports weather. It needs home.automations.location. The free API is for non-commercial use, and the data needs attribution.
                       additionalProperties: false
                   additionalProperties: false
                 resources:

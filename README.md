@@ -89,9 +89,37 @@ Each routine has these keys:
 - `connections.mqtt.subscribe` and `connections.mqtt.publish` list the topic filters that the routine may read and write. The chart makes one `MQTTUser` for each routine from these lists.
 - `connections.mqtt.rotation` sets how often the broker credentials of the routine rotate.
 - `connections.home-assistant.events` lists up to 16 Home Assistant event types that the routine can trigger on, such as `tag_scanned`. The routine MUST also have a `connections.mqtt` key.
+- `connections.http` lists up to 8 external hosts that the routine can reach over HTTPS. Each entry has a `host`, a `port` (default `443`) and an optional `header`. Each `host` MUST be unique in the list, a fully qualified DNS name, and not an IP address, a name with a wildcard, or a name that ends in `.local`. The entry `host: "*"` opens HTTPS on port 443 to each public address. It MUST NOT have a `port` or a `header`.
+- `connections.weather` is `{}`. A routine that imports the `weather` module needs it, and needs `home.automations.location`. Open-Meteo gives the data: the free API is for non-commercial use, and the data needs attribution.
 - `resources` sets the CPU and memory requests and limits of the pod.
 
 You can set up to 32 routines. The facet fails composition when `mqtt.enabled` is not `true`.
+
+#### External hosts and weather
+
+A routine with an `http` or `weather` connection gets egress to the hosts that it lists. The chart limits the egress by host name with a `CiliumNetworkPolicy`, so the cluster MUST run Cilium. `core` uses Cilium on Talos. Docker Desktop and a context with `cluster.cni.driver: flannel` do not. The facet fails composition on such a cluster, unless you set `home.automations.http.egressPolicy` to `public`. Then each routine can reach each public address on the ports of its hosts, and only the SDK limits the host.
+
+```yaml
+home:
+  automations:
+    http:
+      egressPolicy: cilium
+    location:
+      latitude: ${secret("home", "location", "latitude")}
+      longitude: ${secret("home", "location", "longitude")}
+    routines:
+      - name: blinds
+        connections:
+          weather: {}
+          http:
+            - host: api.example.com
+              header:
+                name: Authorization
+                secretName: example-api
+                secretKey: value
+```
+
+A `header` reads its value from a Secret that you make in the namespace `automations`. The facet does not make or change this Secret, and it accepts no header value in the context values. The facet fails composition when a routine lists a host twice, when a routine has `weather` and `home.automations.location` is not set, or when only one of `latitude` and `longitude` is set.
 
 When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and lutron2mqtt) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
 

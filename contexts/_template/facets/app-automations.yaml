@@ -13,6 +13,21 @@ requires:
     message: home.automations.routines has two routines with the same name. Give each routine its own name.
   - when: "any(home.automations.routines ?? [], len(#.connections?.['home-assistant']?.events ?? []) > 0 && #.connections?.mqtt == nil)"
     message: A routine in home.automations.routines has Home Assistant events but no mqtt connection. Add connections.mqtt to the routine, or remove its events.
+  - when: "any(home.automations.routines ?? [], len(#.connections?.http ?? []) != len(uniq(map(#.connections?.http ?? [], #.host))))"
+    message: A routine in home.automations.routines lists the same http host twice. Give each host one entry.
+  - when: "any(home.automations.routines ?? [], len(#.connections?.http ?? []) > 0 || #.connections?.weather != nil) && (home.automations.http.egressPolicy ?? 'cilium') == 'cilium' && automations_cni != 'cilium'"
+    message: A routine in home.automations.routines has an http or weather connection, but the CNI is not Cilium. Install Cilium, or set home.automations.http.egressPolicy to public.
+  - when: "any(home.automations.routines ?? [], #.connections?.weather != nil) && (home.automations.location.latitude ?? '') == ''"
+    message: A routine in home.automations.routines has a weather connection, but home.automations.location is not set. Set home.automations.location.latitude and home.automations.location.longitude.
+  - when: "((home.automations.location.latitude ?? '') == '') != ((home.automations.location.longitude ?? '') == '')"
+    message: home.automations.location has only one of latitude and longitude. Set both.
+
+# Config
+# =============================================================================
+config:
+  # The CNI driver, with the rule of core: cilium on Talos, flannel on Docker Desktop.
+  - name: automations_cni
+    value: "${cluster.cni.driver ?? (workstation.runtime == 'docker-desktop' ? 'flannel' : (((cluster.driver ?? (platform == 'aws' ? 'eks' : (platform == 'azure' ? 'aks' : (platform == 'gcp' ? 'gke' : 'talos')))) == 'talos') ? 'cilium' : ''))}"
 
 # Flux
 # =============================================================================
@@ -24,10 +39,12 @@ flux:
     install:
       components:
         - automations
+        - "${any(home.automations.routines ?? [], len(#.connections?.http ?? []) > 0 || #.connections?.weather != nil) ? 'automations/http' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
         automations_routines: '${replace(toJSON(home.automations.routines ?? []), "\n", "")}'
+        automations_http_egress_policy: ${home.automations.http.egressPolicy ?? 'cilium'}
 
   # Rooms and device names, from rooms.yaml in the user's project. Needs no Home Assistant.
   - name: home

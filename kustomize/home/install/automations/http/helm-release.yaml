@@ -1,0 +1,11 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: automation-runner
+  namespace: automations
+spec:
+  values:
+    http:
+      egress:
+        policy: ${automations_http_egress_policy}
