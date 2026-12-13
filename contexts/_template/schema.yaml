@@ -65,7 +65,7 @@ properties:
               path:
                 type: string
                 pattern: ^[^./][^/]*(/[^./][^/]*)*$
-                description: Folder in the project that holds the Home Assistant config, relative to the project root. Unset uses home-assistant. A path MUST NOT start under contexts/ or have a segment that starts with a dot. Windsor creates the ConfigMap home-assistant-packages from packages/*.yaml, mounted read-only at /config/packages. It creates home-assistant-files from configuration.yaml, automations.yaml, scripts.yaml and scenes.yaml. An init container copies configuration.yaml to the volume at each start, and copies each of the other three only when the volume has none. A missing file counts as absent. What the project lists wins at each apply, and the Home Assistant UI owns the rest.
+                description: Project folder for the Home Assistant config. Unset uses home-assistant. The path MUST NOT start under contexts/ or have a segment that starts with a dot. packages/*.yaml mounts read-only at /config/packages. configuration.yaml is copied to the volume at each start. automations.yaml, scripts.yaml and scenes.yaml are copied only when the volume has none.
               secrets:
                 type: object
                 additionalProperties:
@@ -104,7 +104,7 @@ properties:
           file:
             type: string
             pattern: ^[^./][^/]*(/[^./][^/]*)*$
-            description: Rooms file in the project, relative to the project root. Unset uses rooms.yaml. The path MUST NOT start under contexts/ or have a segment that starts with a dot. The file is at the project root, and not in the Home Assistant folder, because the bridges and the routines use it with no Home Assistant.
+            description: Rooms file in the project. Unset uses rooms.yaml. The path MUST NOT start under contexts/ or have a segment that starts with a dot. It sits at the project root because the bridges and routines use it without Home Assistant.
         additionalProperties: false
 
       zigbee2mqtt:
@@ -131,7 +131,7 @@ properties:
               path:
                 type: string
                 pattern: ^[^./][^/]*(/[^./][^/]*)*$
-                description: Folder in the project that holds devices.yaml and groups.yaml, relative to the project root. Unset uses zigbee2mqtt. A path MUST NOT start under contexts/ or have a segment that starts with a dot. Windsor creates the ConfigMap zigbee2mqtt-config from the two files, and an init container merges them into configuration.yaml on the Zigbee2MQTT volume before each start. A missing file counts as empty. Each key of an entry replaces the same key on the volume. Devices, groups and keys that the files do not list stay, and the UI owns them. The merge refuses to change any other key, such as the network key.
+                description: Project folder for devices.yaml and groups.yaml. Unset uses zigbee2mqtt. The path MUST NOT start under contexts/ or have a segment that starts with a dot. Before each start, an init container merges the files into configuration.yaml on the volume. A missing file counts as empty. The merge refuses to change keys such as the network key.
             additionalProperties: false
           storage_class:
             type: string
@@ -247,7 +247,7 @@ properties:
           path:
             type: string
             pattern: ^[^./][^/]*(/[^./][^/]*)*$
-            description: Folder in the project that holds the routine code, relative to the project root. Unset uses routines. A path MUST NOT start under contexts/ or have a segment that starts with a dot. The facet puts each *.py file of the folder in the ConfigMap automations-python, with one key for each file. A routine named pico-dimmer runs pico-dimmer.py. The code is not secret, and a routine can read the code of the others.
+            description: Project folder for the routine code. Unset uses routines. The path MUST NOT start under contexts/ or have a segment that starts with a dot. Each *.py file goes in the ConfigMap automations-python. A routine named pico-dimmer runs pico-dimmer.py. The code is not secret, and a routine can read the code of the others.
           home_assistant:
             type: object
             properties:
