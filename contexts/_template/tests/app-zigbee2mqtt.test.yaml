@@ -348,10 +348,10 @@ cases:
           configMaps:
             zigbee2mqtt-config:
               files:
-                - "${home.zigbee2mqtt.config.path ?? 'zigbee2mqtt'}/devices.yaml"
-                - "${home.zigbee2mqtt.config.path ?? 'zigbee2mqtt'}/groups.yaml"
+                - "${home.config.path ?? 'home'}/zigbee2mqtt/devices.yaml"
+                - "${home.config.path ?? 'home'}/zigbee2mqtt/groups.yaml"
 
-  - name: reads the config from the project path
+  - name: reads the config from home.config.path
     values:
       platform: docker
       mqtt:
@@ -361,10 +361,10 @@ cases:
       dns:
         private_domain: home.example.com
       home:
+        config:
+          path: tests/fixtures/home
         zigbee2mqtt:
           enabled: true
-          config:
-            path: tests/fixtures/zigbee2mqtt-config
     expect:
       flux:
         - name: home

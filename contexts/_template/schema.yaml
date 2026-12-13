@@ -12,6 +12,14 @@ properties:
     type: object
     description: The home automation apps. Each app is an MQTT client in the home Flux layer.
     properties:
+      config:
+        type: object
+        properties:
+          path:
+            type: string
+            pattern: ^[^./][^/]*(/[^./][^/]*)*$
+            description: Project folder for the app config. Unset uses home. The path MUST NOT start under contexts/ or have a segment that starts with a dot. A context can set its own folder, such as home/staging. It holds home-assistant/ (packages/*.yaml, configuration.yaml, automations.yaml, scripts.yaml, scenes.yaml), zigbee2mqtt/ (devices.yaml, groups.yaml) and routines/ (*.py). Home Assistant mounts packages read-only, copies configuration.yaml at each start, and copies the other three only when the volume has none. An init container merges the Zigbee2MQTT files into its configuration.yaml. Each routine file goes in the ConfigMap automations-python.
+        additionalProperties: false
       homeassistant:
         type: object
         properties:
@@ -62,10 +70,6 @@ properties:
           config:
             type: object
             properties:
-              path:
-                type: string
-                pattern: ^[^./][^/]*(/[^./][^/]*)*$
-                description: Project folder for the Home Assistant config. Unset uses home-assistant. The path MUST NOT start under contexts/ or have a segment that starts with a dot. packages/*.yaml mounts read-only at /config/packages. configuration.yaml is copied to the volume at each start. automations.yaml, scripts.yaml and scenes.yaml are copied only when the volume has none.
               secrets:
                 type: object
                 additionalProperties:
@@ -117,14 +121,6 @@ properties:
             type: string
             sensitive: true
             description: Token for the Zigbee2MQTT web UI, stored in the zigbee2mqtt-frontend Secret. Generated when unset.
-          config:
-            type: object
-            properties:
-              path:
-                type: string
-                pattern: ^[^./][^/]*(/[^./][^/]*)*$
-                description: Project folder for devices.yaml and groups.yaml. Unset uses zigbee2mqtt. The path MUST NOT start under contexts/ or have a segment that starts with a dot. Before each start, an init container merges the files into configuration.yaml on the volume. A missing file counts as empty. The merge refuses to change keys such as the network key.
-            additionalProperties: false
           storage_class:
             type: string
             enum:
@@ -236,10 +232,6 @@ properties:
             type: boolean
             default: false
             description: Run the automation runner. It runs each routine in its own pod with its own MQTT user. Needs mqtt.enabled.
-          path:
-            type: string
-            pattern: ^[^./][^/]*(/[^./][^/]*)*$
-            description: Project folder for the routine code. Unset uses routines. The path MUST NOT start under contexts/ or have a segment that starts with a dot. Each *.py file goes in the ConfigMap automations-python. A routine named pico-dimmer runs pico-dimmer.py. The code is not secret, and a routine can read the code of the others.
           home_assistant:
             type: object
             properties:

@@ -760,15 +760,15 @@ cases:
           configMaps:
             home-assistant-packages:
               files:
-                - "${home.homeassistant.config.path ?? 'home-assistant'}/packages/*.yaml"
+                - "${home.config.path ?? 'home'}/home-assistant/packages/*.yaml"
             home-assistant-files:
               files:
-                - "${home.homeassistant.config.path ?? 'home-assistant'}/configuration.yaml"
-                - "${home.homeassistant.config.path ?? 'home-assistant'}/automations.yaml"
-                - "${home.homeassistant.config.path ?? 'home-assistant'}/scripts.yaml"
-                - "${home.homeassistant.config.path ?? 'home-assistant'}/scenes.yaml"
+                - "${home.config.path ?? 'home'}/home-assistant/configuration.yaml"
+                - "${home.config.path ?? 'home'}/home-assistant/automations.yaml"
+                - "${home.config.path ?? 'home'}/home-assistant/scripts.yaml"
+                - "${home.config.path ?? 'home'}/home-assistant/scenes.yaml"
 
-  - name: reads the Home Assistant files from the project path
+  - name: reads the Home Assistant files from home.config.path
     values:
       platform: docker
       mqtt:
@@ -778,10 +778,10 @@ cases:
       dns:
         private_domain: home.example.com
       home:
+        config:
+          path: tests/fixtures/home
         homeassistant:
           enabled: true
-          config:
-            path: tests/fixtures/ha-config
     expect:
       flux:
         - name: home
@@ -803,10 +803,10 @@ cases:
       dns:
         private_domain: home.example.com
       home:
+        config:
+          path: absent-folder
         homeassistant:
           enabled: true
-          config:
-            path: absent-folder
     expect:
       flux:
         - name: home
@@ -949,7 +949,7 @@ cases:
             checksum: abc123
     expectError: true
 
-  - name: rejects the Home Assistant path /config
+  - name: rejects the config path /config
     values:
       platform: docker
       mqtt:
@@ -959,13 +959,13 @@ cases:
       dns:
         private_domain: home.example.com
       home:
+        config:
+          path: /config
         homeassistant:
           enabled: true
-          config:
-            path: /config
     expectError: true
 
-  - name: rejects the Home Assistant path ../config
+  - name: rejects the config path ../config
     values:
       platform: docker
       mqtt:
@@ -975,13 +975,13 @@ cases:
       dns:
         private_domain: home.example.com
       home:
+        config:
+          path: ../config
         homeassistant:
           enabled: true
-          config:
-            path: ../config
     expectError: true
 
-  - name: rejects the Home Assistant path .hidden/ha
+  - name: rejects the config path .hidden/ha
     values:
       platform: docker
       mqtt:
@@ -991,13 +991,13 @@ cases:
       dns:
         private_domain: home.example.com
       home:
+        config:
+          path: .hidden/ha
         homeassistant:
           enabled: true
-          config:
-            path: .hidden/ha
     expectError: true
 
-  - name: rejects the Home Assistant path a/../b
+  - name: rejects the config path a/../b
     values:
       platform: docker
       mqtt:
@@ -1007,10 +1007,10 @@ cases:
       dns:
         private_domain: home.example.com
       home:
+        config:
+          path: a/../b
         homeassistant:
           enabled: true
-          config:
-            path: a/../b
     expectError: true
 
   - name: waits for the broker install before the workloads
@@ -1441,4 +1441,49 @@ cases:
         homeassistant:
           enabled: true
           storage_class: replicated
+    expectError: true
+
+  - name: rejects the per-app home.homeassistant.config.path
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+          config:
+            path: home-assistant
+    expectError: true
+
+  - name: rejects the per-app home.automations.path
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        automations:
+          enabled: true
+          path: routines
+    expectError: true
+
+  - name: rejects an unknown key in home.config
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        config:
+          file: rooms.yaml
     expectError: true

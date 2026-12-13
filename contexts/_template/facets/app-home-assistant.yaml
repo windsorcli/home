@@ -72,14 +72,14 @@ flux:
       home-assistant-packages:
         namespaces: [home-assistant]
         files:
-          - "${home.homeassistant.config.path ?? 'home-assistant'}/packages/*.yaml"
+          - "${home.config.path ?? 'home'}/home-assistant/packages/*.yaml"
       home-assistant-files:
         namespaces: [home-assistant]
         files:
-          - "${home.homeassistant.config.path ?? 'home-assistant'}/configuration.yaml"
-          - "${home.homeassistant.config.path ?? 'home-assistant'}/automations.yaml"
-          - "${home.homeassistant.config.path ?? 'home-assistant'}/scripts.yaml"
-          - "${home.homeassistant.config.path ?? 'home-assistant'}/scenes.yaml"
+          - "${home.config.path ?? 'home'}/home-assistant/configuration.yaml"
+          - "${home.config.path ?? 'home'}/home-assistant/automations.yaml"
+          - "${home.config.path ?? 'home'}/home-assistant/scripts.yaml"
+          - "${home.config.path ?? 'home'}/home-assistant/scenes.yaml"
 
   # Secrets, from the user's values.
   # Declared only when set, so a Secret that the user provides stays.

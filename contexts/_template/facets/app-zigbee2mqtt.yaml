@@ -66,8 +66,8 @@ flux:
       zigbee2mqtt-config:
         namespaces: [zigbee2mqtt]
         files:
-          - "${home.zigbee2mqtt.config.path ?? 'zigbee2mqtt'}/devices.yaml"
-          - "${home.zigbee2mqtt.config.path ?? 'zigbee2mqtt'}/groups.yaml"
+          - "${home.config.path ?? 'home'}/zigbee2mqtt/devices.yaml"
+          - "${home.config.path ?? 'home'}/zigbee2mqtt/groups.yaml"
 
   # Web UI token, from the user's value or the generated one.
   - name: home

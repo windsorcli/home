@@ -34,4 +34,4 @@ flux:
       automations-python:
         namespaces: [automations]
         files:
-          - "${home.automations.path ?? 'routines'}/*.py"
+          - "${home.config.path ?? 'home'}/routines/*.py"

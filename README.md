@@ -80,7 +80,7 @@ home:
             memory: 256Mi
 ```
 
-Put the Python code of the routines in `routines/*.py` in the project. The facet copies the files into the ConfigMap `automations-python` in the namespace `automations`. To read the files from another folder, set `home.automations.path` to its path, such as `code`. Do not put secrets in these files, because the ConfigMap is not encrypted.
+Put the Python code of the routines in `home/routines/*.py` in the project. The facet copies the files into the ConfigMap `automations-python` in the namespace `automations`. Do not put secrets in these files, because the ConfigMap is not encrypted.
 
 Each routine has these keys:
 
@@ -157,15 +157,27 @@ The `# renovate:` comment above `version` lets Renovate open a PR for each new r
 
 ### Home Assistant config
 
-Windsor pins the files of the `home-assistant` folder of your project, and Home Assistant owns the rest. At each `windsor apply`, the files that the project lists replace the same files in the app. Files that the project does not list stay as the UI wrote them. To read the files from another folder, set `home.homeassistant.config.path` to its path.
+The `home` folder of your project holds the config that Windsor pins for all the apps:
+
+```text
+home/
+  home-assistant/   configuration.yaml, packages/, automations.yaml, scripts.yaml, scenes.yaml
+  zigbee2mqtt/      devices.yaml, groups.yaml
+  routines/         *.py
+  rooms.yaml
+```
+
+To use another folder, set `home.config.path`. A context can set its own, such as `home/staging`. The folder MUST be in the project and MUST NOT be under `contexts/`.
+
+At each `windsor apply`, the files that the project lists replace the same files in the app. Files that the project does not list stay as the UI wrote them.
 
 | Project file | ConfigMap | In the pod | Rule |
 | --- | --- | --- | --- |
-| `home-assistant/packages/*.yaml` | `home-assistant-packages` | `/config/packages`, read-only | Always the project files |
-| `home-assistant/configuration.yaml` | `home-assistant-files` | `/config/configuration.yaml` | Copied at each start when the project has it |
-| `home-assistant/automations.yaml` | `home-assistant-files` | `/config/automations.yaml` | Copied only when the volume has none |
-| `home-assistant/scripts.yaml` | `home-assistant-files` | `/config/scripts.yaml` | Copied only when the volume has none |
-| `home-assistant/scenes.yaml` | `home-assistant-files` | `/config/scenes.yaml` | Copied only when the volume has none |
+| `home/home-assistant/packages/*.yaml` | `home-assistant-packages` | `/config/packages`, read-only | Always the project files |
+| `home/home-assistant/configuration.yaml` | `home-assistant-files` | `/config/configuration.yaml` | Copied at each start when the project has it |
+| `home/home-assistant/automations.yaml` | `home-assistant-files` | `/config/automations.yaml` | Copied only when the volume has none |
+| `home/home-assistant/scripts.yaml` | `home-assistant-files` | `/config/scripts.yaml` | Copied only when the volume has none |
+| `home/home-assistant/scenes.yaml` | `home-assistant-files` | `/config/scenes.yaml` | Copied only when the volume has none |
 
 The `project-files` init container does the copies. Every file is optional, and a missing file gives no ConfigMap key. Each path is relative to the project root, and the [ConfigMaps reference](https://github.com/windsorcli/cli/blob/main/docs/reference/configmaps.md) gives the rules for a pattern.
 
@@ -185,22 +197,22 @@ A project `configuration.yaml` that includes `automations.yaml`, `scripts.yaml` 
 Before you pin a UI-owned file, copy it from the volume into the project. Use a running Home Assistant pod:
 
 ```bash
-kubectl -n home-assistant cp deploy/home-assistant:/config/automations.yaml home-assistant/automations.yaml
-kubectl -n home-assistant cp deploy/home-assistant:/config/scripts.yaml home-assistant/scripts.yaml
-kubectl -n home-assistant cp deploy/home-assistant:/config/scenes.yaml home-assistant/scenes.yaml
+kubectl -n home-assistant cp deploy/home-assistant:/config/automations.yaml home/home-assistant/automations.yaml
+kubectl -n home-assistant cp deploy/home-assistant:/config/scripts.yaml home/home-assistant/scripts.yaml
+kubectl -n home-assistant cp deploy/home-assistant:/config/scenes.yaml home/home-assistant/scenes.yaml
 ```
 
 For Zigbee2MQTT, copy the device and group names the same way:
 
 ```bash
-kubectl -n zigbee2mqtt cp deploy/zigbee2mqtt:/app/data/configuration.yaml zigbee2mqtt/configuration.yaml
+kubectl -n zigbee2mqtt cp deploy/zigbee2mqtt:/app/data/configuration.yaml home/zigbee2mqtt/configuration.yaml
 ```
 
-Move the `devices:` and `groups:` maps of that file into `zigbee2mqtt/devices.yaml` and `zigbee2mqtt/groups.yaml`, and delete the copy.
+Move the `devices:` and `groups:` maps of that file into `home/zigbee2mqtt/devices.yaml` and `home/zigbee2mqtt/groups.yaml`, and delete the copy.
 
 #### Move from a stock `/config`
 
-If your Home Assistant runs from the stock `/config` volume, copy these paths into the `home-assistant` folder of your project, and commit them:
+If your Home Assistant runs from the stock `/config` volume, copy these paths into the `home/home-assistant` folder of your project, and commit them:
 
 - `configuration.yaml`, after you add the `packages` include
 - `automations.yaml`, `scripts.yaml` and `scenes.yaml`
@@ -209,19 +221,19 @@ If your Home Assistant runs from the stock `/config` volume, copy these paths in
 Do not copy the other files of the volume. Add them to the `.gitignore` of your project:
 
 ```gitignore
-home-assistant/.storage/
-home-assistant/.HA_VERSION
-home-assistant/.cloud/
-home-assistant/home-assistant_v2.db
-home-assistant/home-assistant_v2.db-shm
-home-assistant/home-assistant_v2.db-wal
-home-assistant/home-assistant.log
-home-assistant/home-assistant.log.*
-home-assistant/ip_bans.yaml
-home-assistant/known_devices.yaml
-home-assistant/tts/
-home-assistant/deps/
-home-assistant/secrets.yaml
+home/home-assistant/.storage/
+home/home-assistant/.HA_VERSION
+home/home-assistant/.cloud/
+home/home-assistant/home-assistant_v2.db
+home/home-assistant/home-assistant_v2.db-shm
+home/home-assistant/home-assistant_v2.db-wal
+home/home-assistant/home-assistant.log
+home/home-assistant/home-assistant.log.*
+home/home-assistant/ip_bans.yaml
+home/home-assistant/known_devices.yaml
+home/home-assistant/tts/
+home/home-assistant/deps/
+home/home-assistant/secrets.yaml
 ```
 
 #### Secrets
@@ -248,7 +260,7 @@ After you change a file or a secret value, run `windsor apply`. Windsor updates 
 
 ### Zigbee2MQTT devices and groups
 
-To keep the Zigbee2MQTT device and group names in Git, put `devices.yaml` and `groups.yaml` in the `zigbee2mqtt` folder of your project. To read them from another folder, set `home.zigbee2mqtt.config.path` to its path, such as `config/zigbee`. Windsor creates the ConfigMap `zigbee2mqtt-config` from the files. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing file counts as an empty map.
+To keep the Zigbee2MQTT device and group names in Git, put `devices.yaml` and `groups.yaml` in `home/zigbee2mqtt` in your project. Windsor creates the ConfigMap `zigbee2mqtt-config` from the files. Each file is a map in the format of the `devices` or `groups` key of the Zigbee2MQTT `configuration.yaml`. A missing file counts as an empty map.
 
 Before each start, an init container merges the two files into `configuration.yaml` on the Zigbee2MQTT volume. For each IEEE address or group ID in your files, each key of your entry replaces the same key on the volume. Devices, groups and keys that only the volume has stay, such as a device that you paired after the last change. The merge does not change other keys, such as the network key, and it fails if a change to one of them would occur. Before it writes, it copies the last file to `configuration.yaml.windsor-backup`. On the first start the volume has no `configuration.yaml` yet, so your names apply from the next start.
 
@@ -334,7 +346,7 @@ This applies to a cluster where `home_assistant.enabled` already runs Zigbee2MQT
    | `home_assistant.enabled`, for Zigbee2MQTT | `home.zigbee2mqtt.enabled: true` |
    | `home_assistant.zigbee2mqtt.gateway` | `home.zigbee2mqtt.gateway` |
    | `home_assistant.zigbee2mqtt.auth_token` | `home.zigbee2mqtt.auth_token` |
-   | `home_assistant.zigbee2mqtt.config.files` | `home.zigbee2mqtt.config.path`, the folder of the files |
+   | `home_assistant.zigbee2mqtt.config.files` | `home/zigbee2mqtt/devices.yaml` and `groups.yaml`, in the folder `home.config.path` sets |
    | `home_assistant.storage_class`, for Zigbee2MQTT | `home.zigbee2mqtt.storage_class` |
    | `home_assistant.secret_rotation` | `home.zigbee2mqtt.secret_rotation` |
    | `home_assistant.secret_ttl_days` | `home.zigbee2mqtt.secret_ttl_days` |
