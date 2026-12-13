@@ -296,3 +296,110 @@ cases:
             - name: r32
             - name: r33
     expectError: true
+
+  - name: passes the Home Assistant events of a routine to the chart
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: garage
+              connections:
+                mqtt:
+                  publish:
+                    - tuya2mqtt/+/+/set
+                home-assistant:
+                  events:
+                    - tag_scanned
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_routines: "[  {    \"connections\": {      \"home-assistant\": {        \"events\": [          \"tag_scanned\"        ]      },      \"mqtt\": {        \"publish\": [          \"tuya2mqtt/+/+/set\"        ]      }    },    \"name\": \"garage\"  }]"
+
+  - name: rejects Home Assistant events on a routine with no mqtt connection
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: garage
+              connections:
+                home-assistant:
+                  events:
+                    - tag_scanned
+    expectError: true
+
+  - name: rejects the state_changed event type
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: garage
+              connections:
+                mqtt: {}
+                home-assistant:
+                  events:
+                    - state_changed
+    expectError: true
+
+  - name: rejects the call_service event type
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: garage
+              connections:
+                mqtt: {}
+                home-assistant:
+                  events:
+                    - call_service
+    expectError: true
+
+  - name: rejects an event type with an upper-case letter
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: garage
+              connections:
+                mqtt: {}
+                home-assistant:
+                  events:
+                    - Tag_Scanned
+    expectError: true
+
+  - name: rejects more than 16 event types
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: garage
+              connections:
+                mqtt: {}
+                home-assistant:
+                  events: [e01, e02, e03, e04, e05, e06, e07, e08, e09, e10, e11, e12, e13, e14, e15, e16, e17]
+    expectError: true

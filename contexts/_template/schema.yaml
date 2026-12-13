@@ -285,6 +285,22 @@ properties:
                           type: string
                           description: Change this string to get a new MQTT password for the routine.
                       additionalProperties: false
+                    home-assistant:
+                      type: object
+                      properties:
+                        events:
+                          type: array
+                          maxItems: 16
+                          uniqueItems: true
+                          items:
+                            type: string
+                            pattern: ^[a-z0-9_]{1,64}$
+                            not:
+                              enum:
+                                - state_changed
+                                - call_service
+                          description: Home Assistant event types that the routine can trigger on, such as tag_scanned. The access driver publishes each event to homeassistant-events/<event_type>. state_changed and call_service are not permitted. The routine also needs an mqtt connection.
+                      additionalProperties: false
                   additionalProperties: false
                 resources:
                   type: object

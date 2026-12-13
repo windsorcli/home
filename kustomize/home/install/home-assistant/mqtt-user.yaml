@@ -6,7 +6,10 @@ metadata:
   namespace: home-assistant
 spec:
   consumer: true
+  topicRoots:
+    - homeassistant-events
   publish:
     - homeassistant/#
+    - homeassistant-events/#
   subscribe:
     - homeassistant/#
