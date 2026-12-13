@@ -447,6 +447,13 @@ class StatusTest(unittest.TestCase):
         third = driver.desired_status(self.claim(second), "Applied", "", {}, "t3")
         self.assertEqual(third["conditions"][0]["lastTransitionTime"], "t3")
 
+    def test_adds_a_relay_condition_with_its_own_transition_time(self):
+        first = driver.desired_status(self.claim(), "Applied", "", {}, "t1", ("RelayDisconnected", "x"))
+        self.assertEqual([c["type"] for c in first["conditions"]], ["Ready", "Relay"])
+        second = driver.desired_status(self.claim(first), "Applied", "", {}, "t2", ("Relaying", ""))
+        self.assertEqual([c["lastTransitionTime"] for c in second["conditions"]], ["t1", "t2"])
+        self.assertEqual(second["conditions"][1]["status"], "True")
+
     def test_returns_none_when_nothing_changed(self):
         status = driver.desired_status(self.claim(), "Applied", "", {"userId": "u"}, "t1")
         self.assertIsNone(driver.desired_status(self.claim(status), "Applied", "", {"userId": "u"}, "t2"))
@@ -459,6 +466,7 @@ class WebSocketTest(unittest.TestCase):
         self.ws.sock.settimeout(5)
         self.peer.settimeout(5)
         self.ws.buffer = b""
+        self.ws.lock = threading.Lock()
         self.addCleanup(self.ws.sock.close)
         self.addCleanup(self.peer.close)
 
@@ -504,6 +512,204 @@ class WebSocketTest(unittest.TestCase):
         self.peer.sendall(self.frame(0x8, b""))
         with self.assertRaises(ConnectionError):
             self.ws.recv()
+
+
+class FakeRelay:
+    def __init__(self, reason="Relaying"):
+        self.wanted = None
+        self.reason = reason
+
+    def want(self, events):
+        self.wanted = events
+
+    def state(self, events):
+        return self.reason, ""
+
+
+class RelayDriverTest(unittest.TestCase):
+    def setUp(self):
+        self.api = FakeApi()
+        self.api.labeled = {NS, "other"}
+        self.relay = FakeRelay()
+        self.driver = driver.Driver(self.api, FakeHomeAssistant(lambda: START), clock=lambda: START, relay=self.relay)
+        mock.patch.object(driver, "log").start()
+        self.addCleanup(mock.patch.stopall)
+
+    def add(self, name, events, namespace=NS, **metadata):
+        self.api.add_claim(name, namespace=namespace, **metadata)["spec"]["events"] = events
+
+    def conditions(self, name):
+        return {c["type"]: c["reason"] for c in self.api.claims[name]["status"]["conditions"]}
+
+    def test_relays_the_union_of_the_events_in_the_automations_namespace(self):
+        self.add("garage", ["tag_scanned", "zha_event"])
+        self.add("porch", ["tag_scanned", "state_changed", "Bad"])
+        self.add("elsewhere", ["other_event"], namespace="other")
+        self.add("plain", [])
+        self.driver.sync()
+        self.assertEqual(self.relay.wanted, {"tag_scanned", "zha_event"})
+        self.assertEqual(self.conditions("garage"), {"Ready": "Applied", "Relay": "Relaying"})
+        self.assertEqual(self.conditions("elsewhere"), {"Ready": "Applied", "Relay": "NotRelayed"})
+        self.assertEqual(self.conditions("plain"), {"Ready": "Applied"})
+
+    def test_reports_a_relay_that_cannot_publish(self):
+        self.relay.reason = "RelayUnavailable"
+        self.add("garage", ["tag_scanned"])
+        self.driver.sync()
+        relay = self.api.claims["garage"]["status"]["conditions"][1]
+        self.assertEqual((relay["status"], relay["reason"]), ("False", "RelayUnavailable"))
+
+    def test_skips_deleting_claims_and_unlabeled_namespaces(self):
+        self.add("garage", ["tag_scanned"], deletionTimestamp="t", finalizers=[])
+        self.driver.sync()
+        self.assertEqual(self.relay.wanted, frozenset())
+        self.api.labeled = {"other"}
+        self.add("porch", ["zha_event"])
+        self.driver.sync()
+        self.assertEqual(self.relay.wanted, frozenset())
+
+    def test_wants_events_when_home_assistant_is_down(self):
+        self.driver.ha.down = True
+        self.add("garage", ["tag_scanned"])
+        self.driver.sync()
+        self.assertEqual(self.relay.wanted, {"tag_scanned"})
+
+
+class RelaySession:
+    def __init__(self):
+        self.sent = []
+        self.closed = False
+
+    def send(self, kind, **fields):
+        self.sent.append(dict(fields, type=kind))
+        return len(self.sent)
+
+    def close(self):
+        self.closed = True
+
+    def publishes(self):
+        return [m for m in self.sent if m["type"] == "call_service"]
+
+
+class RelayTest(unittest.TestCase):
+    def setUp(self):
+        self.now = 100.0
+        self.session = RelaySession()
+        self.ha = mock.Mock()
+        self.ha.admin.return_value = self.session
+        self.changed = threading.Event()
+        self.relay = driver.Relay(self.ha, self.changed, clock=lambda: self.now)
+        self.log = mock.patch.object(driver, "log").start()
+        self.addCleanup(mock.patch.stopall)
+
+    def event(self, event_type="tag_scanned", **data):
+        return {"type": "event", "id": 1, "event": {"event_type": event_type, "data": data, "origin": "LOCAL", "time_fired": "t", "context": {"user_id": "u"}}}
+
+    def test_publishes_an_event_without_its_context(self):
+        self.relay.want({"tag_scanned"})
+        self.relay.connect()
+        self.assertEqual(self.session.sent, [{"type": "subscribe_events", "event_type": "tag_scanned"}])
+        self.relay.handle(self.event(tag_id="abc"))
+        [publish] = self.session.publishes()
+        self.assertEqual((publish["domain"], publish["service"]), ("mqtt", "publish"))
+        data = publish["service_data"]
+        self.assertEqual((data["topic"], data["qos"], data["retain"]), ("homeassistant-events/tag_scanned", 1, False))
+        self.assertEqual(json.loads(data["payload"]), {"event_type": "tag_scanned", "data": {"tag_id": "abc"}, "origin": "LOCAL", "time_fired": "t"})
+
+    def test_ignores_an_event_type_it_does_not_want(self):
+        self.relay.want({"tag_scanned"})
+        self.relay.connect()
+        self.relay.handle(self.event("zha_event"))
+        self.assertEqual(self.session.publishes(), [])
+
+    def test_drops_an_event_above_the_size_limit(self):
+        self.relay.want({"tag_scanned"})
+        self.relay.connect()
+        self.relay.handle(self.event(blob="x" * driver.RELAY_MAX_BYTES))
+        self.assertEqual(self.session.publishes(), [])
+        self.assertNotIn("xxx", self.log.call_args.args[0])
+
+    def test_limits_the_rate(self):
+        self.relay.want({"tag_scanned"})
+        self.relay.connect()
+        for _ in range(60):
+            self.relay.handle(self.event())
+        self.assertEqual(len(self.session.publishes()), 50)
+        self.now += 0.5
+        for _ in range(20):
+            self.relay.handle(self.event())
+        self.assertEqual(len(self.session.publishes()), 60)
+
+    def test_subscribes_and_unsubscribes_when_the_types_change(self):
+        self.relay.want({"tag_scanned"})
+        self.relay.connect()
+        self.relay.want({"zha_event"})
+        self.assertEqual(
+            self.session.sent[1:],
+            [{"type": "subscribe_events", "event_type": "zha_event"}, {"type": "unsubscribe_events", "subscription": 1}],
+        )
+
+    def test_reports_a_failed_publish_until_one_succeeds(self):
+        self.relay.want({"tag_scanned"})
+        self.assertEqual(self.relay.state(["tag_scanned"])[0], "RelayDisconnected")
+        self.relay.connect()
+        self.changed.clear()
+        self.relay.handle(self.event())
+        self.relay.handle({"type": "result", "id": 2, "success": False, "error": {"code": "service_validation_error"}})
+        self.assertEqual(self.relay.state(["tag_scanned"])[0], "RelayUnavailable")
+        self.assertTrue(self.changed.is_set())
+        self.relay.handle(self.event())
+        self.relay.handle({"type": "result", "id": 3, "success": True})
+        self.assertEqual(self.relay.state(["tag_scanned"]), ("Relaying", ""))
+
+    def test_does_not_connect_while_no_type_is_wanted(self):
+        connected = threading.Event()
+
+        def admin():
+            connected.set()
+            threading.Event().wait()
+
+        self.ha.admin.side_effect = admin
+        threading.Thread(target=self.relay.run, daemon=True).start()
+        self.assertFalse(connected.wait(0.2))
+        self.relay.want({"tag_scanned"})
+        self.assertTrue(connected.wait(5))
+
+
+class RelayServeTest(unittest.TestCase):
+    def setUp(self):
+        ws = driver.WebSocket.__new__(driver.WebSocket)
+        ws.sock, self.peer = socket.socketpair()
+        ws.sock.settimeout(5)
+        self.peer.settimeout(5)
+        ws.buffer, ws.lock = b"", threading.Lock()
+        self.addCleanup(ws.sock.close)
+        self.addCleanup(self.peer.close)
+        session = driver.Session.__new__(driver.Session)
+        session.ws, session.next_id = ws, 0
+        self.relay = driver.Relay(mock.Mock(), threading.Event())
+        self.relay.wanted = frozenset({"tag_scanned"})
+        self.relay.session = session
+        mock.patch.object(driver, "log").start()
+        mock.patch.object(driver, "RELAY_PING", 0.05).start()
+        self.addCleanup(mock.patch.stopall)
+        self.frames = WebSocketTest("test_sends_masked_text_frames")
+        self.frames.peer = self.peer
+
+    def message(self):
+        return json.loads(self.frames.read_frame()[1])
+
+    def test_publishes_each_event_of_a_batch(self):
+        event = {"type": "event", "event": {"event_type": "tag_scanned", "data": {}}}
+        self.peer.sendall(self.frames.frame(0x1, json.dumps([event, event]).encode()) + self.frames.frame(0x8, b""))
+        with self.assertRaises(ConnectionError):
+            self.relay.serve()
+        self.assertEqual([self.message()["type"] for _ in range(2)], ["call_service", "call_service"])
+
+    def test_reconnects_when_a_ping_gets_no_pong(self):
+        with self.assertRaisesRegex(ConnectionError, "pong"):
+            self.relay.serve()
+        self.assertEqual(self.message(), {"id": 1, "type": "ping"})
 
 
 class AdminTokenTest(unittest.TestCase):

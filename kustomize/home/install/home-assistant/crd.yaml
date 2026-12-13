@@ -57,6 +57,18 @@ spec:
                     - read
                     - control
                   description: read puts the user in system-read-only. control puts it in system-users, which can call each service on each entity.
+                events:
+                  type: array
+                  maxItems: 16
+                  x-kubernetes-list-type: set
+                  items:
+                    type: string
+                    pattern: ^[a-z0-9_]{1,64}$
+                    maxLength: 64
+                    x-kubernetes-validations:
+                      - rule: "!(self in ['state_changed', 'call_service'])"
+                        message: state_changed and call_service are not permitted.
+                  description: Event types that the access driver publishes to homeassistant-events/<event_type> when the claim is in the namespace automations.
             status:
               type: object
               properties:

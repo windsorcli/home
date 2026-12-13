@@ -11,6 +11,8 @@ requires:
     message: home.automations.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home.automations.enabled to false.
   - when: "len(home.automations.routines ?? []) != len(uniq(map(home.automations.routines ?? [], #.name)))"
     message: home.automations.routines has two routines with the same name. Give each routine its own name.
+  - when: "any(home.automations.routines ?? [], len(#.connections?.['home-assistant']?.events ?? []) > 0 && #.connections?.mqtt == nil)"
+    message: A routine in home.automations.routines has Home Assistant events but no mqtt connection. Add connections.mqtt to the routine, or remove its events.
 
 # Flux
 # =============================================================================

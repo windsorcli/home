@@ -1,10 +1,15 @@
-"""Reconciles HomeAssistantUser claims into Home Assistant users and each claim's token Secret."""
+"""Reconciles HomeAssistantUser claims into Home Assistant users and each claim's token Secret.
+
+It also relays the event types that the claims in the namespace automations list to MQTT.
+"""
 
 import base64
 import hashlib
 import json
 import os
+import re
 import secrets
+import select
 import socket
 import ssl
 import struct
@@ -43,6 +48,15 @@ JSON_PATCH = "application/json-patch+json"
 MERGE_PATCH = "application/merge-patch+json"
 ROOMS_PATH = "/etc/home-rooms/rooms.yaml"
 ROOMS_POLL = 10
+RELAY_NAMESPACE = "automations"
+RELAY_ROOT = "homeassistant-events"
+RELAY_FIELDS = ("event_type", "data", "origin", "time_fired")
+RELAY_REFUSED = frozenset({"state_changed", "call_service"})
+RELAY_TYPE = re.compile(r"^[a-z0-9_]{1,64}$")
+RELAY_MAX_BYTES = 65536
+RELAY_RATE = 20
+RELAY_BURST = 50
+RELAY_PING = 30
 
 
 def log(message):
@@ -88,6 +102,7 @@ class WebSocket:
     def __init__(self, host, port, path, timeout=TIMEOUT):
         self.sock = socket.create_connection((host, port), timeout=timeout)
         self.buffer = b""
+        self.lock = threading.Lock()
         key = base64.b64encode(os.urandom(16)).decode()
         self.sock.sendall(
             (
@@ -127,7 +142,8 @@ class WebSocket:
         else:
             header += bytes([0x80 | 127]) + struct.pack("!Q", n)
         mask = os.urandom(4)
-        self.sock.sendall(header + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+        with self.lock:
+            self.sock.sendall(header + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
 
     def send(self, text):
         self.send_frame(0x1, text.encode())
@@ -188,11 +204,19 @@ class Session:
             self.ws.close()
             raise
 
-    def command(self, kind, **fields):
-        """Sends one command and returns its result, or raises Refused."""
+    def send(self, kind, **fields):
+        """Sends one command and returns its ID without waiting for the result."""
         self.next_id += 1
         try:
             self.ws.send(json.dumps(dict(fields, id=self.next_id, type=kind)))
+        except OSError as e:
+            raise HomeAssistantUnavailable(str(e))
+        return self.next_id
+
+    def command(self, kind, **fields):
+        """Sends one command and returns its result, or raises Refused."""
+        self.send(kind, **fields)
+        try:
             while True:
                 message = json.loads(self.ws.recv())
                 for item in message if isinstance(message, list) else [message]:
@@ -359,23 +383,30 @@ def username_of(key):
     return "windsor-%s-%s" % key
 
 
-def desired_status(claim, reason, message, fields, now):
-    """Returns the status to patch onto a claim, or None when it already holds it."""
-    current = claim.get("status") or {}
-    generation = claim["metadata"].get("generation")
-    ready = "True" if reason == "Applied" else "False"
-    previous = next((c for c in current.get("conditions") or [] if c.get("type") == "Ready"), {})
-    condition = {
-        "type": "Ready",
-        "status": ready,
+def condition(current, kind, ok, reason, message, generation, now):
+    """Returns a condition that keeps its transition time while its status stays the same."""
+    status = "True" if ok else "False"
+    previous = next((c for c in current.get("conditions") or [] if c.get("type") == kind), {})
+    return {
+        "type": kind,
+        "status": status,
         "reason": reason,
         "message": message,
         "observedGeneration": generation,
         "lastTransitionTime": previous.get("lastTransitionTime")
-        if previous.get("status") == ready and previous.get("lastTransitionTime")
+        if previous.get("status") == status and previous.get("lastTransitionTime")
         else now,
     }
-    status = dict(fields, observedGeneration=generation, conditions=[condition])
+
+
+def desired_status(claim, reason, message, fields, now, relay=None):
+    """Returns the status to patch onto a claim, or None when it already holds it."""
+    current = claim.get("status") or {}
+    generation = claim["metadata"].get("generation")
+    conditions = [condition(current, "Ready", reason == "Applied", reason, message, generation, now)]
+    if relay:
+        conditions.append(condition(current, "Relay", relay[0] == "Relaying", relay[0], relay[1], generation, now))
+    status = dict(fields, observedGeneration=generation, conditions=conditions)
     if all(current.get(k) == v for k, v in status.items()):
         return None
     return status
@@ -389,10 +420,224 @@ def secrets_path(namespace):
     return "/api/v1/namespaces/%s/secrets" % namespace
 
 
+def claim_events(claim):
+    """Returns the valid event types of a claim; the CRD refuses the others."""
+    events = (claim.get("spec") or {}).get("events") or []
+    return sorted({e for e in events if isinstance(e, str) and RELAY_TYPE.match(e) and e not in RELAY_REFUSED})
+
+
+def relayed_events(claims, labeled):
+    """Returns the union of the event types of the live claims in the relay namespace."""
+    return frozenset(
+        e
+        for c in claims
+        if c["metadata"]["namespace"] == RELAY_NAMESPACE and RELAY_NAMESPACE in labeled and not c["metadata"].get("deletionTimestamp")
+        for e in claim_events(c)
+    )
+
+
+class TokenBucket:
+    def __init__(self, rate, burst, clock):
+        self.rate, self.burst, self.clock = rate, burst, clock
+        self.tokens, self.last = float(burst), clock()
+
+    def take(self):
+        now = self.clock()
+        self.tokens = min(self.burst, self.tokens + (now - self.last) * self.rate)
+        self.last = now
+        if self.tokens < 1:
+            return False
+        self.tokens -= 1
+        return True
+
+
+class Relay:
+    """Publishes the wanted event types to MQTT through mqtt.publish; the lock guards each field."""
+
+    def __init__(self, home_assistant, changed, clock=time.monotonic):
+        self.ha = home_assistant
+        self.changed = changed
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        self.wanted = frozenset()
+        self.session = None
+        self.subscriptions = {}
+        self.pending = {}
+        self.ping = None
+        self.unavailable = set()
+        self.bucket = TokenBucket(RELAY_RATE, RELAY_BURST, clock)
+        self.dropped = {}
+        self.error = None
+
+    def want(self, events):
+        """Sets the event types to relay, and subscribes and unsubscribes on a live session."""
+        events = frozenset(events)
+        with self.lock:
+            if events == self.wanted:
+                return
+            self.wanted = events
+            self.unavailable &= events
+            if self.session is not None:
+                try:
+                    self.resubscribe()
+                except HomeAssistantUnavailable:
+                    pass
+        self.wake.set()
+
+    def state(self, events):
+        """Returns the (reason, message) of the Relay condition of a claim with these events."""
+        with self.lock:
+            if self.session is None:
+                return "RelayDisconnected", "the access driver is not connected to Home Assistant"
+            failed = sorted(set(events) & self.unavailable)
+        if failed:
+            return "RelayUnavailable", "mqtt.publish failed for %s; the mqtt integration of Home Assistant is not loaded" % ", ".join(failed)
+        return "Relaying", ""
+
+    def resubscribe(self):
+        """Matches the subscriptions to the wanted types. The caller holds the lock."""
+        for event_type in sorted(self.wanted - set(self.subscriptions)):
+            message_id = self.session.send("subscribe_events", event_type=event_type)
+            self.subscriptions[event_type] = message_id
+            self.pending[message_id] = ("subscribe", event_type)
+        for event_type in sorted(set(self.subscriptions) - self.wanted):
+            message_id = self.session.send("unsubscribe_events", subscription=self.subscriptions.pop(event_type))
+            self.pending[message_id] = ("unsubscribe", event_type)
+
+    def connect(self):
+        session = self.ha.admin()
+        with self.lock:
+            self.session, self.subscriptions, self.pending, self.ping = session, {}, {}, None
+            self.resubscribe()
+            count = len(self.wanted)
+        log("relay: connected, relaying %d event types" % count)
+        self.changed.set()
+
+    def disconnect(self):
+        with self.lock:
+            session, self.session = self.session, None
+            self.subscriptions, self.pending = {}, {}
+        if session is not None:
+            session.close()
+            self.changed.set()
+
+    def handle(self, message):
+        """Acts on one message from Home Assistant."""
+        kind = message.get("type")
+        if kind == "event":
+            self.forward(message.get("event") or {})
+        elif kind == "pong":
+            with self.lock:
+                self.ping = None
+        elif kind == "result":
+            with self.lock:
+                what, event_type = self.pending.pop(message.get("id"), (None, None))
+                if what == "subscribe" and not message.get("success"):
+                    self.subscriptions.pop(event_type, None)
+                    log("relay: Home Assistant refused subscribe_events for %s" % event_type)
+                if what != "publish" or event_type not in self.wanted:
+                    return
+                if message.get("success"):
+                    if event_type not in self.unavailable:
+                        return
+                    self.unavailable.discard(event_type)
+                else:
+                    if event_type in self.unavailable:
+                        return
+                    self.unavailable.add(event_type)
+                    code = (message.get("error") or {}).get("code", "unknown")
+                    log("relay: mqtt.publish failed for %s: %s" % (event_type, code))
+            self.changed.set()
+
+    def forward(self, event):
+        """Publishes one event without its context, inside the size and rate limits."""
+        event_type = event.get("event_type")
+        with self.lock:
+            if event_type not in self.wanted:
+                return
+        payload = json.dumps({k: event.get(k) for k in RELAY_FIELDS}, separators=(",", ":"))
+        size = len(payload.encode())
+        if size > RELAY_MAX_BYTES:
+            log("relay: dropped a %s event of %d bytes, above the limit of %d" % (event_type, size, RELAY_MAX_BYTES))
+            return
+        if not self.bucket.take():
+            self.drop(event_type)
+            return
+        with self.lock:
+            if self.session is None:
+                return
+            message_id = self.session.send(
+                "call_service",
+                domain="mqtt",
+                service="publish",
+                service_data={"topic": "%s/%s" % (RELAY_ROOT, event_type), "payload": payload, "qos": 1, "retain": False},
+            )
+            self.pending[message_id] = ("publish", event_type)
+
+    def drop(self, event_type):
+        """Counts an event above the rate limit and logs the count at most once a second for each type."""
+        count, logged = self.dropped.get(event_type, (0, None))
+        count += 1
+        now = self.clock()
+        if logged is None or now - logged >= 1:
+            log("relay: dropped %d %s events above the rate limit of %d each second" % (count, event_type, RELAY_RATE))
+            count, logged = 0, now
+        self.dropped[event_type] = (count, logged)
+
+    def serve(self):
+        """Reads messages until the connection fails, or returns when no type is wanted."""
+        ws = self.session.ws
+        while True:
+            if not ws.buffer:
+                ready, _, _ = select.select([ws.sock], [], [], RELAY_PING)
+                if not ready:
+                    with self.lock:
+                        if not self.wanted:
+                            return
+                        if self.ping is not None:
+                            raise ConnectionError("Home Assistant sent no pong")
+                        self.ping = self.session.send("ping")
+                    continue
+            message = json.loads(ws.recv())
+            for item in message if isinstance(message, list) else [message]:
+                if isinstance(item, dict):
+                    self.handle(item)
+
+    def fail(self, error):
+        """Logs a connection failure once until the relay connects again."""
+        if error != self.error:
+            log("relay: %s" % error)
+        self.error = error
+
+    def run(self):
+        backoff = 1
+        while True:
+            with self.lock:
+                idle = not self.wanted
+            if idle:
+                self.wake.wait()
+                self.wake.clear()
+                continue
+            try:
+                self.connect()
+                backoff, self.error = 1, None
+                self.serve()
+            except (NoAdminCredential, HomeAssistantUnavailable, OSError) as e:
+                self.fail(str(e) or type(e).__name__)
+            except (Refused, ValueError) as e:
+                self.fail(type(e).__name__)
+            finally:
+                self.disconnect()
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 60)
+
+
 class Driver:
-    def __init__(self, api, home_assistant, clock=time.time, rooms_path=ROOMS_PATH):
+    def __init__(self, api, home_assistant, clock=time.time, rooms_path=ROOMS_PATH, relay=None):
         self.api = api
         self.ha = home_assistant
+        self.relay = relay
         self.clock = clock
         self.pending = {}
         self.rooms_path = rooms_path
@@ -559,6 +804,8 @@ class Driver:
         claims = self.api.list(CLAIMS_PATH)
         labeled = {n["metadata"]["name"] for n in self.api.list(NAMESPACES_PATH, {"labelSelector": CLIENTS_LABEL + "=true"})}
         now = self.clock()
+        if self.relay is not None:
+            self.relay.want(relayed_events(claims, labeled))
         results, retry = {}, False
         try:
             admin = self.ha.admin()
@@ -580,13 +827,24 @@ class Driver:
             if key not in results:
                 continue
             reason, message, fields = results[key]
-            status = desired_status(claim, reason, message, fields, stamp)
+            status = desired_status(claim, reason, message, fields, stamp, self.relay_state(claim, labeled))
             if status is not None:
                 self.api.request("PATCH", claim_path(claim) + "/status", {"status": status}, MERGE_PATCH)
                 if reason != "Applied":
                     log("skip %s/%s: %s: %s" % (key + (reason, message)))
         delays = [due - now for due in self.pending.values()] + ([RETRY] if retry else [])
         return max(min(delays), 1) if delays else None
+
+    def relay_state(self, claim, labeled):
+        """Returns the (reason, message) of the Relay condition, or None for a claim with no events."""
+        events = claim_events(claim)
+        if not events:
+            return None
+        if claim["metadata"]["namespace"] != RELAY_NAMESPACE:
+            return "NotRelayed", "the access driver relays events only for claims in the namespace %s" % RELAY_NAMESPACE
+        if self.relay is None:
+            return "RelayDisconnected", "the access driver runs no relay"
+        return self.relay.state(events)
 
     def sync_rooms(self, admin):
         """Applies rooms.yaml when it changed or a device entry had no match; returns True to retry soon."""
@@ -697,6 +955,8 @@ def main():
         print("usage: driver.py [rooms-export]", file=sys.stderr)
         return 2
     changed = threading.Event()
+    driver.relay = Relay(driver.ha, changed)
+    threading.Thread(target=driver.relay.run, daemon=True).start()
     threading.Thread(target=watch_rooms, args=(driver.rooms_path, changed), daemon=True).start()
     for path, params in ((CLAIMS_PATH, {}), (NAMESPACES_PATH, {"labelSelector": CLIENTS_LABEL + "=true"})):
         threading.Thread(target=watch, args=(driver.api, path, params, changed), daemon=True).start()

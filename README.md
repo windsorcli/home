@@ -88,13 +88,28 @@ Each routine has these keys:
 - `runtime` is `python`, the only runtime.
 - `connections.mqtt.subscribe` and `connections.mqtt.publish` list the topic filters that the routine may read and write. The chart makes one `MQTTUser` for each routine from these lists.
 - `connections.mqtt.rotation` sets how often the broker credentials of the routine rotate.
+- `connections.home-assistant.events` lists up to 16 Home Assistant event types that the routine can trigger on, such as `tag_scanned`. The routine MUST also have a `connections.mqtt` key.
 - `resources` sets the CPU and memory requests and limits of the pod.
 
 You can set up to 32 routines. The facet fails composition when `mqtt.enabled` is not `true`.
 
 When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and lutron2mqtt) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
 
-A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges only. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
+A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, and for `homeassistant-events/#` when Home Assistant is on. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
+
+#### Home Assistant events
+
+The access driver in the Home Assistant pod publishes each event of a listed type to the MQTT topic `homeassistant-events/<event_type>`, with QoS 1 and no retain. The payload is a JSON object with the keys `event_type`, `data`, `origin` and `time_fired`. The driver removes the `context` of the event, which holds user IDs.
+
+The driver relays only the event types of the `HomeAssistantUser` claims in the namespace `automations`. You cannot relay `state_changed` or `call_service`. The driver drops an event that is larger than 64 KiB. It publishes up to 20 events each second, with a burst of 50, and drops the events above this rate. It logs the event type and size of each dropped event, but not its data.
+
+A routine with events also runs when Home Assistant is not running. It gets no events while Home Assistant is down.
+
+The driver publishes through the `mqtt.publish` service of Home Assistant, so the MQTT integration of Home Assistant MUST be loaded. When `mqtt.publish` fails, the `Relay` condition of the claim is `False` with the reason `RelayUnavailable`.
+
+The automation runner chart 0.1.1, which home installs, does not accept the `home-assistant` key. A routine with events makes the `automations` HelmRelease fail until a chart that accepts it is installed.
+
+#### Home Assistant token for the runner
 
 When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` in the namespace `automations`, which has the label `homeassistant.windsorcli.dev/clients: "true"`. The access driver puts its token in the Secret `home-assistant-user-runner`. The runner has `control` access. To give it `read` access, set `home.automations.home_assistant.access` to `read`. The routines do not read this Secret yet.
 
@@ -126,6 +141,8 @@ The token is valid for 365 days. The driver replaces it when fewer than 30 days 
 The driver signs in to Home Assistant as a system admin user, `Windsor access driver`. An init container adds this user to `.storage/auth` before Home Assistant starts, and gives it a new token at each start. The user does not exist before onboarding, so the claims stay `Ready=False` with the reason `NoAdminCredential`. After you complete onboarding, restart the Home Assistant pod.
 
 The `Ready` condition of a claim has one of these reasons: `Applied`, `NamespaceNotLabeled`, `NoAdminCredential`, `HomeAssistantUnavailable`, `UsernameTaken` or `Failed`.
+
+A claim can also list Home Assistant event types in `spec.events`. The driver relays these types to MQTT only for a claim in the namespace `automations`. Refer to "Home Assistant events" above. A claim with events also has a `Relay` condition with one of these reasons: `Relaying`, `RelayDisconnected`, `RelayUnavailable` or `NotRelayed`.
 
 These tokens and the driver have these risks:
 
