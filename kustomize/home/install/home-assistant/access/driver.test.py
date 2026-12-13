@@ -568,7 +568,7 @@ class RelayDriverTest(unittest.TestCase):
         self.driver.sync()
         self.assertEqual(self.relay.wanted, frozenset())
 
-    def test_wants_no_events_when_home_assistant_is_down(self):
+    def test_wants_events_when_home_assistant_is_down(self):
         self.driver.ha.down = True
         self.add("garage", ["tag_scanned"])
         self.driver.sync()
