@@ -4,6 +4,7 @@
 # Runs on push-to-main, tagged releases, PRs against main, and manual dispatch.
 # Draft PRs skip every job until marked ready.
 #   code-checks: yamllint and shellcheck
+#   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
 #   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
 #
@@ -63,6 +64,31 @@ jobs:
           else
             echo "No shell scripts found to check"
           fi
+
+  checkov:
+    name: checkov
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkov GitHub Action
+        uses: bridgecrewio/checkov-action@68260132005eaae0e6f84c7a73cc3b1532f678bf # v12.3058.0
+        with:
+          directory: .
+          framework: terraform,kubernetes
+          output_format: cli,sarif
+          output_file_path: console,results.sarif
+
+      - name: Upload SARIF file
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: results.sarif
 
   tests:
     name: Tests
