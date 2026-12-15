@@ -16,6 +16,7 @@ spec:
       labels:
         app.kubernetes.io/name: zigbee2mqtt
     spec:
+      automountServiceAccountToken: false
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -59,6 +60,9 @@ spec:
               devices.windsorcli.dev/zigbee: "1"
           securityContext:
             allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           readinessProbe:
             tcpSocket:
               port: http
