@@ -11,11 +11,13 @@ skip-path:
 skip-check:
   # Memory limits cap each pod; CPU limits would only throttle it.
   - CKV_K8S_11
-  # Home Assistant, Zigbee2MQTT, and Jellyfin write to their volumes as the image user.
+  # Home Assistant, Zigbee2MQTT, and Jellyfin write to their volumes, so the root filesystem stays writable.
   - CKV_K8S_22
+  # Home Assistant and Zigbee2MQTT run as the image's default user, which is root.
   - CKV_K8S_23
-  - CKV_K8S_28
   - CKV_K8S_40
+  # Home Assistant and Zigbee2MQTT keep the runtime's default capabilities, including NET_RAW.
+  - CKV_K8S_28
   # Credentials reach Home Assistant and Zigbee2MQTT as env vars from Secrets.
   - CKV_K8S_35
   # Images carry a tag or digest, so IfNotPresent is safe.
