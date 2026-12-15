@@ -22,6 +22,9 @@ jobs:
     name: Full Review
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     if: >-
       github.event_name == 'pull_request' &&
       github.event.action != 'synchronize' &&
@@ -29,15 +32,37 @@ jobs:
       !contains(github.event.pull_request.labels.*.name, 'dependencies') &&
       !github.event.pull_request.draft
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # ready_for_review can fire seconds after a push, before the event payload
+      # carries the new head. Review the live head; a newer event reviews any later one.
+      - name: Resolve live head
+        id: head
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          LIVE_SHA=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq .head.sha)
+          echo "sha=$LIVE_SHA" >> "$GITHUB_OUTPUT"
+          if [ "$LIVE_SHA" = "$EVENT_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Event head $EVENT_SHA is stale; live head is $LIVE_SHA. Skipping review."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.head.outputs.current == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.head.outputs.sha }}
           fetch-depth: 0
       - name: Fetch base ref
+        if: steps.head.outputs.current == 'true'
         run: git fetch --depth=1 origin ${{ github.base_ref }}
-      - uses: anthropics/claude-code-action@cfc3eb22bfed5c26ef66e3223c982af27e4524de # v1.0.231
+      - if: steps.head.outputs.current == 'true'
+        uses: anthropics/claude-code-action@cfc3eb22bfed5c26ef66e3223c982af27e4524de # v1.0.231
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_SHA: ${{ steps.head.outputs.sha }}
           BASE_REF: ${{ github.base_ref }}
           GH_REPO: ${{ github.repository }}
         with:
@@ -108,12 +133,12 @@ jobs:
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Write"
             --disallowedTools WebSearch,WebFetch
       - name: Publish review
-        if: always()
+        if: always() && steps.head.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_SHA: ${{ steps.head.outputs.sha }}
         run: |
           # The publish script is CI infrastructure that lives on main, not in the
           # PR's own tree — a PR branch opened or last pushed before this script was
@@ -127,6 +152,9 @@ jobs:
     name: Full Review (on-demand)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: claude-review-comment-${{ github.event.issue.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
       pull-requests: write
