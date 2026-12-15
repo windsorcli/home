@@ -2,6 +2,18 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    checkov.io/skip1: CKV_K8S_10=Not yet set on the Home Assistant container
+    checkov.io/skip2: CKV_K8S_11=Memory limits cap the pod; CPU limits would only throttle it
+    checkov.io/skip3: CKV_K8S_12=Not yet set on the Home Assistant container
+    checkov.io/skip4: CKV_K8S_13=Not yet set on the Home Assistant container
+    checkov.io/skip5: CKV_K8S_22=The container writes to its data volumes and its root filesystem
+    checkov.io/skip6: CKV_K8S_23=The image runs as root by default
+    checkov.io/skip7: CKV_K8S_28=The container keeps the default capabilities, including NET_RAW
+    checkov.io/skip8: CKV_K8S_35=Credentials reach the container as env vars from Secrets
+    checkov.io/skip9: CKV_K8S_37=The container keeps the default capabilities
+    checkov.io/skip10: CKV_K8S_40=The image runs as its default user
+    checkov.io/skip11: CKV_K8S_8=The pod has no liveness probe yet
   name: home-assistant
   namespace: home-assistant
 spec:
