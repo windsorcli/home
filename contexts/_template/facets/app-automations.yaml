@@ -59,10 +59,21 @@ flux:
         automations_routines: '${replace(toJSON(automations_routines_effective), "\n", "")}'
         automations_discovery_enabled: "${home.automations.discovery.enabled ?? ('homeassistant' in (mqtt.shared_roots ?? []))}"
         automations_http_egress_policy: ${home.automations.http.egressPolicy ?? 'cilium'}
+        automations_location_secret_name: "${(home.automations.location.latitude ?? '') != '' ? 'automation-location' : ''}"
 
   # The Secrets of the headers that have a value.
   - name: home
     secrets: ${automations_header_secrets}
+
+  # The Secret of the location, read from the context values. The chart mounts it in each routine pod.
+  - name: home
+    when: "(home.automations.location.latitude ?? '') != '' && (home.automations.location.longitude ?? '') != ''"
+    secrets:
+      automation-location:
+        namespaces: [automations]
+        data:
+          latitude: ${home.automations.location.latitude}
+          longitude: ${home.automations.location.longitude}
 
   # Rooms and device names, from rooms.yaml in the user's project. Needs no Home Assistant.
   - name: home
