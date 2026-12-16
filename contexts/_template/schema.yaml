@@ -232,6 +232,13 @@ properties:
             type: boolean
             default: false
             description: Run the automation runner. It runs each routine in its own pod with its own MQTT user. Needs mqtt.enabled.
+          discovery:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+                description: Announce the controls of each routine to Home Assistant over MQTT discovery. Each routine gets the switch enabled and its own number, select and switch controls. Unset is true when homeassistant is in mqtt.shared_roots, otherwise false. true needs homeassistant in mqtt.shared_roots.
+            additionalProperties: false
           home_assistant:
             type: object
             properties:
