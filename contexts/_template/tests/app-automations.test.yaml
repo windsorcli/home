@@ -877,3 +877,66 @@ cases:
             components:
               - automations
               - automations/http
+
+  - name: turns discovery on when homeassistant is a shared root
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_discovery_enabled: "true"
+
+  - name: turns discovery off when homeassistant is not a shared root
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_discovery_enabled: "false"
+
+  - name: turns discovery off when the context sets it to false
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        automations:
+          enabled: true
+          discovery:
+            enabled: false
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_discovery_enabled: "false"
+
+  - name: rejects discovery with no homeassistant shared root
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          discovery:
+            enabled: true
+    expectError: true

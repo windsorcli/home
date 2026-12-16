@@ -95,6 +95,10 @@ Each routine has these keys:
 
 You can set up to 32 routines. The facet fails composition when `mqtt.enabled` is not `true`.
 
+#### Home Assistant controls
+
+Each routine publishes the switch `enabled` and its own `controls.number`, `controls.select` and `controls.switch` entries. The runner announces them to Home Assistant over MQTT discovery as one device for each routine. The switch `enabled` turns the routine on and off. Set `home.automations.discovery.enabled` to control the announcement. The default is `true` when `homeassistant` is in `mqtt.shared_roots`, and `false` otherwise. The facet passes the value to the chart key `discovery.enabled`, and fails composition when it is `true` and `homeassistant` is not a shared root.
+
 #### External hosts and weather
 
 A routine with an `http` or `weather` connection gets egress to the hosts that it lists. The chart limits the egress by host name with a `CiliumNetworkPolicy`, so the cluster MUST run Cilium. `core` uses Cilium on Talos. Docker Desktop and a context with `cluster.cni.driver: flannel` do not. The facet fails composition on such a cluster, unless you set `home.automations.http.egressPolicy` to `public`. Then each routine can reach each public address on the ports of its hosts, and only the SDK limits the host.

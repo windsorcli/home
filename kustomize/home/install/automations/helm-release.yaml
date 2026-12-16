@@ -22,3 +22,5 @@ spec:
     routines: ${automations_routines}
     location:
       secretName: ${automations_location_secret}
+    discovery:
+      enabled: ${automations_discovery_enabled}
