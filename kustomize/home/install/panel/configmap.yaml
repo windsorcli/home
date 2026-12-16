@@ -1,0 +1,18 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: panel-config
+  namespace: panel
+data:
+  config.yaml: |
+    mqtt:
+      dir: /run/secrets/mqtt
+    units: ${panel_units}
+    dashboard: ${panel_dashboard}
+    air:
+      device: ${panel_air_device}
+    weather:
+      enabled: ${panel_weather_enabled}
+      latitude_file: /etc/panel/location/latitude
+      longitude_file: /etc/panel/location/longitude

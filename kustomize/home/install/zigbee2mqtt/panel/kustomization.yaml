@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: MQTTUser
+      name: zigbee2mqtt
+    patch: |-
+      - op: add
+        path: /spec/exports/borrowers/-
+        value:
+          namespace: panel
+          subscribe:
+            - zigbee2mqtt/+
+            - zigbee2mqtt/bridge/devices
+          publish:
+            - zigbee2mqtt/+/set

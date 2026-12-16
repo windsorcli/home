@@ -18,3 +18,4 @@ spec:
       - tuya2mqtt/#
     publish:
       - tuya2mqtt/+/+/set
+    borrowers: []

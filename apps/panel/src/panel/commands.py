@@ -1,0 +1,92 @@
+"""Turn a page command into MQTT messages.
+
+A command names a room or a device of the registry. Anything else is an error, so a page
+cannot write to a topic that the registry does not list.
+"""
+
+import json
+from typing import Any
+
+from panel.registry import Device
+from panel.state import LEVEL_PER_PERCENT, State
+
+
+class CommandError(ValueError):
+    """The command is not valid. `status` is the HTTP status for it."""
+
+    def __init__(self, message: str, status: int = 400) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+Message = tuple[str, str]
+
+
+def _percent(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int | float) or not 1 <= value <= 100:
+        raise CommandError("brightness must be a number from 1 to 100")
+    return round(value)
+
+
+def _switch(state: State, device: Device, on: bool) -> list[Message]:
+    word = "ON" if on else "OFF"
+    if device.bridge == "zigbee2mqtt":
+        return [(f"zigbee2mqtt/{state.zigbee_name(device)}/set", json.dumps({"state": word}))]
+    did = state.tuya_id(device)
+    if device.kind == "strip":
+        return [(f"tuya2mqtt/{did}/{key}/set", word) for key in state.tuya_switch_keys(device)]
+    return [(f"tuya2mqtt/{did}/light_switch/set", word)]
+
+
+def _brightness(state: State, device: Device, percent: int) -> list[Message]:
+    if not device.dimmable:
+        return []
+    did = state.tuya_id(device)
+    return [
+        (f"tuya2mqtt/{did}/light_brightness/set", str(percent * LEVEL_PER_PERCENT)),
+        (f"tuya2mqtt/{did}/light_switch/set", "ON"),
+    ]
+
+
+def _on(request: dict[str, Any]) -> bool:
+    if not isinstance(request.get("on"), bool):
+        raise CommandError("on must be true or false")
+    return request["on"]
+
+
+def plan(state: State, request: Any) -> list[Message]:
+    """Return the messages for `request`, or raise CommandError.
+
+    Types: room (room, and on or brightness), device (device, and on or brightness) and
+    all_off, which switches off the lights and leaves strips and plugs as they are. A brightness also switches the bulb on.
+    """
+    if not isinstance(request, dict):
+        raise CommandError("the command must be a JSON object")
+    registry = state.registry
+    kind = request.get("type")
+    if kind == "all_off":
+        lights = [d for d in registry.devices.values() if d.kind == "light"]
+        return [m for d in lights for m in _switch(state, d, False)]
+    if kind == "room":
+        wanted = request.get("room")
+        room = next((r for r in registry.rooms if r.id == wanted), None)
+        if room is None:
+            raise CommandError("unknown room", 404)
+        devices = [registry.devices[k] for k in room.devices]
+    elif kind == "device":
+        key = request.get("device")
+        found = registry.devices.get(key) if isinstance(key, str) else None
+        if found is None:
+            raise CommandError("unknown device", 404)
+        devices = [found]
+    else:
+        raise CommandError("type must be room, device or all_off")
+    if "brightness" in request:
+        percent = _percent(request["brightness"])
+        messages = [m for d in devices for m in _brightness(state, d, percent)]
+    else:
+        on = _on(request)
+        messages = [m for d in devices for m in _switch(state, d, on)]
+    if not messages:
+        raise CommandError("the target cannot take this command", 409)
+    return messages

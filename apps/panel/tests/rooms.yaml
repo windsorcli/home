@@ -1,0 +1,13 @@
+areas:
+  - {area_id: living_room, name: Living Room, icon: "mdi:sofa"}
+  - {area_id: laundry_room, name: Laundry Room, icon: "mdi:washing-machine"}
+  - {area_id: hallway, name: Hallway, icon: "mdi:door"}
+labels:
+  - {label_id: light, name: Light}
+devices:
+  - {device: tuya2mqtt/bulb-1, name_by_user: Lamp One, area_id: living_room, labels: [light]}
+  - {device: tuya2mqtt/bulb-2, name_by_user: Lamp Two, area_id: living_room, labels: [light]}
+  - {device: zigbee2mqtt/0xabc, name_by_user: Neon, area_id: living_room, labels: [plug]}
+  - {device: tuya2mqtt/plug-1, name_by_user: Washer, area_id: laundry_room, labels: [strip]}
+  - {device: tuya2mqtt/sensor-1, name_by_user: Air, area_id: living_room}
+  - {device: homeassistant/thing, area_id: living_room, labels: [light]}
