@@ -540,6 +540,63 @@ cases:
                   - host: api.example.com
     expectError: true
 
+  - name: passes the location to the chart with no routines
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          location:
+            latitude: "37.50"
+            longitude: "-122.25"
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_location_secret_name: automation-location
+          secrets:
+            automation-location:
+              namespaces:
+                - automations
+              data:
+                latitude: ${home.automations.location.latitude}
+                longitude: ${home.automations.location.longitude}
+
+  - name: passes an empty location to the chart when none is set
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_location_secret_name: ""
+    exclude:
+      flux:
+        - name: home
+          secrets:
+            automation-location: {}
+
+  - name: rejects a location with only a longitude
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          location:
+            longitude: "-122.25"
+    expectError: true
+
   - name: rejects the same http host twice
     values:
       platform: docker
