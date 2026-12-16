@@ -29,3 +29,12 @@ spec:
           annotations:
             summary: lutron2mqtt disconnected from the MQTT broker
             description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} has reported no broker connection for 5 minutes."
+
+        - alert: Lutron2mqttHubDisconnected
+          expr: max(lutron2mqtt_hub_connected) == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: lutron2mqtt disconnected from the Lutron hub
+            description: "lutron2mqtt has reported no connection to the Lutron hub for 10 minutes. Check the power and network of the hub."

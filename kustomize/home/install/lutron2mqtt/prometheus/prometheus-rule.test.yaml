@@ -84,3 +84,31 @@ tests:
       - eval_time: 10m
         alertname: Lutron2mqttDisconnected
         exp_alerts: []
+
+  # Hub disconnected
+  - interval: 1m
+    input_series:
+      - series: 'lutron2mqtt_hub_connected{namespace="lutron2mqtt",pod="lutron2mqtt-0"}'
+        values: '0+0x15'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: Lutron2mqttHubDisconnected
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: Lutron2mqttHubDisconnected
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: lutron2mqtt disconnected from the Lutron hub
+              description: lutron2mqtt has reported no connection to the Lutron hub for 10 minutes. Check the power and network of the hub.
+
+  # Hub connected
+  - interval: 1m
+    input_series:
+      - series: 'lutron2mqtt_hub_connected{namespace="lutron2mqtt",pod="lutron2mqtt-0"}'
+        values: '1+0x15'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: Lutron2mqttHubDisconnected
+        exp_alerts: []

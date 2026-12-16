@@ -84,3 +84,55 @@ tests:
       - eval_time: 10m
         alertname: Tuya2mqttDisconnected
         exp_alerts: []
+
+  # Device offline for 30 minutes
+  - interval: 1m
+    input_series:
+      - series: 'tuya2mqtt_device_connected{namespace="tuya2mqtt",pod="tuya2mqtt-0",device_id="bf01",device_name="Porch light"}'
+        values: '0+0x40'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: TuyaDeviceOffline
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: TuyaDeviceOffline
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              device_id: bf01
+              device_name: Porch light
+            exp_annotations:
+              summary: Tuya device Porch light is offline
+              description: Tuya device Porch light (bf01) has reported offline for 30 minutes. Check its power and Wi-Fi. If tuya2mqtt logs device_session_rejected for it, power-cycle the device.
+
+  # Device online
+  - interval: 1m
+    input_series:
+      - series: 'tuya2mqtt_device_connected{namespace="tuya2mqtt",pod="tuya2mqtt-0",device_id="bf01",device_name="Porch light"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: TuyaDeviceOffline
+        exp_alerts: []
+
+  # Device offline for 10 minutes, then back
+  - interval: 1m
+    input_series:
+      - series: 'tuya2mqtt_device_connected{namespace="tuya2mqtt",pod="tuya2mqtt-0",device_id="bf01",device_name="Porch light"}'
+        values: '1x5 0x10 1x30'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: TuyaDeviceOffline
+        exp_alerts: []
+
+  # Bridge restart leaves a stale offline series under the old pod and a live one under the new pod
+  - interval: 1m
+    input_series:
+      - series: 'tuya2mqtt_device_connected{namespace="tuya2mqtt",pod="tuya2mqtt-0",device_id="bf01",device_name="Porch light"}'
+        values: '0+0x40'
+      - series: 'tuya2mqtt_device_connected{namespace="tuya2mqtt",pod="tuya2mqtt-1",device_id="bf01",device_name="Porch light"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: TuyaDeviceOffline
+        exp_alerts: []
