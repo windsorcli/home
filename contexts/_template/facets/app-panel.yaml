@@ -59,7 +59,7 @@ flux:
       panel-devices:
         namespaces: [panel]
         data:
-          devices.json: ${toJSON(fromPairs(map(home.tuya2mqtt.devices ?? [], [#.name, #.id])))}
+          devices.json: "${toJSON(fromPairs(map(home.tuya2mqtt.devices ?? [], [#.name, #.id])))}"
 
   # The location, for the weather.
   - name: home

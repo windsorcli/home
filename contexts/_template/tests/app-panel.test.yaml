@@ -62,9 +62,16 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
       home:
-        zigbee2mqtt:
+        tuya2mqtt:
           enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
         panel:
           enabled: true
           units: metric
@@ -80,7 +87,7 @@ cases:
           install:
             components:
               - panel
-              - zigbee2mqtt/panel
+              - tuya2mqtt/panel
               - panel/weather
             substitutions:
               panel_client_namespace: lobby
@@ -97,9 +104,16 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
       home:
-        zigbee2mqtt:
+        tuya2mqtt:
           enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
         automations:
           location:
             latitude: "40.71"
@@ -121,9 +135,16 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
       home:
-        zigbee2mqtt:
+        tuya2mqtt:
           enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
         panel:
           enabled: true
           dashboard: custom
@@ -139,8 +160,13 @@ cases:
     values:
       platform: docker
       home:
-        zigbee2mqtt:
+        tuya2mqtt:
           enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
         panel:
           enabled: true
     expectError: true
@@ -160,9 +186,16 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
       home:
-        zigbee2mqtt:
+        tuya2mqtt:
           enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
         panel:
           enabled: true
           weather:
@@ -174,9 +207,16 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
       home:
-        zigbee2mqtt:
+        tuya2mqtt:
           enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
         panel:
           enabled: true
           weather:
@@ -189,10 +229,34 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel
+              - tuya2mqtt/panel
+
+  - name: lets the panel borrow the zigbee2mqtt topics
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
       home:
         zigbee2mqtt:
           enabled: true
-    exclude:
+        panel:
+          enabled: true
+    expect:
       flux:
         - name: home
           install:
