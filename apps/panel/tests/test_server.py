@@ -122,5 +122,8 @@ def test_events_start_with_the_state(running):
     _, base = running
     with urllib.request.urlopen(base + "/api/events") as response:
         assert response.headers["Content-Type"] == "text/event-stream"
+        assert "default-src" in response.headers["Content-Security-Policy"]
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers["Referrer-Policy"] == "no-referrer"
         assert response.readline() == b"event: state\n"
         assert json.loads(response.readline()[len(b"data: ") :])["rooms"]

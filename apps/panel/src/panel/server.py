@@ -10,6 +10,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from panel import commands
 from panel.dashboards import Dashboard, resolve
@@ -84,7 +85,14 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
         def log_message(self, format: str, *args: Any) -> None:
             logger.debug("%s %s", self.address_string(), format % args)
 
-        def _headers(self, status: int, ctype: str, length: int | None, cache: str) -> None:
+        def _headers(
+            self,
+            status: int,
+            ctype: str,
+            length: int | None,
+            cache: str,
+            extra: tuple[tuple[str, str], ...] = (),
+        ) -> None:
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             if length is not None:
@@ -93,6 +101,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             self.send_header("Content-Security-Policy", CSP)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            for key, value in extra:
+                self.send_header(key, value)
             self.end_headers()
 
         def _json(self, status: int, doc: Any) -> None:
@@ -110,7 +120,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
 
         def _redirect(self, location: str) -> None:
             self.send_response(HTTPStatus.FOUND)
-            self.send_header("Location", location)
+            self.send_header("Location", quote(location, safe="/"))
             self.send_header("Content-Length", "0")
             self.end_headers()
 
@@ -134,7 +144,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 if dashboard is None:
                     return self._json(404, {"error": "unknown dashboard"})
                 if not rest and not path.endswith("/"):
-                    return self._redirect(path + "/")
+                    return self._redirect(f"/d/{name}/")
                 target = resolve(dashboard, rest)
                 if target is None:
                     return self._json(404, {"error": "not found"})
@@ -167,12 +177,13 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
         def _events(self) -> None:
             client = app.hub.subscribe()
             try:
-                self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("X-Accel-Buffering", "no")
-                self.send_header("Connection", "close")
-                self.end_headers()
+                self._headers(
+                    200,
+                    "text/event-stream",
+                    None,
+                    "no-store",
+                    (("X-Accel-Buffering", "no"), ("Connection", "close")),
+                )
                 self.close_connection = True
                 self._send_state()
                 while True:
