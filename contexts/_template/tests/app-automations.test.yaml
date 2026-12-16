@@ -509,6 +509,51 @@ cases:
             substitutions:
               automations_http_egress_policy: public
 
+  - name: makes the location Secret and passes its name to the chart
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          location:
+            latitude: "37.50"
+            longitude: "-122.25"
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_location_secret: automations-location
+          secrets:
+            automations-location:
+              namespaces:
+                - automations
+              data:
+                latitude: ${home.automations.location.latitude}
+                longitude: ${home.automations.location.longitude}
+
+  - name: makes no location Secret when location is unset
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_location_secret: ""
+    exclude:
+      flux:
+        - name: home
+          secrets:
+            automations-location: {}
+
   - name: rejects weather with no location
     values:
       platform: docker

@@ -265,7 +265,7 @@ properties:
                 sensitive: true
                 description: Longitude of the home in degrees, such as ${secret("home", "location", "longitude")}.
             additionalProperties: false
-            description: Location of the home, for a routine that uses weather. Set latitude and longitude together.
+            description: Location of the home, for a routine that uses weather or the @sun.on trigger. Set latitude and longitude together.
           routines:
             type: array
             maxItems: 32

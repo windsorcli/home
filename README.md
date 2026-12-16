@@ -125,6 +125,10 @@ When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and l
 
 A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, and for `homeassistant-events/#` when Home Assistant is on. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
 
+#### Location
+
+`home.automations.location` sets the latitude and longitude of the home. Set both, or neither. The facet stores them in the Secret `automations-location` in the namespace `automations`, and the chart mounts it in each routine pod at `/etc/automation/location`. A routine that uses the `weather` module or the `@sun.on` trigger, such as `@sun.on("sunset")`, reads the location from there. With no `location`, the facet makes no Secret and the pods mount no file.
+
 #### Home Assistant events
 
 The access driver in the Home Assistant pod publishes each event of a listed type to the MQTT topic `homeassistant-events/<event_type>`, with QoS 1 and no retain. The payload is a JSON object with the keys `event_type`, `data`, `origin` and `time_fired`. The driver removes the `context` of the event, which holds user IDs.
