@@ -21,6 +21,6 @@ spec:
       create: true
     routines: ${automations_routines}
     location:
-      secretName: "${automations_location_secret_name}"
+      secretName: "${automations_location_secret_name:=}"
     discovery:
-      enabled: ${automations_discovery_enabled}
+      enabled: ${automations_discovery_enabled:=false}
