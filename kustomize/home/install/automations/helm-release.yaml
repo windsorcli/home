@@ -20,3 +20,5 @@ spec:
     mqttUser:
       create: true
     routines: ${automations_routines}
+    discovery:
+      enabled: ${automations_discovery_enabled}
