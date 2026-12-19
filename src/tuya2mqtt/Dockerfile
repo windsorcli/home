@@ -9,7 +9,8 @@ RUN uv export --frozen --no-dev --no-emit-project -o requirements.txt \
 COPY src/ /app/
 
 FROM gcr.io/distroless/python3-debian13:nonroot@sha256:ea9e345788506e3b546f48ac256f461ab4c98bd08360878ae27fb1ec500304f0
-ENV PYTHONPATH=/app/deps:/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ARG VERSION=0.0.0
+ENV TUYA2MQTT_VERSION=$VERSION PYTHONPATH=/app/deps:/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY --from=builder /app /app
 USER nonroot
 ENTRYPOINT ["python3", "-m", "tuya2mqtt"]

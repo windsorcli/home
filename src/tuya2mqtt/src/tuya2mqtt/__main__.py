@@ -7,6 +7,7 @@
 import argparse
 import asyncio
 import logging
+import os
 import signal
 import sys
 from collections.abc import Sequence
@@ -22,7 +23,10 @@ log = logging.getLogger("tuya2mqtt")
 
 
 def version() -> str:
-    """Return the installed version of the bridge."""
+    """Return the version from `TUYA2MQTT_VERSION`, else the package metadata, else 0.0.0."""
+    stamped = os.environ.get("TUYA2MQTT_VERSION")
+    if stamped:
+        return stamped
     try:
         return metadata.version("tuya2mqtt")
     except metadata.PackageNotFoundError:

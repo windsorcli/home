@@ -71,3 +71,8 @@ def test_run_starts_the_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
 def test_version_has_a_fallback() -> None:
     assert cli.version()
+
+
+def test_version_reads_the_stamped_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TUYA2MQTT_VERSION", "1.2.3")
+    assert cli.version() == "1.2.3"
