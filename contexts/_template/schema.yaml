@@ -337,15 +337,6 @@ properties:
                 description: Longitude of the home in degrees, such as ${secret("home", "location", "longitude")}.
             additionalProperties: false
             description: Location of the home, for a routine that uses weather or the sun trigger. The facet passes it to the runner without Home Assistant. Set latitude and longitude together.
-          secrets:
-            type: array
-            maxItems: 16
-            uniqueItems: true
-            items:
-              type: string
-              maxLength: 253
-              pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
-            description: Names of Secrets that the consumer makes in the namespace automations, such as a rooms token. Each routine pod mounts each Secret read-only at /etc/automation/secrets/<name>, with one file for each key. The mount is optional, so a missing Secret does not stop the pod. home reads these Secrets and never makes or changes them. Put no secret value in this key.
           routines:
             type: array
             maxItems: 32
@@ -363,6 +354,15 @@ properties:
                     - python
                   default: python
                   description: Runtime of the routine. python is the only runtime.
+                secrets:
+                  type: array
+                  maxItems: 16
+                  uniqueItems: true
+                  items:
+                    type: string
+                    maxLength: 253
+                    pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
+                  description: Names of Secrets that the consumer makes in the namespace automations, such as a rooms token. The pod of this routine mounts each Secret read-only at /etc/automation/secrets/<name>, with one file for each key. The mount is optional, so a missing Secret does not stop the pod. home reads these Secrets and never makes or changes them. A name MUST NOT start with mqtt-user-, home-assistant-user-, automation- or automations-. Put no secret value in this key.
                 connections:
                   type: object
                   properties:

@@ -585,7 +585,7 @@ cases:
           secrets:
             automation-location: {}
 
-  - name: passes the names of consumer Secrets to the chart
+  - name: passes the Secret names of a routine to the chart
     values:
       platform: docker
       mqtt:
@@ -593,34 +593,21 @@ cases:
       home:
         automations:
           enabled: true
-          secrets:
-            - rooms-token
+          routines:
+            - name: blinds
+              secrets:
+                - rooms-token
     expect:
       flux:
         - name: home
           install:
             substitutions:
-              automations_secrets: '[  "rooms-token"]'
+              automations_routines: "[  {    \"name\": \"blinds\",    \"secrets\": [      \"rooms-token\"    ]  }]"
     exclude:
       flux:
         - name: home
           secrets:
             rooms-token: {}
-
-  - name: passes an empty list of consumer Secrets when none is set
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-      home:
-        automations:
-          enabled: true
-    expect:
-      flux:
-        - name: home
-          install:
-            substitutions:
-              automations_secrets: "[]"
 
   - name: rejects a consumer Secret name that is not a DNS name
     values:
@@ -630,8 +617,24 @@ cases:
       home:
         automations:
           enabled: true
-          secrets:
-            - Rooms_Token
+          routines:
+            - name: blinds
+              secrets:
+                - Rooms_Token
+    expectError: true
+
+  - name: rejects a consumer Secret name with a prefix of the chart
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: blinds
+              secrets:
+                - mqtt-user-nightly
     expectError: true
 
   - name: rejects a location with only a longitude

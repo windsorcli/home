@@ -189,14 +189,16 @@ non-commercial use only. See the [Open-Meteo terms](https://open-meteo.com/en/te
 
 ## Mount a Secret that you own
 
-Set `secrets` to the names of Secrets that you make in the namespace of the release, such as a token for a service that a routine calls:
+Set `secrets` on a routine to the names of Secrets that you make in the namespace of the release, such as a token for a service that the routine calls:
 
 ```yaml
-secrets:
-  - rooms-token
+routines:
+  - name: blinds
+    secrets:
+      - rooms-token
 ```
 
-Each routine pod mounts each Secret at `/etc/automation/secrets/<name>`, with one file for each key. The mount is optional, so the pod starts before the Secret exists. The chart reads the Secret and never makes or changes it.
+The pod of that routine mounts each Secret at `/etc/automation/secrets/<name>`, with one file for each key. Other routines do not get it. The mount is optional, so the pod starts before the Secret exists. The chart reads the Secret and never makes or changes it. It fails on a name that starts with `mqtt-user-`, `home-assistant-user-`, `automation-` or `automations-`, because the chart and `core` use those names for credentials.
 
 ## Give routines the rooms file
 
@@ -256,7 +258,7 @@ The chart does not compare the values. If a routine sets `requests.memory` above
 | `location.secretName` | `""` | Secret with the keys `latitude` and `longitude`. Not allowed with the two numbers. |
 | `location.latitude` | `""` | Latitude of the home in decimal degrees. Set it with `location.longitude`. |
 | `location.longitude` | `""` | Longitude of the home in decimal degrees. Set it with `location.latitude`. |
-| `secrets` | `[]` | Names of Secrets that you make. Each pod mounts each one at `/etc/automation/secrets/<name>`. At most 16. |
+| `routines[].secrets` | `[]` | Names of Secrets that you make. The pod of the routine mounts each one at `/etc/automation/secrets/<name>`. At most 16. Names that start with `mqtt-user-`, `home-assistant-user-`, `automation-` or `automations-` are not allowed. |
 | `http.egress.policy` | `cilium` | `cilium` limits egress by host name. `public` allows each public address on the ports of the routine. |
 | `images.python.repository` | `ghcr.io/windsorcli/automation-runner-python` | Image of the runtime. |
 | `images.python.image` | none | Full image reference with a digest. It replaces `repository` and `digest`. |

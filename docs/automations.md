@@ -54,14 +54,16 @@ home:
 
 ## Secrets that you own
 
-Set `home.automations.secrets` to the names of Secrets that you make in the namespace `automations`, such as a token for a service that a routine calls. Each routine pod mounts each Secret read-only at `/etc/automation/secrets/<name>`, with one file for each key. The facet passes the names to the chart key `secrets`. It reads the Secrets and never makes or changes them, so you MUST create each one yourself, and the key holds names only, never values. The mount is optional: a pod starts before its Secret exists, and a routine that needs the file fails when it reads it. A list holds up to 16 unique names, each a DNS subdomain name.
+Set `secrets` on a routine to the names of Secrets that you make in the namespace `automations`, such as a token for a service that the routine calls. The pod of that routine mounts each Secret read-only at `/etc/automation/secrets/<name>`, with one file for each key. Other routines do not get it. The facet passes the names to the chart key `routines[].secrets`. It reads the Secrets and never makes or changes them, so you MUST create each one yourself, and the key holds names only, never values. The mount is optional: a pod starts before its Secret exists, and a routine that needs the file fails when it reads it. A routine lists up to 16 unique names, each a DNS subdomain name. A name MUST NOT start with `mqtt-user-`, `home-assistant-user-`, `automation-` or `automations-`, because the chart and `core` use those names for credentials, and the facet fails composition on such a name.
 
 ```yaml
 home:
   automations:
     enabled: true
-    secrets:
-      - rooms-token
+    routines:
+      - name: blinds
+        secrets:
+          - rooms-token
 ```
 
 ## External hosts and weather
