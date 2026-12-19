@@ -1,0 +1,7 @@
+areas:
+  - area_id: main_hall
+    name: Main Hall
+devices:
+  - device: tuya2mqtt/harness-light-1
+    name_by_user: Hall Light
+    area_id: main_hall

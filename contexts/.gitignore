@@ -3,3 +3,14 @@
 # But allow _template directory and all its contents
 !/_template/
 !/_template/**
+
+# The local context and its fixture files
+!/local/
+/local/*
+!/local/values.yaml
+!/local/home/
+/local/home/*
+!/local/home/rooms.yaml
+!/local/home/routines/
+/local/home/routines/*
+!/local/home/routines/*.py

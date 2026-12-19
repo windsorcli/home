@@ -1,0 +1,86 @@
+# test-harness.yaml facet tests
+# The facet runs the simulators in a dev context and opens the bridge egress to them.
+
+cases:
+  - name: deploys the simulators and opens the bridge egress
+    values: &harness
+      platform: docker
+      dev: true
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      harness:
+        enabled: true
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: harness-light-1
+              name: Light 1
+              key: harnessfakekey01
+              ip: 10.96.0.200
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 10.96.0.210
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+    expect:
+      flux:
+        - name: harness
+          path: harness
+          dependsOn:
+            - mqtt-install
+          install:
+            components:
+              - harness
+        - name: harness
+          secrets:
+            lutron-simulator-pairing:
+              namespaces:
+                - harness
+              data:
+                ca.crt: "${home.lutron2mqtt.pairing.ca}"
+        - name: home
+          install:
+            components:
+              - tuya2mqtt/harness
+              - lutron2mqtt/harness
+
+  - name: leaves out the harness when it is off
+    values:
+      platform: docker
+      dev: true
+      mqtt:
+        enabled: true
+    exclude:
+      flux:
+        - name: harness
+
+  - name: fails when dev is not true
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      harness:
+        enabled: true
+      home:
+        lutron2mqtt:
+          pairing:
+            ca: fake-ca
+    expectError: true
+
+  - name: fails when mqtt is off
+    values:
+      platform: docker
+      dev: true
+      harness:
+        enabled: true
+      home:
+        lutron2mqtt:
+          pairing:
+            ca: fake-ca
+    expectError: true

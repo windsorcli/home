@@ -1,0 +1,63 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: harness-check
+  namespace: harness
+spec:
+  schedule: "0 0 1 1 *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: harness-check
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: check
+              # artifact: type=image name=ghcr.io/windsorcli/home-harness
+              image: ghcr.io/windsorcli/home-harness:0.1.0@sha256:1613061db41a56aafe45e3dc0b0b80fa072daad4fa6eb35d7836d811f5671c36
+              args:
+                - check
+                - --mqtt-host
+                - broker.system-mqtt.svc
+                - --mqtt-user
+                - harness-check
+                - --mqtt-password-file
+                - /run/secrets/mqtt/password
+                - --tuya-url
+                - http://tuya-simulator:8080
+                - --lutron-url
+                - http://lutron-simulator:8080
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: mqtt
+                  mountPath: /run/secrets/mqtt
+                  readOnly: true
+          volumes:
+            - name: mqtt
+              secret:
+                secretName: mqtt-user-check

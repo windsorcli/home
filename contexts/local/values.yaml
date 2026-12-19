@@ -1,0 +1,92 @@
+# The local context: the bridges, the runner, and the device simulators. It needs no Home Assistant.
+# The fake ids, keys, and addresses match src/harness/src/harness/fixture.py.
+id: local
+platform: docker
+dev: true
+
+mqtt:
+  enabled: true
+  shared_roots:
+    - homeassistant
+
+home:
+  config:
+    path: contexts/local/home
+  tuya2mqtt:
+    enabled: true
+    devices:
+      - id: harness-light-1
+        name: Light 1
+        key: harnessfakekey01
+        ip: 10.96.0.200
+        version: "3.3"
+        product_id: harnessproduct01
+        category: dj
+      - id: harness-light-2
+        name: Light 2
+        key: harnessfakekey02
+        ip: 10.96.0.201
+        version: "3.5"
+        product_id: harnessproduct02
+        category: dj
+      - id: harness-plug
+        name: Plug
+        key: harnessfakekey03
+        ip: 10.96.0.202
+        version: "3.4"
+        product_id: harnessproduct03
+        category: cz
+      - id: harness-switch
+        name: Switch
+        key: harnessfakekey04
+        ip: 10.96.0.203
+        version: "3.3"
+        product_id: harnessproduct04
+        category: kg
+  lutron2mqtt:
+    enabled: true
+    hub_ip: 10.96.0.210
+    hub_fingerprint: "17735edf35ef03eb6498d884527dd1bc88e8d486c2960d01ecdc884c1583f4b1"
+    pairing:
+      ca: |
+        -----BEGIN CERTIFICATE-----
+        MIIBijCCATGgAwIBAgIUJ4wRbhm9G2617fbwJaOBefCvTW8wCgYIKoZIzj0EAwIw
+        EjEQMA4GA1UEAwwHdGVzdC1jYTAgFw0yNjEyMTgxMzQ0NTBaGA8yMTI2MTEyNTEz
+        NDQ1MFowEjEQMA4GA1UEAwwHdGVzdC1jYTBZMBMGByqGSM49AgEGCCqGSM49AwEH
+        A0IABBodRhR0/IAnnz3wUiFIyyOHg3QlZbw5qc8Ot//HZl/yu6HeFAcTH5u8oAQ3
+        BPdghEnv/DQwZwG/lYhQRUuFvwCjYzBhMA8GA1UdEwEB/wQFMAMBAf8wHQYDVR0O
+        BBYEFAfKW+f16K6C5QHHW0srhGxSZKWAMB8GA1UdIwQYMBaAFAfKW+f16K6C5QHH
+        W0srhGxSZKWAMA4GA1UdDwEB/wQEAwIBhjAKBggqhkjOPQQDAgNHADBEAiBnagWc
+        JgoqRygkP0Lnl/4aSCYWIssZOn/aN/tWRp69mQIgekzjk4psM4qQBV+XQefhw/Ah
+        7yKP9VORTvX5DefHuUo=
+        -----END CERTIFICATE-----
+      cert: |
+        -----BEGIN CERTIFICATE-----
+        MIIBfDCCASKgAwIBAgIUQ4CDZSQ20pCzDr9xOF+tC2schEowCgYIKoZIzj0EAwIw
+        EjEQMA4GA1UEAwwHdGVzdC1jYTAgFw0yNjEyMTgxMzQ0NTBaGA8yMTI2MTEyNTEz
+        NDQ1MFowFjEUMBIGA1UEAwwLdGVzdC1jbGllbnQwWTATBgcqhkjOPQIBBggqhkjO
+        PQMBBwNCAASt441YUsIT6y00NKaSlNmsuzsSCuKcRnS8d3KyHp9pyzrCMPVkuhgQ
+        uvifby8ZpkWllVBasaFI3K127XC01ib6o1AwTjAMBgNVHRMBAf8EAjAAMB0GA1Ud
+        DgQWBBQK5mXnFV5o0VyVYQ+WdQjY+vxQkTAfBgNVHSMEGDAWgBQHylvn9eiuguUB
+        x1tLK4RsUmSlgDAKBggqhkjOPQQDAgNIADBFAiBNXshhynTf8XB9IuBf4T85U28a
+        RsqzSZ42zwdi19G6RAIhAJ36ERD6fSwQAcLTQhxq+cz9WA3Imwcl4XlKRiNeV7YF
+        -----END CERTIFICATE-----
+      key: |
+        -----BEGIN PRIVATE KEY-----
+        MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgDiDKVDPp5GPKBmXH
+        nUpLdRco5FSChHrFN2kZP7sI3U2hRANCAASt441YUsIT6y00NKaSlNmsuzsSCuKc
+        RnS8d3KyHp9pyzrCMPVkuhgQuvifby8ZpkWllVBasaFI3K127XC01ib6
+        -----END PRIVATE KEY-----
+  automations:
+    enabled: true
+    routines:
+      - name: pico-light
+        connections:
+          mqtt:
+            subscribe:
+              - lutron2mqtt/4/button_2/action
+            publish:
+              - tuya2mqtt/harness-light-1/light_switch/set
+
+harness:
+  enabled: true
