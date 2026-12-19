@@ -7,11 +7,18 @@ tasks:
     cmds:
       - yamllint .
 
+  image:
+    desc: Build src/<dir> and set its tag and digest in each reference (task image -- <dir>)
+    silent: true
+    cmds:
+      - scripts/image.sh {{.CLI_ARGS}}
+
   test:
     desc: Run all tests
     silent: true
     cmds:
       - task: test:blueprint
+      - task: test:images
       - task: test:zigbee2mqtt-merge
       - task: test:prometheus-rules
       - task: test:home-assistant-access
@@ -25,6 +32,12 @@ tasks:
     silent: true
     cmds:
       - windsor test
+
+  test:images:
+    desc: Test the image scripts that need no Docker
+    silent: true
+    cmds:
+      - scripts/test-images.sh
 
   test:home-assistant-access:
     desc: Run the Home Assistant access driver and bootstrap tests in the driver image

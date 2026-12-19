@@ -2,12 +2,15 @@
 # CI workflow
 # =============================================================================
 # Runs on push-to-main, tagged releases, PRs against main, and manual dispatch.
-# Draft PRs skip every job until marked ready.
+# Draft PRs skip every job except the image jobs until marked ready.
 #   code-checks: yamllint and shellcheck
 #   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
-#   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags;
-#                a v*.*.* tag already in the registry fails the job
+#   changes:     lists the src/<dir> images that the change affects
+#   image:       builds, scans, and pushes each listed image (image.yaml)
+#   Images:      waits for the image jobs and checks each image's pins; the required check
+#   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
+#                after tests and images succeed; a v*.*.* tag already in the registry fails the job
 #
 # Runner prep and tool installs come from Core's composite actions
 # (windsorcli/core/.github/actions/*). The Windsor CLI comes from windsorcli/action.
@@ -113,11 +116,108 @@ jobs:
       - name: Run Tests
         run: task test
 
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.images.outputs.images }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # A tag push builds no image; workflow_dispatch builds every image.
+      - name: List the changed images
+        id: images
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          case "$EVENT" in
+            workflow_dispatch) images=$(scripts/changed-images.sh --all) ;;
+            pull_request) images=$(scripts/changed-images.sh "$BASE" HEAD) ;;
+            push)
+              if [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+                images='[]'
+              elif git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+                images=$(scripts/changed-images.sh "$BASE" HEAD)
+              else
+                images=$(scripts/changed-images.sh --all)
+              fi ;;
+            *) images='[]' ;;
+          esac
+          echo "images=${images}" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Image ${{ matrix.dir }}
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.changes.outputs.images) }}
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/image.yaml
+    with:
+      dir: ${{ matrix.dir }}
+
+  images:
+    name: Images
+    needs: [changes, image]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require the image jobs to succeed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          IMAGE: ${{ needs.image.result }}
+        run: |
+          [ "$CHANGES" = success ] || { echo "The changes job ${CHANGES}." >&2; exit 1; }
+          case "$IMAGE" in
+            success|skipped) ;;
+            *) echo "The image jobs ${IMAGE}." >&2; exit 1 ;;
+          esac
+
+      # Every image keeps one pinned tag and digest in each reference, changed or not.
+      - name: Check the image pins
+        run: |
+          for dir in $(scripts/changed-images.sh --all | jq -r '.[]'); do
+            scripts/image.sh "$dir" --check
+          done
+
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The blueprint on main and on a tag MUST NOT reference a digest that the registry lacks.
+      - name: Check the pinned digests are in the registry
+        if: github.event_name == 'push'
+        run: |
+          for dir in $(scripts/changed-images.sh --all | jq -r '.[]'); do
+            ref="$(scripts/image.sh "$dir" --image)@$(scripts/image.sh "$dir" --digest)"
+            skopeo inspect --raw "docker://${ref}" > /dev/null || { echo "::error::${ref} is not in the registry." >&2; exit 1; }
+          done
+
   publish:
     name: Publish OCI Package
     runs-on: ubuntu-latest
-    needs: tests
-    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') && needs.tests.result == 'success'
+    needs: [tests, images]
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') && needs.tests.result == 'success' && needs.images.result == 'success'
     permissions:
       contents: read
       packages: write
