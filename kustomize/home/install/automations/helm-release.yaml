@@ -20,7 +20,7 @@ spec:
     images:
       python:
         # artifact: type=image name=ghcr.io/windsorcli/automation-runner-python
-        image: ghcr.io/windsorcli/automation-runner-python:0.3.3@sha256:f24804201857e07a41edd0ef8d9d50155993d56d2cd4a91cbee5477558affabd
+        image: ghcr.io/windsorcli/automation-runner-python:0.3.3@sha256:8609d42e0878d0dfd08d8d80c1eacc748b16b727c484a3f2d4cf5e68248ef6c2
     mqttUser:
       create: true
     timeZone: "${automations_time_zone:=UTC}"
