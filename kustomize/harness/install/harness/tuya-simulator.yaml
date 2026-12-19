@@ -69,10 +69,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: harness-light-1 200
+  name: harness-light-1
   namespace: harness
 spec:
-  clusterIP: 10.96.0.
+  clusterIP: 10.96.0.200
   selector:
     app.kubernetes.io/name: tuya-simulator
   ports:
@@ -83,10 +83,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: harness-light-2 201
+  name: harness-light-2
   namespace: harness
 spec:
-  clusterIP: 10.96.0.
+  clusterIP: 10.96.0.201
   selector:
     app.kubernetes.io/name: tuya-simulator
   ports:
@@ -97,10 +97,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: harness-plug 202
+  name: harness-plug
   namespace: harness
 spec:
-  clusterIP: 10.96.0.
+  clusterIP: 10.96.0.202
   selector:
     app.kubernetes.io/name: tuya-simulator
   ports:
@@ -111,10 +111,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: harness-switch 203
+  name: harness-switch
   namespace: harness
 spec:
-  clusterIP: 10.96.0.
+  clusterIP: 10.96.0.203
   selector:
     app.kubernetes.io/name: tuya-simulator
   ports:

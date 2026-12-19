@@ -7,6 +7,7 @@
 # The local context and its fixture files
 !/local/
 /local/*
+!/local/blueprint.yaml
 !/local/values.yaml
 !/local/home/
 /local/home/*
