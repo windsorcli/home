@@ -95,7 +95,6 @@ async def _call(function: Any, result: Result, *args: object) -> None:
 
 
 async def _run(config: Config, events: Sequence[Message | Fire], result: Result) -> None:
-    module = load_entry(config)
     if triggers.current.state:
         triggers.current.state.loaded = True
     steps = waits.Steps(lambda: None)
@@ -108,6 +107,8 @@ async def _run(config: Config, events: Sequence[Message | Fire], result: Result)
         _ignore,
         lambda enabled: None if enabled else _disable(steps),
     )
+    module = load_entry(config)
+    manager.adopt_declared()
     await manager.start()
     manager.send = triggers.current.state.send
     setup = getattr(module, "setup", None)

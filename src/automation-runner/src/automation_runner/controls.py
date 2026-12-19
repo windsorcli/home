@@ -217,7 +217,13 @@ class Manager:
         self.status_topic = f"{identity}/status"
         self.discovery_topic = f"{_DISCOVERY_PREFIX}/device/{identity}/config"
         self.enabled = Control("switch", RESERVED, True)
-        self.declared: list[Control] = list(triggers.current.controls)
+        self.declared: list[Control] = []
+        self.controls = {self.enabled.name: self.enabled}
+        self.adopt_declared()
+
+    def adopt_declared(self) -> None:
+        """Take the controls that the registry holds; call it again after the routine imports."""
+        self.declared = list(triggers.current.controls)
         self.controls = {control.name: control for control in [self.enabled, *self.declared]}
 
     @property

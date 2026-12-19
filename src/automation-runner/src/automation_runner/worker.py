@@ -386,6 +386,7 @@ class Worker:
             await self.connection.connected.wait()
             await self._load_state()
             if self.controls:
+                self.controls.adopt_declared()
                 await self.controls.start()
         if self.home_assistant:
             await self.home_assistant.connected.wait()

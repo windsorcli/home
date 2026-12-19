@@ -1,4 +1,6 @@
 import asyncio
+import dataclasses
+import json
 import logging
 import time
 from collections.abc import Callable
@@ -342,3 +344,47 @@ def test_state_stays_unavailable_when_the_broker_refuses_the_subscription(config
     assert not store.loaded
     with pytest.raises(RuntimeError, match="refused the subscription"):
         store.keys()
+
+
+def test_publishes_and_obeys_the_controls_that_the_routine_declares(config: Config) -> None:
+    config = dataclasses.replace(config, discovery=True)
+    write(
+        config,
+        "from automation_runner import controls\n"
+        'controls.select("scene", options=["day", "night"], default="day")\n',
+    )
+    sent: list[tuple[str, bytes, bool]] = []
+
+    async def run() -> None:
+        worker = Worker(config, "hash")
+        assert worker.connection and worker.controls
+        manager = worker.controls
+
+        async def send(topic: str, data: bytes, retain: bool) -> bool:
+            sent.append((topic, data, retain))
+            return True
+
+        manager.send = send  # type: ignore[assignment]
+        assert triggers.current.state
+        triggers.current.state.send = send  # type: ignore[assignment]
+        worker.connection.connected.set()
+
+        async def loaded() -> None:
+            assert triggers.current.state
+            triggers.current.state.loaded = True
+
+        worker._load_state = loaded  # type: ignore[method-assign]
+        task = asyncio.create_task(worker._dispatch())
+        await until(lambda: worker.started)
+        assert manager.owns(manager.prefix + "scene/set")
+        await manager.command(manager.prefix + "scene/set", b"night", False, _call)
+        worker.stop()
+        task.cancel()
+
+    async def _call(handler: object, label: str, event: object) -> None:
+        return None
+
+    asyncio.run(run())
+    discovery = next(data for topic, data, _ in sent if topic.startswith("homeassistant/"))
+    assert json.loads(discovery)["components"]["scene"]["options"] == ["day", "night"]
+    assert ("automations-hall-lights/control/scene", b"night", True) in sent
