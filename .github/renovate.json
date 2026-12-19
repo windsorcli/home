@@ -148,6 +148,20 @@
     },
     {
       "customType": "regex",
+      "description": "Track the core digest pin in the blueprint template; the URL carries only the digest",
+      "managerFilePatterns": [
+        "/^contexts/_template/blueprint\\.yaml$/"
+      ],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s+package=(?<package>\\S+)\\s*\\n\\s*url:\\s*oci://[^@\\s]+@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "currentValueTemplate": "latest",
+      "datasourceTemplate": "{{datasource}}",
+      "packageNameTemplate": "{{package}}",
+      "depNameTemplate": "{{depName}}"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": [
         "/^.*\\.ya?ml$/",
         "/^.*\\.tf$/",

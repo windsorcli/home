@@ -6,7 +6,8 @@
 #   code-checks: yamllint and shellcheck
 #   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
-#   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
+#   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags;
+#                a v*.*.* tag already in the registry fails the job
 #
 # Runner prep and tool installs come from Core's composite actions
 # (windsorcli/core/.github/actions/*). The Windsor CLI comes from windsorcli/action.
@@ -134,6 +135,19 @@ jobs:
         with:
           ref: main
           context: local
+
+      - name: Refuse to re-push a release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          if docker manifest inspect "ghcr.io/windsorcli/home:${TAG}" >/dev/null 2>&1; then
+            echo "ghcr.io/windsorcli/home:${TAG} exists; a release tag is never pushed again." >&2
+            exit 1
+          fi
 
       - name: Publish OCI package
         uses: windsorcli/core/.github/actions/publish-oci@main
