@@ -1,0 +1,165 @@
+# app-zwave.yaml facet tests
+
+cases:
+  - name: deploys Z-Wave JS UI with its volume and generated secrets
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          path: home
+          dependsOn:
+            - mqtt-install
+          install:
+            timeout: 10m
+            interval: 5m
+            components:
+              - zwave
+            substitutions:
+              zwave_keys_secret: zwave-keys
+      terraform:
+        - name: zwave-admin-password
+          path: generated-secret
+        - name: zwave-session-secret
+          path: generated-secret
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/device
+              - home-assistant
+
+  - name: deploys nothing when zwave is disabled
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: false
+    exclude:
+      flux:
+        - name: home
+      terraform:
+        - name: zwave-admin-password
+        - name: zwave-session-secret
+
+  - name: requests the stick when devices are on
+    values:
+      platform: metal
+      cluster:
+        driver: talos
+        endpoint: https://192.168.1.10:6443
+        controlplanes:
+          nodes:
+            cp1:
+              node: 192.168.1.10
+      mqtt:
+        enabled: true
+      devices:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+              - zwave/device
+
+  - name: passes the name of the keys Secret
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          keys_secret: my-zwave-keys
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              zwave_keys_secret: my-zwave-keys
+
+  - name: skips the admin password terraform when home.zwave.admin_password is set
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          admin_password: test-password
+    expect:
+      terraform:
+        - name: zwave-session-secret
+    exclude:
+      terraform:
+        - name: zwave-admin-password
+
+  - name: uses the single storage class
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          storage_class: single
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/single
+
+  - name: fails composition when mqtt is off
+    values:
+      platform: docker
+      home:
+        zwave:
+          enabled: true
+    expectError: true
+
+  - name: fails composition when keys_secret starts with mqtt-user-
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          keys_secret: mqtt-user-zwave
+    expectError: true
+
+  - name: fails composition when keys_secret is zwave-admin
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          keys_secret: zwave-admin
+    expectError: true
+
+  - name: fails composition for replicated storage on a cluster without it
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          storage_class: replicated
+    expectError: true

@@ -1,0 +1,146 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zwave
+  namespace: zwave
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: zwave
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: zwave
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: seed-settings
+          # artifact: type=image name=ghcr.io/zwave-js/zwave-js-ui
+          image: ghcr.io/zwave-js/zwave-js-ui:11.28.1@sha256:3cb6d586b87213e376a91705ad0ad1bbf22e30189e2e26c63e3aadfce79b2f5e
+          command:
+            - node
+            - /seed/seed.cjs
+            - /usr/src/app/store/settings.json
+          env:
+            - name: MQTT_HOST
+              value: broker.system-mqtt.svc
+            - name: MQTT_PORT
+              value: "1883"
+            - name: MQTT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-zwave
+                  key: username
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-zwave
+                  key: password
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: store
+              mountPath: /usr/src/app/store
+            - name: seed
+              mountPath: /seed
+              readOnly: true
+      containers:
+        - name: zwave
+          # artifact: type=image name=ghcr.io/zwave-js/zwave-js-ui
+          image: ghcr.io/zwave-js/zwave-js-ui:11.28.1@sha256:3cb6d586b87213e376a91705ad0ad1bbf22e30189e2e26c63e3aadfce79b2f5e
+          ports:
+            - name: http
+              containerPort: 8091
+            - name: ws
+              containerPort: 3000
+          env:
+            - name: ZWAVE_EXTERNAL_SETTINGS
+              value: /settings/settings.json
+            - name: DEFAULT_USERNAME
+              value: admin
+            - name: DEFAULT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: zwave-admin
+                  key: password
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: zwave-session
+                  key: secret
+            - name: KEY_S0_Legacy
+              valueFrom:
+                secretKeyRef:
+                  name: ${zwave_keys_secret:=zwave-keys}
+                  key: S0_Legacy
+            - name: KEY_S2_Unauthenticated
+              valueFrom:
+                secretKeyRef:
+                  name: ${zwave_keys_secret:=zwave-keys}
+                  key: S2_Unauthenticated
+            - name: KEY_S2_Authenticated
+              valueFrom:
+                secretKeyRef:
+                  name: ${zwave_keys_secret:=zwave-keys}
+                  key: S2_Authenticated
+            - name: KEY_S2_AccessControl
+              valueFrom:
+                secretKeyRef:
+                  name: ${zwave_keys_secret:=zwave-keys}
+                  key: S2_AccessControl
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            tcpSocket:
+              port: http
+          volumeMounts:
+            - name: store
+              mountPath: /usr/src/app/store
+            - name: settings
+              mountPath: /settings
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: store
+          persistentVolumeClaim:
+            claimName: zwave
+        - name: seed
+          configMap:
+            name: zwave-seed
+        - name: settings
+          configMap:
+            name: zwave-settings

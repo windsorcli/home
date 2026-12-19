@@ -146,6 +146,38 @@ properties:
             description: Any new value regenerates the generated token at the next apply.
         additionalProperties: false
 
+      zwave:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Deploy Z-Wave JS UI. Needs mqtt.enabled and the Secret that keys_secret names. With devices.enabled in core, it also needs a devices.serial.zwave key.
+          keys_secret:
+            type: string
+            maxLength: 253
+            pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
+            description: Name of the Secret that you make in the namespace zwave with the network keys. It MUST have the keys S0_Legacy, S2_Unauthenticated, S2_Authenticated and S2_AccessControl, each 32 hex characters. Unset uses zwave-keys. The pod does not start until the Secret exists, and a reinstall keeps the network because you own the Secret. home reads it and never makes or changes it. The name MUST NOT be zwave-admin, zwave-session, or start with mqtt-user-. Put no secret value in this key.
+          admin_password:
+            type: string
+            sensitive: true
+            description: Password of the admin user for the Z-Wave JS UI login, stored in the zwave-admin Secret. Generated when unset. Z-Wave JS UI reads it on the first start only, so change the password in the web UI afterwards.
+          storage_class:
+            type: string
+            enum:
+              - single
+              - replicated
+            description: StorageClass for the Z-Wave JS UI volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+          secret_ttl_days:
+            type: integer
+            minimum: 0
+            default: 0
+            description: Days before the generated session secret regenerates. 0 never expires it. Restart Z-Wave JS UI after it changes. Users sign in again.
+          secret_rotation:
+            type: string
+            description: Any new value regenerates the generated session secret at the next apply.
+        additionalProperties: false
+
       tuya2mqtt:
         type: object
         properties:

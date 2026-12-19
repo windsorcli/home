@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - namespace.yaml
+  - mqtt-user.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - network-policy.yaml
+configMapGenerator:
+  - name: zwave-seed
+    namespace: zwave
+    files:
+      - seed.cjs
+    options:
+      annotations:
+        # Flux substitution would rewrite the ${...} template strings in the script.
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+  - name: zwave-settings
+    namespace: zwave
+    files:
+      - settings.json=external-settings.json

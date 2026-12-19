@@ -1,0 +1,5 @@
+{
+  "serverEnabled": true,
+  "serverPort": 3000,
+  "serverServiceDiscoveryDisabled": true
+}

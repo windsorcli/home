@@ -1,0 +1,19 @@
+---
+apiVersion: mqtt.windsorcli.dev/v1alpha1
+kind: MQTTUser
+metadata:
+  name: zwave
+  namespace: zwave
+spec:
+  topicRoots:
+    - zwave
+  publish:
+    - zwave/#
+  subscribe:
+    - zwave/#
+  exports:
+    subscribe:
+      - zwave/#
+    publish:
+      - zwave/+/+/+/+/set
+    borrowers: []
