@@ -42,11 +42,12 @@ class ControlChange:
 class Control:
     """One setting of a routine; `value` is the current value."""
 
-    def __init__(self, kind: str, name: str, default: Any) -> None:
-        """Take the kind (`number`, `select`, or `switch`) and a default that is valid."""
+    def __init__(self, kind: str, name: str, default: Any, primary: bool = False) -> None:
+        """Take the kind (`number`, `select`, or `switch`), a valid default, and the entity role."""
         self.kind = kind
         self.name = name
         self.default = default
+        self.primary = primary
         self.handlers: list[Handler] = []
         self.minimum = Decimal(0)
         self.maximum = Decimal(0)
@@ -136,6 +137,12 @@ def _decimal(name: str, field: str, value: object) -> Decimal:
     return Decimal(str(value))
 
 
+def _primary(name: str, value: object) -> bool:
+    if not isinstance(value, bool):
+        raise RegistrationError(f"primary of {name!r} must be true or false")
+    return value
+
+
 def number(  # noqa: PLR0913
     name: str,
     *,
@@ -144,9 +151,10 @@ def number(  # noqa: PLR0913
     step: float = 1,
     default: float,
     unit: str | None = None,
+    primary: bool = False,
 ) -> Control:
     """Declare a number from `min` to `max` in whole steps; call it when the file is imported."""
-    control = Control("number", name, default)
+    control = Control("number", name, default, _primary(name, primary))
     control.minimum = _decimal(name, "min", min)
     control.maximum = _decimal(name, "max", max)
     control.step = _decimal(name, "step", step)
@@ -159,7 +167,7 @@ def number(  # noqa: PLR0913
     return _declare(control)
 
 
-def select(name: str, *, options: list[str], default: str) -> Control:
+def select(name: str, *, options: list[str], default: str, primary: bool = False) -> Control:
     """Declare a choice from a list of strings; call it when the file is imported."""
     valid = (
         isinstance(options, list | tuple)
@@ -169,14 +177,14 @@ def select(name: str, *, options: list[str], default: str) -> Control:
     )
     if not valid:
         raise RegistrationError(f"the options of {name!r} are 1 to {MAX_OPTIONS} different strings")
-    control = Control("select", name, default)
+    control = Control("select", name, default, _primary(name, primary))
     control.options = tuple(options)
     return _declare(control)
 
 
-def switch(name: str, *, default: bool) -> Control:
+def switch(name: str, *, default: bool, primary: bool = False) -> Control:
     """Declare a boolean; call it when the file is imported."""
-    return _declare(Control("switch", name, default))
+    return _declare(Control("switch", name, default, _primary(name, primary)))
 
 
 def on_change(control: Control) -> Callable[[Handler], Handler]:
@@ -291,7 +299,6 @@ class Manager:
             "platform": control.kind,
             "name": control.name.replace("_", " ").capitalize(),
             "unique_id": f"{self.identity}_{control.name}",
-            "entity_category": "config",
             "state_topic": topic,
             "command_topic": f"{topic}/set",
             "availability_topic": self.status_topic,
@@ -299,6 +306,8 @@ class Manager:
             "payload_available": "online",
             "payload_not_available": "offline",
         }
+        if not control.primary:
+            component["entity_category"] = "config"
         if control.kind == "switch":
             component.update(payload_on="ON", payload_off="OFF")
         elif control.kind == "select":
