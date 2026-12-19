@@ -1,17 +1,17 @@
-# Work on Home
+# Working on Home
 
-This page is for a change to Home itself. To run Home in your house, see the [README](../README.md).
+This is for changing Home itself. If you just want to run it, start with the [README](../README.md).
 
-## Get the code and the tools
+## Setup
 
-Install the tools from [Install the tools](../README.md#install-the-tools) in the README. Then get the code:
+Install the tools from [Getting set up](../README.md#getting-set-up) in the README, then clone the repo:
 
 ```bash
 git clone https://github.com/windsorcli/home.git
 cd home
 ```
 
-This repo pins its other tools, such as Task, Helm, and lefthook, in `aqua.yaml`. Install [aqua](https://aquaproj.github.io), then install the tools, the Helm test plugin, and the Git hook:
+The rest of the tools (Task, Helm, lefthook, and a few others) are pinned in `aqua.yaml`. Install [aqua](https://aquaproj.github.io) and let it pull them, then add the Helm test plugin and the Git hook:
 
 ```bash
 brew install aquaproj/aqua/aqua uv yamllint
@@ -20,48 +20,48 @@ helm plugin install https://github.com/helm-unittest/helm-unittest
 lefthook install
 ```
 
-uv runs the Python services in `src/`. The Git hook runs `task test` before each `git push` that changes a YAML file.
+uv runs the Python services in `src/`. The Git hook runs `task test` before you push a change to any YAML file.
 
-## Run the tests
+## Tests
 
 ```bash
 task lint
 task test
 ```
 
-`task lint` runs yamllint. `task test` runs the facet tests in `contexts/_template/tests/` and the tests of each image. Some image tests run in Docker, so Docker MUST run. To run part of the tests:
+`task lint` is yamllint. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. You can also run pieces on their own:
 
-| Command | What it tests |
+| Command | What it runs |
 | --- | --- |
-| `task test:blueprint` | The facets, with `windsor test`. See the `windsor-test` skill for the test format. |
-| `task test:harness` | The harness and the bridges that use its fake devices. |
-| `task test:charts` | The charts, with `helm lint` and `helm unittest`. |
+| `task test:blueprint` | The facet tests, through `windsor test`. The `windsor-test` skill explains the format. |
+| `task test:harness` | The harness and the bridge tests that use its fake devices. |
+| `task test:charts` | `helm lint` and `helm unittest` on the charts. |
 
-## Run the harness cluster
+## A local cluster with fake devices
 
-The `local` context of this repo makes a test cluster with simulated Tuya and Lutron devices. It needs 4 CPUs and 8 GB of memory for the VM.
+This repo's `local` context builds a cluster with simulated Tuya and Lutron devices, so you can try a change end to end without real hardware. Give Docker or Colima 4 CPUs and 8 GB of memory.
 
 ```bash
 windsor init local
 windsor up
 ```
 
-The first time, `windsor up` stops and tells you to run `windsor configure network`. That command asks for your password, because it adds a route and a DNS resolver to your computer. Run it, then run `windsor up` again.
+As in the README, the first `windsor up` stops and asks you to run `windsor configure network`, which needs your password. Run it, then `windsor up` again.
 
-When the cluster is ready, run the check:
+Once it's up, run the check:
 
 ```bash
 task harness:check
 ```
 
-The check presses a button on the simulated Lutron Pico remote. It expects the automation runner to switch on a simulated Tuya light through MQTT. [`src/harness/README.md`](../src/harness/README.md) describes the simulators.
+It presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.
 
-To delete the cluster and its VM:
+To tear it all down:
 
 ```bash
 windsor down --destroy
 ```
 
-## Open a pull request
+## Pull requests
 
-Read [`CLAUDE.md`](../CLAUDE.md) first. It has the rules for facets, schema keys, and prose. Run `task test` before you open the pull request.
+Read [`CLAUDE.md`](../CLAUDE.md) before you start. It has the conventions for facets and schema keys. Run `task test` before you open a PR.
