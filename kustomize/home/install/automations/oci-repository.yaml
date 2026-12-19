@@ -1,0 +1,16 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: automation-runner
+  namespace: automations
+spec:
+  interval: 10m
+  url: ${chart_registry:=oci://ghcr.io/windsorcli/home/charts}/automation-runner
+  ref:
+    tag: "0.4.0"
+    digest: sha256:eacfc379836fd1bcc9875b9cf1e98f37c25d74f86a2390df9b12f32c571ec83a
+  insecure: ${chart_registry_insecure:=false}
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

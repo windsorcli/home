@@ -13,6 +13,12 @@ tasks:
     cmds:
       - scripts/image.sh {{.CLI_ARGS}}
 
+  chart:
+    desc: Package charts/<chart> and set its version and digest in each pin (task chart -- <chart>)
+    silent: true
+    cmds:
+      - scripts/chart.sh {{.CLI_ARGS}}
+
   harness:pki:
     desc: Make the Lutron simulator PKI; the hub files go to src/harness/pki, the client files to a directory (task harness:pki -- <client-dir>)
     silent: true
@@ -51,6 +57,20 @@ tasks:
     silent: true
     cmds:
       - scripts/test-images.sh
+
+  test:charts:
+    desc: Lint each chart with each ci/*.yaml and run its helm unittest suites; needs the helm-unittest plugin
+    silent: true
+    cmds:
+      - |
+        for chart in charts/*/; do
+          chart="${chart%/}"
+          scripts/chart.sh "$(basename "$chart")" --check || exit 1
+          for values in "$chart"/ci/*.yaml; do
+            helm lint "$chart" -f "$values" || exit 1
+          done
+          helm unittest "$chart" || exit 1
+        done
 
   test:harness:
     desc: Run the harness tests, and the bridge tests that use its fakes

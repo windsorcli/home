@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # release-drafter.yml is the blueprint; release-drafter-<dir>.yml is one image.
+      # release-drafter.yml is the blueprint; release-drafter-<dir>.yml is one image; release-drafter-chart-<chart>.yml is one chart.
       - name: List the release-drafter configurations
         id: list
         run: |
