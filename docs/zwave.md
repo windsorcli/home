@@ -1,0 +1,80 @@
+# Z-Wave JS UI
+
+Z-Wave JS UI is an opt-in app. Set `home.zwave.enabled` to `true` to run it. It needs `mqtt.enabled`. It runs in the namespace `zwave` as one Deployment with the `Recreate` strategy and a volume for its store.
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `home.zwave.enabled` | `false` | Deploys Z-Wave JS UI. |
+| `home.zwave.keys_secret` | `zwave-keys` | Name of the Secret that you make with the network keys. |
+| `home.zwave.admin_password` | generated | Password of the `admin` user for the first start. |
+| `home.zwave.storage_class` | cluster default | `single` or `replicated`. |
+| `home.zwave.secret_ttl_days` | `0` | Days before the generated session secret regenerates. |
+| `home.zwave.secret_rotation` | unset | A new value regenerates the generated session secret. |
+
+## Expose the Z-Wave stick
+
+`home` does not discover hardware. `core` does, through `devices` (ADR 0032). In your `core` values, set `devices.enabled` to `true` and add the key `devices.serial.zwave` for the stick. When `devices.enabled` is `true`, the Deployment requests the resource `devices.windsorcli.dev/zwave` and sets `ZWAVE_PORT` to `/dev/zwave`, so Z-Wave JS UI opens the stick without a setting in the web UI. The pod runs on the node that has the stick.
+
+When `devices.enabled` is not set, as in the `local` context, the Deployment has no device request and no serial port. Z-Wave JS UI starts and shows its web UI, and its Z-Wave driver stays off.
+
+## Make the network keys
+
+The S0 and S2 network keys protect the devices that you include. If the keys change, each included device stops working until you include it again. For this reason you own the keys: `home` reads the Secret that `home.zwave.keys_secret` names, and never makes or changes it. A reinstall of the app keeps the network, because the Secret is yours.
+
+You MUST create the Secret in the namespace `zwave` before the pod can start. The pod waits with the status `CreateContainerConfigError` until the Secret exists. It does not make keys of its own. The Secret MUST have these four keys, each with 32 hexadecimal characters:
+
+- `S0_Legacy`
+- `S2_Unauthenticated`
+- `S2_Authenticated`
+- `S2_AccessControl`
+
+Make the Secret from random values, and keep a copy of them in your password manager. Do not put the values in the repository.
+
+```bash
+kubectl create namespace zwave
+kubectl -n zwave create secret generic zwave-keys \
+  --from-literal=S0_Legacy="$(openssl rand -hex 16)" \
+  --from-literal=S2_Unauthenticated="$(openssl rand -hex 16)" \
+  --from-literal=S2_Authenticated="$(openssl rand -hex 16)" \
+  --from-literal=S2_AccessControl="$(openssl rand -hex 16)"
+```
+
+If you restore a network from a backup, use the keys of that network. The name of the Secret MUST NOT be `zwave-admin` or `zwave-session`, and it MUST NOT start with `mqtt-user-`. Composition fails for these names.
+
+## Sign in
+
+The web UI requires a login. Windsor makes two Secrets in the namespace `zwave`:
+
+- `zwave-admin` has the key `password`. It is the value of `home.zwave.admin_password`, or a generated password when you leave that key unset.
+- `zwave-session` has the key `secret`. Z-Wave JS UI signs its sessions with it. Windsor generates it.
+
+The web UI has no Ingress and no HTTPRoute. Reach it with a port-forward, and sign in as `admin`:
+
+```bash
+kubectl -n zwave port-forward svc/zwave 8091:8091
+```
+
+Z-Wave JS UI reads the admin password on the first start only, when it has no users. A later change to the Secret does not change the password. Change the password in the web UI, in Settings, Users. The generated Secrets hold no other credential, and the network keys are not in them.
+
+A seed step runs before each start. It keeps the login on, and it sets the MQTT connection to the broker with the user `zwave`, which has its own topic root `zwave`. If you turn the login off in the web UI, the next start turns it on again. The seed does not change other settings.
+
+## Include devices
+
+Include each device with S2 when it supports S2. Use S0 only for a device that has no S2. S0 has a weaker key exchange, and its messages are larger and slower. Use the Authenticated class for a device with a DSK, such as a lock, and the Unauthenticated class for a device without one.
+
+## Connect Home Assistant
+
+Home Assistant reads Z-Wave devices through the `zwave_js` integration. It does not use MQTT discovery, so the seed turns Home Assistant discovery off in Z-Wave JS UI.
+
+1. In Home Assistant, go to Settings, Devices and services, Add integration, and choose Z-Wave.
+2. Clear the option to use the Z-Wave JS add-on, and enter the URL `ws://zwave.zwave.svc:3000`.
+
+The `home.zwave` key does not add the integration, because the Home Assistant facet does not wire other integrations. The WebSocket server on port 3000 has no login. A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach it, and the Service has no Ingress. The pod can reach only DNS and the MQTT broker.
+
+## What a real stick proves
+
+The `local` context runs this app without a stick. A stick on a node is the only way to check these items:
+
+- The pod finds `/dev/zwave` and the driver starts with the keys from the Secret.
+- A device includes with S2, and Home Assistant shows it through the WebSocket URL.
+- A reinstall of the app with the same Secret keeps the included devices.

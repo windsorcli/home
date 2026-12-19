@@ -15,6 +15,7 @@ Each app is off until you turn it on in `values.yaml`.
 | --- | --- |
 | [Home Assistant](https://www.home-assistant.io) | `home.homeassistant` |
 | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | `home.zigbee2mqtt` |
+| [Z-Wave JS UI](docs/zwave.md) | `home.zwave` |
 | [tuya2mqtt](src/tuya2mqtt) | `home.tuya2mqtt` |
 | [lutron2mqtt](src/lutron2mqtt) | `home.lutron2mqtt` |
 | [Automation runner](src/automation-runner) | `home.automations` |

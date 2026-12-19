@@ -1,0 +1,18 @@
+# Requests the Z-Wave stick from core device exposure and points the app at it.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zwave
+  namespace: zwave
+spec:
+  template:
+    spec:
+      containers:
+        - name: zwave
+          env:
+            - name: ZWAVE_PORT
+              value: /dev/zwave
+          resources:
+            limits:
+              devices.windsorcli.dev/zwave: "1"

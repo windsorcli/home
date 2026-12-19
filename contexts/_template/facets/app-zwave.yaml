@@ -1,0 +1,76 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: app-zwave
+  description: Z-Wave JS UI with a Z-Wave stick and a WebSocket server for Home Assistant (opt-in)
+
+when: home.zwave.enabled == true
+
+requires:
+  - when: mqtt.enabled != true
+    message: home.zwave.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home.zwave.enabled to false.
+  - when: (home.zwave.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+    message: home.zwave.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.zwave.storage_class.
+  - when: "hasPrefix(home.zwave.keys_secret ?? '', 'mqtt-user-') || (home.zwave.keys_secret ?? '') in ['zwave-admin', 'zwave-session']"
+    message: home.zwave.keys_secret names a Secret that home or core uses for credentials. Use another name, such as zwave-keys.
+
+# Terraform
+# =============================================================================
+terraform:
+  # Generates the first admin password unless set by home.zwave.admin_password.
+  - name: zwave-admin-password
+    path: generated-secret
+    when: (home.zwave.admin_password ?? '') == ''
+    inputs:
+      rotation: ""
+      ttl_days: 0
+  # Generates the web session secret.
+  - name: zwave-session-secret
+    path: generated-secret
+    inputs:
+      rotation: "${home.zwave.secret_rotation ?? ''}"
+      ttl_days: ${home.zwave.secret_ttl_days ?? 0}
+
+# Flux
+# =============================================================================
+# Core installs before home, so the csi layer exists when this applies.
+# With devices.enabled, Z-Wave needs a devices.serial.zwave key in core.
+# The consumer makes the Secret that home.zwave.keys_secret names. home reads it.
+flux:
+  - name: home
+    path: home
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - zwave
+        - "${(devices.enabled ?? false) == true ? 'zwave/device' : ''}"
+        - "${home.zwave.storage_class == 'single' ? 'zwave/storage/single' : ''}"
+        - "${home.zwave.storage_class == 'replicated' ? 'zwave/storage/replicated' : ''}"
+      timeout: 10m
+      interval: 5m
+      substitutions:
+        zwave_keys_secret: ${home.zwave.keys_secret ?? 'zwave-keys'}
+
+  # Admin password for the first start, from the user's value or the generated one.
+  - name: home
+    when: (home.zwave.admin_password ?? '') != ''
+    secrets:
+      zwave-admin:
+        namespaces: [zwave]
+        data:
+          password: ${home.zwave.admin_password}
+  - name: home
+    when: (home.zwave.admin_password ?? '') == ''
+    secrets:
+      zwave-admin:
+        namespaces: [zwave]
+        data:
+          password: ${terraform_output('zwave-admin-password', 'value')}
+
+  - name: home
+    secrets:
+      zwave-session:
+        namespaces: [zwave]
+        data:
+          secret: ${terraform_output('zwave-session-secret', 'value')}
