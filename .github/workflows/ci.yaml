@@ -17,7 +17,7 @@
 #
 # Runner prep and tool installs come from Core's composite actions
 # (windsorcli/core/.github/actions/*). The Windsor CLI comes from windsorcli/action.
-# Both are referenced at @main, so a version bump in Core reaches this repo at once.
+# Both are pinned to a commit SHA on main; Renovate bumps the SHA when main moves.
 name: CI
 
 on:
@@ -59,7 +59,7 @@ jobs:
 
       - name: Run yamllint
         run: |
-          pip install yamllint
+          pip install --require-hashes -r .github/requirements-yamllint.txt
           yamllint .
 
       - name: Run shellcheck
@@ -106,14 +106,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@main
+        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
         with:
           tools: terraform,task,yq,promtool
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@main
+        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
         with:
           ref: main
           context: local
@@ -305,15 +305,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Prepare runner
-        uses: windsorcli/core/.github/actions/prepare-runner@main
+        uses: windsorcli/core/.github/actions/prepare-runner@698e18dc9730edc2f90fb47e097de2a65094437b # main
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@main
+        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
         with:
           tools: terraform,kubectl,task,flux
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@main
+        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
         with:
           ref: main
           context: local
@@ -361,12 +361,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@main
+        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
         with:
           tools: terraform
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@main
+        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
         with:
           ref: main
           context: local
@@ -385,7 +385,7 @@ jobs:
           fi
 
       - name: Publish OCI package
-        uses: windsorcli/core/.github/actions/publish-oci@main
+        uses: windsorcli/core/.github/actions/publish-oci@698e18dc9730edc2f90fb47e097de2a65094437b # main
         with:
           image: ghcr.io/windsorcli/home
           token: ${{ secrets.GITHUB_TOKEN }}

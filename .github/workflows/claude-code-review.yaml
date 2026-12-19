@@ -6,9 +6,6 @@ on:
     types: [created]
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
-  id-token: write
 
 # The review step only READS the diff and WRITES two files:
 #   /tmp/summary-block.md      — sticky summary body (required)
@@ -21,6 +18,11 @@ jobs:
   review:
     name: Full Review
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
     timeout-minutes: 30
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}

@@ -2,6 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
+    "docker:pinDigests",
     "github>aquaproj/aqua-renovate-config#2.13.0",
     ":dependencyDashboard"
   ],
@@ -50,26 +51,6 @@
       "labels": [
         "dependencies"
       ]
-    },
-    {
-      "description": "Track windsorcli/action@main for edge validation; don't pin or update",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchPackageNames": [
-        "windsorcli/action"
-      ],
-      "enabled": false
-    },
-    {
-      "description": "Track Core's composite actions at @main alongside the CLI; don't pin or update. The pinned tool versions they carry live in Core, so Core's renovate bumps them.",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchPackageNames": [
-        "windsorcli/core"
-      ],
-      "enabled": false
     },
     {
       "description": "kustomize tags releases as kustomize/vX.Y.Z; strip the prefix so versions compare",
