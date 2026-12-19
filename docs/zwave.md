@@ -21,7 +21,7 @@ When `devices.enabled` is not set, as in the `local` context, the Deployment has
 
 The S0 and S2 network keys protect the devices that you include. If the keys change, each included device stops working until you include it again. For this reason you own the keys: `home` reads the Secret that `home.zwave.keys_secret` names, and never makes or changes it. A reinstall of the app keeps the network, because the Secret is yours.
 
-You MUST create the Secret in the namespace `zwave` before the pod can start. The pod waits with the status `CreateContainerConfigError` until the Secret exists. It does not make keys of its own. The Secret MUST have these four keys, each with 32 hexadecimal characters:
+You MUST create the Secret in the namespace `zwave` before you set `home.zwave.enabled` to `true`. The Deployment is part of the shared `home` Flux Kustomization, so a pod that cannot start keeps that Kustomization unready until the 10m health check fails, and it holds back the other home apps. The pod cannot start without the Secret. Until the Secret exists, the pod has the status `CreateContainerConfigError`. It does not make keys of its own. The Secret MUST have these four keys, each with 32 hexadecimal characters:
 
 - `S0_Legacy`
 - `S2_Unauthenticated`

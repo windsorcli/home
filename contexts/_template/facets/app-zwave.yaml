@@ -35,7 +35,8 @@ terraform:
 # =============================================================================
 # Core installs before home, so the csi layer exists when this applies.
 # With devices.enabled, Z-Wave needs a devices.serial.zwave key in core.
-# The consumer makes the Secret that home.zwave.keys_secret names. home reads it.
+# The consumer MUST make the Secret that home.zwave.keys_secret names before enabling this app.
+# Without it the pod cannot start, and the shared home layer stays unready.
 flux:
   - name: home
     path: home
