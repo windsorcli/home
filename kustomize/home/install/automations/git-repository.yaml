@@ -11,4 +11,4 @@ spec:
     branch: main
   ignore: |
     /*
-    !/kustomize/home/install/automations/chart
+    !/charts/automation-runner

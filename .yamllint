@@ -7,4 +7,4 @@ ignore: |
   image.yaml
   image-cleanup.yaml
   refresh-base-lock.yaml
-  kustomize/home/install/automations/chart/templates/
+  charts/automation-runner/templates/

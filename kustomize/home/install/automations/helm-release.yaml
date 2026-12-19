@@ -15,7 +15,7 @@ spec:
       retries: 3
   chart:
     spec:
-      chart: kustomize/home/install/automations/chart
+      chart: charts/automation-runner
       reconcileStrategy: Revision
       sourceRef:
         kind: GitRepository
