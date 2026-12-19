@@ -3,9 +3,7 @@
 [![CI](https://github.com/windsorcli/home/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/windsorcli/home/actions/workflows/ci.yaml)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-blue.svg)](LICENSE)
 
-Home sets up Home Assistant, Zigbee2MQTT, Frigate, Jellyfin, and Immich from a YAML file of settings. It also has MQTT bridges for Tuya and Lutron devices, a Python automation runner, and a touch panel for the wall.
-
-Try it on your laptop first, then run the same config on a few small PCs at home.
+A self-hosted smart home, set up with [Windsor](https://github.com/windsorcli/cli).
 
 There's no release yet, and settings may still change.
 
