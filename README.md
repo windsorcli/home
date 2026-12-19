@@ -13,6 +13,7 @@ There's no release yet, and settings may still change.
 | --- | --- | --- |
 | [Home Assistant](https://www.home-assistant.io) | Dashboards, automations, and the device registry. | `home.homeassistant` |
 | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | Talks to Zigbee devices through a USB stick. | `home.zigbee2mqtt` |
+| [Z-Wave JS UI](docs/zwave.md) | Talks to Z-Wave devices through a USB stick. | `home.zwave` |
 | [tuya2mqtt](src/tuya2mqtt) | Controls Tuya Wi-Fi lights, plugs, and switches locally, without the Tuya cloud. | `home.tuya2mqtt` |
 | [lutron2mqtt](src/lutron2mqtt) | Connects a Lutron Caséta hub. | `home.lutron2mqtt` |
 | [Automation runner](src/automation-runner) | Automations written in Python. Each routine runs in its own container. | `home.automations` |
