@@ -15,7 +15,7 @@ Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage
 | Frigate | `frigate` | `frigate-config` | `/config` | Event database | No |
 | Frigate | `frigate` | `frigate-media` | `/media/frigate` | Recordings, clips, and snapshots | No |
 
-Flux does not delete the Home Assistant and Zigbee2MQTT claims when you turn the app off. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes) for how to delete them.
+Flux does not delete the Home Assistant and Zigbee2MQTT claims when you turn those two apps off. The Jellyfin, Immich and Frigate claims have no such protection. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes) for how to delete them.
 
 tuya2mqtt has no volume. Its device list is in `home.tuya2mqtt.devices` in `values.yaml`.
 
