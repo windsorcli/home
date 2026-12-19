@@ -171,6 +171,9 @@ jobs:
     needs: [changes, image]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -191,6 +194,23 @@ jobs:
         run: |
           for dir in $(scripts/changed-images.sh --all | jq -r '.[]'); do
             scripts/image.sh "$dir" --check
+          done
+
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The blueprint on main and on a tag MUST NOT reference a digest that the registry lacks.
+      - name: Check the pinned digests are in the registry
+        if: github.event_name == 'push'
+        run: |
+          for dir in $(scripts/changed-images.sh --all | jq -r '.[]'); do
+            ref="$(scripts/image.sh "$dir" --image)@$(scripts/image.sh "$dir" --digest)"
+            skopeo inspect --raw "docker://${ref}" > /dev/null || { echo "::error::${ref} is not in the registry." >&2; exit 1; }
           done
 
   publish:

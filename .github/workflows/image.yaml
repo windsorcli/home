@@ -158,7 +158,6 @@ jobs:
 
       # Signs with the GitHub OIDC identity of this workflow on main.
       - name: Sign the image
-        id: sign
         if: env.RELEASE == 'true'
         env:
           REPO: ${{ steps.image.outputs.repo }}
@@ -169,11 +168,23 @@ jobs:
             exit 0
           fi
           cosign sign --yes "${REPO}@${PINNED}"
-          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      # A rerun after a partial failure attests again until the index has its SBOM attestation.
+      - name: Check the attestations
+        id: attested
+        if: env.RELEASE == 'true'
+        env:
+          REPO: ${{ steps.image.outputs.repo }}
+          PINNED: ${{ steps.image.outputs.digest }}
+        run: |
+          if ! cosign verify-attestation "${REPO}@${PINNED}" --type spdxjson \
+            --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null 2>&1; then
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # syft resolves the index to the platform of the runner for the index SBOM, and each manifest for its own.
       - name: Attest the SBOMs
-        if: steps.sign.outputs.signed == 'true'
+        if: steps.attested.outputs.missing == 'true'
         env:
           REPO: ${{ steps.image.outputs.repo }}
           PINNED: ${{ steps.image.outputs.digest }}
@@ -181,16 +192,16 @@ jobs:
         run: |
           mkdir -p sbom
           skopeo inspect --raw "docker://${REPO}@${PINNED}" > remote-index.json
-          "$SYFT" scan "registry:${REPO}@${PINNED}" -o "spdx-json=sbom/index.spdx.json"
-          cosign attest --yes --type spdxjson --predicate sbom/index.spdx.json "${REPO}@${PINNED}"
           for arch in amd64 arm64; do
             manifest=$(jq -r --arg a "$arch" '.manifests[] | select(.platform.architecture == $a) | .digest' remote-index.json)
             "$SYFT" scan "registry:${REPO}@${manifest}" -o "spdx-json=sbom/${arch}.spdx.json"
             cosign attest --yes --type spdxjson --predicate "sbom/${arch}.spdx.json" "${REPO}@${manifest}"
           done
+          "$SYFT" scan "registry:${REPO}@${PINNED}" -o "spdx-json=sbom/index.spdx.json"
+          cosign attest --yes --type spdxjson --predicate sbom/index.spdx.json "${REPO}@${PINNED}"
 
       - name: Attest the build provenance
-        if: steps.sign.outputs.signed == 'true'
+        if: steps.attested.outputs.missing == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.image.outputs.repo }}
