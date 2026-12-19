@@ -74,8 +74,17 @@ spec:
             - name: location
               mountPath: /etc/panel/location
               readOnly: true
-            - name: dashboard
-              mountPath: /etc/panel/dashboards/custom
+            - name: dashboard-1
+              mountPath: /etc/panel/dashboards/${panel_dashboard_1}
+              readOnly: true
+            - name: dashboard-2
+              mountPath: /etc/panel/dashboards/${panel_dashboard_2}
+              readOnly: true
+            - name: dashboard-3
+              mountPath: /etc/panel/dashboards/${panel_dashboard_3}
+              readOnly: true
+            - name: dashboard-4
+              mountPath: /etc/panel/dashboards/${panel_dashboard_4}
               readOnly: true
             - name: mqtt
               mountPath: /run/secrets/mqtt
@@ -95,9 +104,21 @@ spec:
           secret:
             secretName: panel-location
             optional: true
-        - name: dashboard
+        - name: dashboard-1
           configMap:
-            name: panel-dashboard
+            name: panel-dashboard-1
+            optional: true
+        - name: dashboard-2
+          configMap:
+            name: panel-dashboard-2
+            optional: true
+        - name: dashboard-3
+          configMap:
+            name: panel-dashboard-3
+            optional: true
+        - name: dashboard-4
+          configMap:
+            name: panel-dashboard-4
             optional: true
         - name: mqtt
           secret:

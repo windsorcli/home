@@ -239,11 +239,19 @@ properties:
             description: Namespace whose pods may open the panel. The panel has a ClusterIP Service and no gateway route, so only this namespace reaches it.
           dashboard:
             type: string
-            enum:
-              - default
-              - custom
+            pattern: ^[a-z0-9][a-z0-9_-]{0,39}$
             default: default
-            description: Dashboard that the root page opens. default is the built-in one. custom is the project in the dashboard folder of the user's project, next to rooms.yaml.
+            description: Dashboard that the root page opens. default is the built-in one. Any other name MUST be in dashboards.
+          dashboards:
+            type: array
+            maxItems: 4
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z0-9][a-z0-9_-]{0,39}$
+              not:
+                const: default
+            description: Names of your dashboards, at most four. Each one is the folder dashboard/<name>/ next to rooms.yaml, with a dashboard.yaml and static files. The panel serves it at /d/<name>/.
           units:
             type: string
             enum:

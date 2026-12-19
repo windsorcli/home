@@ -33,7 +33,8 @@ Set the keys below `home.panel` in the context values. The facet is
 | --- | --- | --- |
 | `enabled` | `false` | Run the panel. Needs `mqtt.enabled` and `home.tuya2mqtt` or `home.zigbee2mqtt`. |
 | `client_namespace` | `kiosk` | The namespace whose pods may reach the panel. |
-| `dashboard` | `default` | The dashboard that `/` opens: `default` or `custom`. |
+| `dashboard` | `default` | The dashboard that `/` opens: `default`, or a name in `dashboards`. |
+| `dashboards` | none | The names of your dashboards, at most four. Each is the folder `dashboard/<name>/`. |
 | `units` | `imperial` | `imperial` or `metric`, for temperature. |
 | `air_device` | none | The tuya2mqtt device key of the air sensor, such as `tuya2mqtt/sensor-6a99f5`. Unset hides the air tiles. |
 | `weather.enabled` | `false` | Show the current weather. Needs a location. |
@@ -174,16 +175,30 @@ path that leaves the dashboard directory.
 
 ### Add your own
 
-Put the project in `dashboard/` next to `rooms.yaml` in the user's project,
-with `dashboard.yaml` at its top, and set `home.panel.dashboard: custom`. The
-facet copies `dashboard/*` into the `panel-dashboard` ConfigMap. The panel
-mounts it as the project `custom`.
+Put each project in its own folder, `dashboard/<name>/`, next to `rooms.yaml`
+in the user's project. Each folder has a `dashboard.yaml` at its top. List the
+names in `home.panel.dashboards`, and set `home.panel.dashboard` to the one
+that `/` opens:
+
+```yaml
+home:
+  panel:
+    dashboards: [kitchen, hallway]
+    dashboard: kitchen
+```
+
+The facet copies each folder into its own ConfigMap, and the panel serves it
+at `/d/<name>/`. A name has 1 to 40 characters from `a-z`, `0-9`, `_` and `-`,
+and cannot be `default`.
 
 The limits of this path:
 
-- A ConfigMap holds at most 1 MiB, so keep to text and small assets.
-- The files sit in one folder. A ConfigMap has no subdirectories.
-- There is one custom slot. A second dashboard needs a change to the facet.
+- A ConfigMap holds at most 1 MiB, so keep each dashboard to text and small
+  assets.
+- The files of a dashboard sit in one folder. A ConfigMap has no
+  subdirectories.
+- The facet has four slots, so `dashboards` lists at most four names.
+- A change to a dashboard shows after Flux applies it and the panel restarts.
 
 ## Develop
 

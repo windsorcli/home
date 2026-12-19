@@ -55,7 +55,7 @@ cases:
             panel-location: {}
         - name: home
           configMaps:
-            panel-dashboard: {}
+            panel-dashboard-1: {}
 
   - name: adds the weather policy and the location when weather is on
     values:
@@ -155,6 +155,65 @@ cases:
             panel-dashboard:
               namespaces:
                 - panel
+
+  - name: mounts one ConfigMap for each listed dashboard
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          dashboard: kitchen
+          dashboards:
+            - kitchen
+            - hallway
+    expect:
+      flux:
+        - name: home
+          configMaps:
+            panel-dashboard-1:
+              namespaces:
+                - panel
+        - name: home
+          configMaps:
+            panel-dashboard-2:
+              namespaces:
+                - panel
+    exclude:
+      flux:
+        - name: home
+          configMaps:
+            panel-dashboard-3: {}
+
+  - name: refuses a dashboard that is not listed
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          dashboard: kitchen
+    expectError: true
 
   - name: refuses a panel without mqtt
     values:

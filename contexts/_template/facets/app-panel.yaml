@@ -16,6 +16,9 @@ requires:
   - when: "((home.panel.weather.location.latitude ?? home.automations.location.latitude ?? '') == '') != ((home.panel.weather.location.longitude ?? home.automations.location.longitude ?? '') == '')"
     message: The location of the panel has only one of latitude and longitude. Set both.
 
+  - when: "(home.panel.dashboard ?? 'default') != 'default' && !((home.panel.dashboard ?? 'default') in (home.panel.dashboards ?? []))"
+    message: home.panel.dashboard names a dashboard that home.panel.dashboards does not list. Add it to home.panel.dashboards, or set home.panel.dashboard to default.
+
 # Config
 # =============================================================================
 config:
@@ -41,6 +44,10 @@ flux:
       substitutions:
         panel_client_namespace: ${home.panel.client_namespace ?? 'kiosk'}
         panel_dashboard: ${home.panel.dashboard ?? 'default'}
+        panel_dashboard_1: "${len(home.panel.dashboards ?? []) > 0 ? home.panel.dashboards[0] : 'unused-1'}"
+        panel_dashboard_2: "${len(home.panel.dashboards ?? []) > 1 ? home.panel.dashboards[1] : 'unused-2'}"
+        panel_dashboard_3: "${len(home.panel.dashboards ?? []) > 2 ? home.panel.dashboards[2] : 'unused-3'}"
+        panel_dashboard_4: "${len(home.panel.dashboards ?? []) > 3 ? home.panel.dashboards[3] : 'unused-4'}"
         panel_units: ${home.panel.units ?? 'imperial'}
         panel_air_device: "${home.panel.air_device ?? ''}"
         panel_weather_enabled: "${(home.panel.weather.enabled ?? false) == true}"
@@ -71,11 +78,33 @@ flux:
           latitude: ${panel_latitude}
           longitude: ${panel_longitude}
 
-  # The dashboard project, from files in the user's project. The files sit in one folder.
+  # One ConfigMap for each dashboard in home.panel.dashboards, from dashboard/<name>/ in the
+  # user's project. A ConfigMap has no subdirectories, so each dashboard takes one of four slots.
   - name: home
-    when: "(home.panel.dashboard ?? 'default') == 'custom'"
+    when: "len(home.panel.dashboards ?? []) > 0"
     configMaps:
-      panel-dashboard:
+      panel-dashboard-1:
         namespaces: [panel]
         files:
-          - "${home.config.path ?? 'home'}/dashboard/*"
+          - "${home.config.path ?? 'home'}/dashboard/${home.panel.dashboards[0]}/*"
+  - name: home
+    when: "len(home.panel.dashboards ?? []) > 1"
+    configMaps:
+      panel-dashboard-2:
+        namespaces: [panel]
+        files:
+          - "${home.config.path ?? 'home'}/dashboard/${home.panel.dashboards[1]}/*"
+  - name: home
+    when: "len(home.panel.dashboards ?? []) > 2"
+    configMaps:
+      panel-dashboard-3:
+        namespaces: [panel]
+        files:
+          - "${home.config.path ?? 'home'}/dashboard/${home.panel.dashboards[2]}/*"
+  - name: home
+    when: "len(home.panel.dashboards ?? []) > 3"
+    configMaps:
+      panel-dashboard-4:
+        namespaces: [panel]
+        files:
+          - "${home.config.path ?? 'home'}/dashboard/${home.panel.dashboards[3]}/*"
