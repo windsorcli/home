@@ -1,0 +1,47 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: test-harness
+  description: Device simulators and a check Job for the local context (dev contexts only)
+
+when: harness.enabled == true
+
+requires:
+  - when: dev != true
+    message: harness.enabled is true, but dev is not true. Set dev to true, or set harness.enabled to false. A production context MUST NOT run the harness.
+  - when: mqtt.enabled != true
+    message: harness.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set harness.enabled to false.
+  - when: (home.lutron2mqtt.pairing.ca ?? '') == ''
+    message: harness.enabled is true, but home.lutron2mqtt.pairing.ca is not set. The Lutron simulator needs the CA of the pairing. Set it, or set harness.enabled to false.
+
+# Flux
+# =============================================================================
+flux:
+  # The simulators, the MQTT user of the check, and the suspended CronJob harness-check.
+  - name: harness
+    path: harness
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - harness
+      timeout: 10m
+      interval: 5m
+
+  # The CA that the Lutron simulator uses to check the client certificate of the bridge.
+  - name: harness
+    secrets:
+      lutron-simulator-pairing:
+        namespaces: [harness]
+        data:
+          ca.crt: ${home.lutron2mqtt.pairing.ca}
+
+  # Egress from each bridge to the simulators.
+  - name: home
+    path: home
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - "${(home.tuya2mqtt.enabled ?? false) == true ? 'tuya2mqtt/harness' : ''}"
+        - "${(home.lutron2mqtt.enabled ?? false) == true ? 'lutron2mqtt/harness' : ''}"

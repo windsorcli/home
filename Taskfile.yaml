@@ -19,6 +19,12 @@ tasks:
     cmds:
       - uv run --project src/harness python -m harness.pki src/harness/pki {{.CLI_ARGS}}
 
+  harness:check:
+    desc: Run the harness checks in the current Windsor context and print their log
+    silent: true
+    cmds:
+      - windsor exec -- scripts/harness-check.sh
+
   test:
     desc: Run all tests
     silent: true

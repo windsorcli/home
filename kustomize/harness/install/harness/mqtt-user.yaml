@@ -1,0 +1,10 @@
+---
+apiVersion: mqtt.windsorcli.dev/v1alpha1
+kind: MQTTUser
+metadata:
+  name: check
+  namespace: harness
+spec:
+  consumer: true
+  subscribe:
+    - homeassistant/#

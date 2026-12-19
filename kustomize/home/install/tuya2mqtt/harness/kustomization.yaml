@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: NetworkPolicy
+      name: tuya2mqtt
+    patch: |-
+      - op: add
+        path: /spec/egress/-
+        value:
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: harness
+          ports:
+            - port: 6701
+              protocol: TCP
+            - port: 6702
+              protocol: TCP
+            - port: 6703
+              protocol: TCP
+            - port: 6704
+              protocol: TCP
