@@ -116,6 +116,7 @@ A command is a JSON object of at most 4096 bytes with the content type
 {"type": "room", "room": "kitchen", "on": true}
 {"type": "room", "room": "kitchen", "brightness": 40}
 {"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "on": false}
+{"type": "device", "device": "tuya2mqtt/strip-2a91c4", "outlet": "lantern_switch", "on": true}
 {"type": "all_off"}
 ```
 
@@ -123,6 +124,19 @@ A command is a JSON object of at most 4096 bytes with the content type
 every light and leaves strips and plugs as they are. The panel answers 400
 for a malformed command, 404 for an unknown room or device, and 409 when the
 target cannot take the command, such as a brightness for a plug.
+
+A device command without `outlet` switches every outlet of a strip together.
+With `outlet`, it switches one outlet of a strip. The value is an outlet key
+that the strip has published, such as `lantern_switch`. `outlet` takes only
+`on`: the panel answers 400 for `outlet` with `brightness` or with a room
+command, 404 for an outlet the strip has not published, and 409 when the
+device is not a strip.
+
+The state of a strip has an `outlets` object that maps each outlet key to
+`true` or `false`, and its `on` is true when any outlet is on. The panel
+builds `outlets` from the outlet keys that tuya2mqtt has published, so a key
+appears after the strip first reports it. The dashboard chooses the outlet
+names to show.
 
 Commands go through a paced queue that coalesces by topic, so dragging a
 slider sends only the latest value. Responses carry a Content-Security-Policy
