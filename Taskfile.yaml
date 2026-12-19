@@ -16,6 +16,7 @@ tasks:
       - task: test:prometheus-rules
       - task: test:home-assistant-access
       - task: test:home-assistant-project-files
+      - task: test:panel
 
   test:blueprint:
     desc: Run Windsor blueprint tests
@@ -44,6 +45,15 @@ tasks:
       - |
         image=$(awk '/image:/ {print $2; exit}' kustomize/home/install/home-assistant/deployment.yaml)
         docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 project-files.test.py
+
+  test:panel:
+    desc: Run the panel service tests and lint
+    silent: true
+    dir: src/panel
+    cmds:
+      - uv run --locked ruff check .
+      - uv run --locked ruff format --check .
+      - uv run --locked pytest -q
 
   test:prometheus-rules:
     desc: Test the PrometheusRule alerts with promtool

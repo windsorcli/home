@@ -6,11 +6,11 @@ patches:
       name: zigbee2mqtt
     patch: |-
       - op: add
-        path: /spec/exports/borrowers
+        path: /spec/exports/borrowers/-
         value:
-          - namespace: automations
-            subscribe:
-              - zigbee2mqtt/#
-            publish:
-              - zigbee2mqtt/+/set
-              - zigbee2mqtt/+/get
+          namespace: automations
+          subscribe:
+            - zigbee2mqtt/#
+          publish:
+            - zigbee2mqtt/+/set
+            - zigbee2mqtt/+/get

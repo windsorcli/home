@@ -6,6 +6,7 @@
 #   code-checks: yamllint and shellcheck
 #   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
+#   panel:       panel service image build
 #   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
 #
 # Runner prep and tool installs come from Core's composite actions
@@ -103,6 +104,8 @@ jobs:
         with:
           tools: terraform,task,yq,promtool
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
       - name: Install Windsor CLI
         uses: windsorcli/action@main
         with:
@@ -111,6 +114,17 @@ jobs:
 
       - name: Run Tests
         run: task test
+
+  panel:
+    name: Panel service
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the image
+        run: docker build src/panel
 
   publish:
     name: Publish OCI Package

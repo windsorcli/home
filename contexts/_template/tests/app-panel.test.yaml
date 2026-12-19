@@ -1,0 +1,270 @@
+# app-panel.yaml facet tests
+# The facet needs the core MQTT broker and a bridge that the panel reads and commands.
+
+cases:
+  - name: deploys the panel with the built-in dashboard
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          air_device: tuya2mqtt/bulb-aaaa
+    expect:
+      flux:
+        - name: home
+          path: home
+          dependsOn:
+            - mqtt-install
+          install:
+            components:
+              - panel
+              - tuya2mqtt/panel
+            substitutions:
+              panel_client_namespace: kiosk
+              panel_dashboard: default
+              panel_units: imperial
+              panel_air_device: tuya2mqtt/bulb-aaaa
+              panel_weather_enabled: "false"
+        - name: home
+          configMaps:
+            home-rooms:
+              namespaces:
+                - panel
+            panel-devices:
+              namespaces:
+                - panel
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel/weather
+        - name: home
+          secrets:
+            panel-location: {}
+        - name: home
+          configMaps:
+            panel-dashboard: {}
+
+  - name: adds the weather policy and the location when weather is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          units: metric
+          client_namespace: lobby
+          weather:
+            enabled: true
+            location:
+              latitude: "40.71"
+              longitude: "-74.00"
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel
+              - tuya2mqtt/panel
+              - panel/weather
+            substitutions:
+              panel_client_namespace: lobby
+              panel_units: metric
+              panel_weather_enabled: "true"
+        - name: home
+          secrets:
+            panel-location:
+              namespaces:
+                - panel
+
+  - name: takes the location of the automations
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        automations:
+          location:
+            latitude: "40.71"
+            longitude: "-74.00"
+        panel:
+          enabled: true
+          weather:
+            enabled: true
+    expect:
+      flux:
+        - name: home
+          secrets:
+            panel-location:
+              namespaces:
+                - panel
+
+  - name: mounts the dashboard project when the dashboard is custom
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          dashboard: custom
+    expect:
+      flux:
+        - name: home
+          configMaps:
+            panel-dashboard:
+              namespaces:
+                - panel
+
+  - name: refuses a panel without mqtt
+    values:
+      platform: docker
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+    expectError: true
+
+  - name: refuses a panel with no bridge
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        panel:
+          enabled: true
+    expectError: true
+
+  - name: refuses weather without a location
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          weather:
+            enabled: true
+    expectError: true
+
+  - name: refuses half a location
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          weather:
+            location:
+              latitude: "40.71"
+    expectError: true
+
+  - name: adds nothing when the panel is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel
+              - tuya2mqtt/panel
+
+  - name: lets the panel borrow the zigbee2mqtt topics
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+        panel:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel
+              - zigbee2mqtt/panel

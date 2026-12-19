@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="clock"><span id="time">--:--</span><span id="date"></span></div>
+    <div class="weather" id="weather" hidden>
+      <span id="weather-temp"></span><span id="weather-label"></span>
+    </div>
+    <button id="all-off" type="button">All lights off</button>
+  </header>
+  <main>
+    <section id="rooms" class="grid" aria-label="Rooms"></section>
+    <section id="air" class="air" aria-label="Air quality"></section>
+  </main>
+  <div id="offline" hidden>Disconnected</div>
+  <script src="/sdk/panel.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
