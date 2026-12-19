@@ -18,7 +18,7 @@ mqtt:
 
 home:
   config:
-    path: ./contexts/local/home
+    path: fixtures/local/home
   tuya2mqtt:
     enabled: true
     devices:

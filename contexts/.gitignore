@@ -9,9 +9,3 @@
 /local/*
 !/local/blueprint.yaml
 !/local/values.yaml
-!/local/home/
-/local/home/*
-!/local/home/rooms.yaml
-!/local/home/routines/
-/local/home/routines/*
-!/local/home/routines/*.py

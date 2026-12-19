@@ -18,7 +18,7 @@ properties:
           path:
             type: string
             pattern: ^(\./)?[^./][^/]*(/[^./][^/]*)*$
-            description: Project folder for the app config. Unset uses home. The path MUST NOT have a segment that starts with a dot. A folder under contexts/ MUST start with ./, as ./contexts/local/home does. A context can set its own folder, such as home/staging. It holds home-assistant/ (packages/*.yaml, configuration.yaml, automations.yaml, scripts.yaml, scenes.yaml), zigbee2mqtt/ (devices.yaml, groups.yaml) and routines/ (*.py). Home Assistant mounts packages read-only, copies configuration.yaml at each start, and copies the other three only when the volume has none. An init container merges the Zigbee2MQTT files into its configuration.yaml. Each routine file goes in the ConfigMap automations-python.
+            description: Project folder for the app config. Unset uses home. The path MUST NOT have a segment that starts with a dot. A context can set its own folder, such as home/staging. It holds home-assistant/ (packages/*.yaml, configuration.yaml, automations.yaml, scripts.yaml, scenes.yaml), zigbee2mqtt/ (devices.yaml, groups.yaml) and routines/ (*.py). Home Assistant mounts packages read-only, copies configuration.yaml at each start, and copies the other three only when the volume has none. An init container merges the Zigbee2MQTT files into its configuration.yaml. Each routine file goes in the ConfigMap automations-python.
         additionalProperties: false
       homeassistant:
         type: object
