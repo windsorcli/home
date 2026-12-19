@@ -99,6 +99,18 @@ You can set up to 32 routines. The facet fails composition when `mqtt.enabled` i
 
 Each routine publishes the switch `enabled` and its own `controls.number`, `controls.select` and `controls.switch` entries. The runner announces them to Home Assistant over MQTT discovery as one device for each routine. The switch `enabled` turns the routine on and off. Set `home.automations.discovery.enabled` to control the announcement. The default is `true` when `homeassistant` is in `mqtt.shared_roots`, and `false` otherwise. The facet passes the value to the chart key `discovery.enabled`, and fails composition when it is `true` and `homeassistant` is not a shared root.
 
+#### Location
+
+Set `home.automations.location.latitude` and `home.automations.location.longitude` to give the runner the position of the home. A routine that uses `weather` or the sun trigger needs it, and a routine that uses neither does not. The facet stores both values in the Secret `automation-location` in the namespace `automations`, and passes its name to the chart key `location.secretName`. It needs no Home Assistant. A context SHOULD set the values from its secrets. Two decimals are enough: 0.01° moves a sun event by less than 5 seconds. North and east are positive. The facet fails composition when only one of the two is set.
+
+```yaml
+home:
+  automations:
+    location:
+      latitude: ${secret("home", "location", "latitude")}
+      longitude: ${secret("home", "location", "longitude")}
+```
+
 #### External hosts and weather
 
 A routine with an `http` or `weather` connection gets egress to the hosts that it lists. The chart limits the egress by host name with a `CiliumNetworkPolicy`, so the cluster MUST run Cilium. `core` uses Cilium on Talos. Docker Desktop and a context with `cluster.cni.driver: flannel` do not. The facet fails composition on such a cluster, unless you set `home.automations.http.egressPolicy` to `public`. Then each routine can reach each public address on the ports of its hosts, and only the SDK limits the host.

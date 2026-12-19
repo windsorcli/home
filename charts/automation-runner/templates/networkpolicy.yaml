@@ -1,0 +1,92 @@
+{{- $policy := .Values.http.egress.policy }}
+{{- $ranges := include "automation-runner.privateRanges" . | fromJson }}
+{{- range .Values.routines }}
+{{- $http := include "automation-runner.egressHosts" . | fromJsonArray }}
+{{- $proxyDns := and $http (eq $policy "cilium") }}
+{{- $connections := .connections | default dict }}
+{{- $public := and $http (eq $policy "public") }}
+{{- $rules := or (not $proxyDns) (hasKey $connections "mqtt") (hasKey $connections "home-assistant") $public }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "automation-%s" .name | quote }}
+  namespace: {{ $.Release.Namespace | quote }}
+  labels:
+    {{- include "automation-runner.labels" (dict "root" $ "name" .name) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "automation-runner.selectorLabels" (dict "root" $ "name" .name) | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:{{ if not $rules }} []{{ end }}
+    {{- if not $proxyDns }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- end }}
+    {{- if hasKey (.connections | default dict) "mqtt" }}
+    - to:
+        {{- if $.Values.mqtt.egress.to }}
+        {{- toYaml $.Values.mqtt.egress.to | nindent 8 }}
+        {{- else if $.Values.mqttUser.create }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: system-mqtt
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mosquitto
+        {{- else }}
+        {{- fail "Set mqtt.egress.to to the NetworkPolicy peers of your broker, or set mqttUser.create to true." }}
+        {{- end }}
+      ports:
+        - port: {{ include "automation-runner.mqttPort" $ }}
+          protocol: TCP
+    {{- end }}
+    {{- if hasKey (.connections | default dict) "home-assistant" }}
+    - to:
+        {{- if $.Values.homeAssistant.egress.to }}
+        {{- toYaml $.Values.homeAssistant.egress.to | nindent 8 }}
+        {{- else if $.Values.homeAssistantUser.create }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: home-assistant
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: home-assistant
+        {{- else }}
+        {{- fail "Set homeAssistant.egress.to to the NetworkPolicy peers of Home Assistant, or set homeAssistantUser.create to true." }}
+        {{- end }}
+      ports:
+        - port: {{ $.Values.homeAssistant.egress.port }}
+          protocol: TCP
+    {{- end }}
+{{- if $public }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml $ranges.v4 | nindent 14 }}
+        - ipBlock:
+            cidr: ::/0
+            except:
+              {{- toYaml $ranges.v6 | nindent 14 }}
+      ports:
+        {{- range (include "automation-runner.httpPorts" (toJson $http) | fromJsonArray) }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    {{- end }}
+{{- end }}

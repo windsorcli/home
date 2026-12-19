@@ -1,0 +1,271 @@
+# =============================================================================
+# Image workflow
+# =============================================================================
+# Builds src/<dir> and fails unless the build has the digest that the references pin.
+# A same-repo pull request, draft or not, pushes the build as pr-<number>.
+# A push to main pushes, signs, and attests the VERSION tag, then publishes the release <dir>/v<VERSION>.
+name: Image
+
+on:
+  workflow_call:
+    inputs:
+      dir:
+        description: Directory name under src/. The directory MUST have a VERSION file and a Dockerfile.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.image.outputs.tag }}
+    env:
+      DIR: ${{ inputs.dir }}
+      SCRIPT: scripts/image.sh
+      CANDIDATE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork != true }}
+      RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/image.yaml@refs/heads/main
+      ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve image reference
+        id: image
+        run: |
+          "$SCRIPT" "$DIR" --check
+          repo=$("$SCRIPT" "$DIR" --image)
+          echo "repo=${repo}" >> "$GITHUB_OUTPUT"
+          echo "tag=$("$SCRIPT" "$DIR" --tag)" >> "$GITHUB_OUTPUT"
+          echo "digest=$("$SCRIPT" "$DIR" --digest)" >> "$GITHUB_OUTPUT"
+          if [ -x "src/${DIR}/build-base.sh" ]; then echo "base=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -f "src/${DIR}/.trivyignore.yaml" ]; then echo "trivyignore=src/${DIR}/.trivyignore.yaml" >> "$GITHUB_OUTPUT"; fi
+          if [ -x "src/${DIR}/test-image.sh" ]; then echo "test=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Set up apko
+        if: steps.image.outputs.base == 'true'
+        uses: ./.github/actions/setup-apko
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Build the image
+        env:
+          PINNED: ${{ steps.image.outputs.digest }}
+        run: |
+          built=$("$SCRIPT" "$DIR" --build out)
+          if [ "$built" != "$PINNED" ]; then
+            echo "::error::The build has digest ${built}, but the references pin ${PINNED}. Run task image -- ${DIR} and commit the change."
+            exit 1
+          fi
+
+      # src/<dir>/test-image.sh gets the reference of the amd64 image in the local Docker daemon.
+      - name: Test the image
+        if: steps.image.outputs.test == 'true'
+        run: |
+          skopeo copy --override-os linux --override-arch amd64 "oci-archive:out/image.tar" "docker-daemon:image-test:build"
+          "src/${DIR}/test-image.sh" image-test:build
+
+      # Trivy reads one platform at a time. The scan runs on every event, so a pull request and main use one scan.
+      - name: Extract each platform for the scan
+        run: |
+          for arch in amd64 arm64; do
+            skopeo copy --override-os linux --override-arch "$arch" \
+              "oci-archive:out/image.tar" "docker-archive:${RUNNER_TEMP}/${arch}.tar"
+          done
+
+      - name: Scan the amd64 image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: ${{ runner.temp }}/amd64.tar
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: ${{ steps.image.outputs.trivyignore }}
+          exit-code: '1'
+
+      - name: Scan the arm64 image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: ${{ runner.temp }}/arm64.tar
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: ${{ steps.image.outputs.trivyignore }}
+          exit-code: '1'
+
+      - name: Login to GitHub Container Registry
+        if: env.CANDIDATE == 'true' || env.RELEASE == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags are immutable: a VERSION tag that ghcr.io has is never pushed again.
+      - name: Check the registry
+        id: registry
+        env:
+          REPO: ${{ steps.image.outputs.repo }}
+          TAG: ${{ steps.image.outputs.tag }}
+          PINNED: ${{ steps.image.outputs.digest }}
+        run: |
+          if skopeo inspect --raw "docker://${REPO}:${TAG}" > remote-index.json 2>/dev/null; then
+            have="sha256:$(sha256sum remote-index.json | cut -d' ' -f1)"
+            if [ "$have" != "$PINNED" ]; then
+              echo "::error::${REPO}:${TAG} has digest ${have}, but the references pin ${PINNED}. Change src/${DIR}/VERSION and run task image -- ${DIR}."
+              exit 1
+            fi
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          fi
+          if skopeo inspect --raw "docker://${REPO}@${PINNED}" >/dev/null 2>&1; then
+            echo "stored=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push the image
+        if: steps.registry.outputs.tagged != 'true' && (env.RELEASE == 'true' || (env.CANDIDATE == 'true' && steps.registry.outputs.stored != 'true'))
+        env:
+          REPO: ${{ steps.image.outputs.repo }}
+          REF: ${{ env.RELEASE == 'true' && format('{0}:{1}', steps.image.outputs.repo, steps.image.outputs.tag) || format('{0}:pr-{1}', steps.image.outputs.repo, github.event.pull_request.number) }}
+          PINNED: ${{ steps.image.outputs.digest }}
+        run: |
+          "$SCRIPT" "$DIR" --push "$REF"
+          skopeo inspect --raw "docker://${REF}" > remote-index.json
+          pushed="sha256:$(sha256sum remote-index.json | cut -d' ' -f1)"
+          if [ "$pushed" != "$PINNED" ]; then
+            echo "::error::${REF} has digest ${pushed}, but the build has ${PINNED}"
+            exit 1
+          fi
+          echo "Pushed ${REF}@${pushed}"
+
+      - name: Install cosign
+        if: env.RELEASE == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Install syft
+        id: syft
+        if: env.RELEASE == 'true'
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+      # Signs with the GitHub OIDC identity of this workflow on main.
+      - name: Sign the image
+        if: env.RELEASE == 'true'
+        env:
+          REPO: ${{ steps.image.outputs.repo }}
+          PINNED: ${{ steps.image.outputs.digest }}
+        run: |
+          if cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "${REPO}@${PINNED}" >/dev/null 2>&1; then
+            echo "${REPO}@${PINNED} is signed. Skipping the signature."
+            exit 0
+          fi
+          cosign sign --yes "${REPO}@${PINNED}"
+
+      # A rerun after a partial failure attests again until the index has its SBOM attestation.
+      - name: Check the attestations
+        id: attested
+        if: env.RELEASE == 'true'
+        env:
+          REPO: ${{ steps.image.outputs.repo }}
+          PINNED: ${{ steps.image.outputs.digest }}
+        run: |
+          if ! cosign verify-attestation "${REPO}@${PINNED}" --type spdxjson \
+            --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null 2>&1; then
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # syft resolves the index to the platform of the runner for the index SBOM, and each manifest for its own.
+      - name: Attest the SBOMs
+        if: steps.attested.outputs.missing == 'true'
+        env:
+          REPO: ${{ steps.image.outputs.repo }}
+          PINNED: ${{ steps.image.outputs.digest }}
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          mkdir -p sbom
+          skopeo inspect --raw "docker://${REPO}@${PINNED}" > remote-index.json
+          for arch in amd64 arm64; do
+            manifest=$(jq -r --arg a "$arch" '.manifests[] | select(.platform.architecture == $a) | .digest' remote-index.json)
+            "$SYFT" scan "registry:${REPO}@${manifest}" -o "spdx-json=sbom/${arch}.spdx.json"
+            cosign attest --yes --type spdxjson --predicate "sbom/${arch}.spdx.json" "${REPO}@${manifest}"
+          done
+          "$SYFT" scan "registry:${REPO}@${PINNED}" -o "spdx-json=sbom/index.spdx.json"
+          cosign attest --yes --type spdxjson --predicate sbom/index.spdx.json "${REPO}@${PINNED}"
+
+      - name: Attest the build provenance
+        if: steps.attested.outputs.missing == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.repo }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+
+      - name: Verify the signature and the attestations
+        if: env.RELEASE == 'true'
+        timeout-minutes: 5
+        env:
+          REPO: ${{ steps.image.outputs.repo }}
+          PINNED: ${{ steps.image.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          skopeo inspect --raw "docker://${REPO}@${PINNED}" > remote-index.json
+          cosign verify "${REPO}@${PINNED}" \
+            --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
+          for ref in "${REPO}@${PINNED}" $(jq -r --arg r "$REPO" '.manifests[] | select(.platform.os == "linux") | "\($r)@\(.digest)"' remote-index.json); do
+            cosign verify-attestation "$ref" --type spdxjson \
+              --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" >/dev/null
+          done
+          for attempt in 1 2 3; do
+            timeout 60 gh attestation verify "oci://${REPO}@${PINNED}" --repo "$GITHUB_REPOSITORY" && exit 0
+            [ "$attempt" -lt 3 ] && sleep 15
+          done
+          exit 1
+
+  # The git tag and the release come after the image is in the registry and signed.
+  release:
+    name: Release
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-drafter-${{ inputs.dir }}
+      cancel-in-progress: false
+    env:
+      TAG: ${{ inputs.dir }}/v${{ needs.image.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for the release
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "The release ${TAG} exists."
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish the release
+        if: steps.existing.outputs.found != 'true'
+        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          config-name: release-drafter-${{ inputs.dir }}.yml
+          version: ${{ needs.image.outputs.version }}
+          tag: ${{ env.TAG }}
+          commitish: ${{ github.sha }}
+          publish: true

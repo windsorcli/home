@@ -11,7 +11,6 @@
       "matchManagers": [
         "github-actions"
       ],
-      "versioning": "github-tags",
       "pinDigests": true,
       "enabled": true,
       "automerge": true,
@@ -112,6 +111,80 @@
       ],
       "automerge": false,
       "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "scripts/image.sh owns the pins of images built from src/; Renovate leaves them alone",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/windsorcli/tuya2mqtt",
+        "ghcr.io/windsorcli/lutron2mqtt",
+        "ghcr.io/windsorcli/home-harness",
+        "ghcr.io/windsorcli/automation-runner-python"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Base images and lock files in src/ update together once a week and need a manual merge",
+      "matchFileNames": [
+        "src/**"
+      ],
+      "groupName": "src base images",
+      "schedule": [
+        "before 6am on monday"
+      ],
+      "automerge": false,
+      "labels": [
+        "dependencies"
+      ]
+    },
+    {
+      "description": "Hold the Python builder image on 3.13 to match the distroless runtime",
+      "matchFileNames": [
+        "src/**"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Hold requires-python on 3.13 to match the distroless runtime",
+      "matchFileNames": [
+        "src/**"
+      ],
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Review the upstream diff before any pylutron-caseta update",
+      "matchFileNames": [
+        "src/lutron2mqtt/**"
+      ],
+      "matchPackageNames": [
+        "pylutron-caseta"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "The BuildKit pin changes every image build, so it needs a manual merge",
+      "matchFileNames": [
+        ".github/buildkit.yaml"
+      ],
+      "automerge": false
     }
   ],
   "lockFileMaintenance": {
@@ -145,6 +218,20 @@
       "datasourceTemplate": "github-tags",
       "packageNameTemplate": "windsorcli/blueprint",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the core digest pin in the blueprint template; the URL carries only the digest",
+      "managerFilePatterns": [
+        "/^contexts/_template/blueprint\\.yaml$/"
+      ],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s+package=(?<package>\\S+)\\s*\\n\\s*url:\\s*oci://[^@\\s]+@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "currentValueTemplate": "latest",
+      "datasourceTemplate": "{{datasource}}",
+      "packageNameTemplate": "{{package}}",
+      "depNameTemplate": "{{depName}}"
     },
     {
       "customType": "regex",

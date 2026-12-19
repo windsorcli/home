@@ -1,0 +1,108 @@
+suite: MQTTUser
+templates:
+  - mqttuser.yaml
+release:
+  namespace: automations
+set:
+  mqttUser.create: true
+tests:
+  - it: renders no claim unless mqttUser.create is true
+    set:
+      mqttUser.create: false
+    values:
+      - ../ci/values.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: builds the claim from the routine values
+    values:
+      - ../ci/core-values.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: pico-dimmer
+      - equal:
+          path: metadata.annotations["mqtt.windsorcli.dev/rotate"]
+          value: "1"
+      - equal:
+          path: spec
+          value:
+            auth: password
+            consumer: false
+            topicRoots: [automations-pico-dimmer]
+            subscribe: ["lutron2mqtt/+/+/action", "automations-pico-dimmer/state/#", "automations-pico-dimmer/control/+/set"]
+            publish: ["zigbee2mqtt/hall_light/set", "automations-pico-dimmer/#"]
+            exports:
+              subscribe: [automations-pico-dimmer/status, "automations-pico-dimmer/control/#"]
+              publish: ["automations-pico-dimmer/control/+/set"]
+
+  - it: gives a connection with no filters only the routine root and its state
+    set:
+      routines:
+        - name: status-only
+          connections:
+            mqtt: {}
+    asserts:
+      - notExists:
+          path: metadata.annotations
+      - equal:
+          path: spec.subscribe
+          value: [automations-status-only/state/#, automations-status-only/control/+/set]
+      - equal:
+          path: spec.publish
+          value: [automations-status-only/#]
+
+  - it: adds the discovery topics when discovery is enabled
+    set:
+      discovery.enabled: true
+      routines:
+        - name: lights
+          connections:
+            mqtt: {}
+    asserts:
+      - equal:
+          path: spec.subscribe
+          value: [automations-lights/state/#, automations-lights/control/+/set, homeassistant/status]
+      - equal:
+          path: spec.publish
+          value: [automations-lights/#, homeassistant/device/automations-lights/config]
+
+  - it: renders no claim for a routine with no mqtt connection
+    set:
+      routines:
+        - name: nightly
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects two routines with the same name
+    set:
+      routines:
+        - name: twin
+        - name: twin
+    asserts:
+      - failedTemplate:
+          errorPattern: unique name
+
+  - it: rejects a filter that starts with $
+    set:
+      routines:
+        - name: spy
+          connections:
+            mqtt:
+              subscribe: ["$SYS/#"]
+    asserts:
+      - failedTemplate: {}
+
+  - it: rejects a filter that covers every topic
+    set:
+      routines:
+        - name: spy
+          connections:
+            mqtt:
+              publish: ["+/#"]
+    asserts:
+      - failedTemplate: {}

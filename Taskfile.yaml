@@ -7,15 +7,31 @@ tasks:
     cmds:
       - yamllint .
 
+  image:
+    desc: Build src/<dir> and set its tag and digest in each reference (task image -- <dir>)
+    silent: true
+    cmds:
+      - scripts/image.sh {{.CLI_ARGS}}
+
+  harness:pki:
+    desc: Make the Lutron simulator PKI; the hub files go to src/harness/pki, the client files to a directory (task harness:pki -- <client-dir>)
+    silent: true
+    cmds:
+      - uv run --project src/harness python -m harness.pki src/harness/pki {{.CLI_ARGS}}
+
   test:
     desc: Run all tests
     silent: true
     cmds:
       - task: test:blueprint
+      - task: test:images
       - task: test:zigbee2mqtt-merge
       - task: test:prometheus-rules
       - task: test:home-assistant-access
       - task: test:home-assistant-project-files
+      - task: test:home-assistant-scripts
+      - task: test:home-assistant-custom-components
+      - task: test:zigbee2mqtt-roll
       - task: test:panel
 
   test:blueprint:
@@ -23,6 +39,21 @@ tasks:
     silent: true
     cmds:
       - windsor test
+
+  test:images:
+    desc: Test the image scripts that need no Docker
+    silent: true
+    cmds:
+      - scripts/test-images.sh
+
+  test:harness:
+    desc: Run the harness tests, and the bridge tests that use its fakes
+    silent: true
+    cmds:
+      - |
+        for dir in harness tuya2mqtt lutron2mqtt; do
+          (cd "src/$dir" && uv run pytest -q --ignore=tests/integration) || exit 1
+        done
 
   test:home-assistant-access:
     desc: Run the Home Assistant access driver and bootstrap tests in the driver image
@@ -46,6 +77,28 @@ tasks:
         image=$(awk '/image:/ {print $2; exit}' kustomize/home/install/home-assistant/deployment.yaml)
         docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 project-files.test.py
 
+  test:home-assistant-scripts:
+    desc: Run the Home Assistant trusted-proxies and mqtt-entry script tests in the Home Assistant image
+    silent: true
+    vars:
+      DIR: kustomize/home/install/home-assistant
+    cmds:
+      - |
+        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        for test in trusted-proxies.test.py mqtt-entry.test.py; do
+          docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 "$test" || exit 1
+        done
+
+  test:home-assistant-custom-components:
+    desc: Run the Home Assistant custom-components script tests in the Home Assistant image
+    silent: true
+    vars:
+      DIR: kustomize/home/install/home-assistant/custom-components
+    cmds:
+      - |
+        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 install.test.py
+
   test:panel:
     desc: Run the panel service tests and lint
     silent: true
@@ -60,6 +113,12 @@ tasks:
     silent: true
     cmds:
       - scripts/test-prometheus-rules.sh
+
+  test:zigbee2mqtt-roll:
+    desc: Check the zigbee2mqtt Deployment keeps the conditions for the ConfigMap roll
+    silent: true
+    cmds:
+      - scripts/test-zigbee2mqtt-roll.sh
 
   test:zigbee2mqtt-merge:
     desc: Run the Zigbee2MQTT merge script tests in the Zigbee2MQTT image

@@ -9,11 +9,44 @@ permissions:
   contents: read
 
 jobs:
+  configs:
+    name: List configurations
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # release-drafter.yml is the blueprint; release-drafter-<dir>.yml is one image.
+      - name: List the release-drafter configurations
+        id: list
+        run: |
+          matrix=$(for file in .github/release-drafter.yml .github/release-drafter-*.yml; do
+            [ -f "$file" ] || continue
+            name=$(basename "$file" .yml)
+            printf '%s\n' "{\"config\":\"$(basename "$file")\",\"name\":\"${name#release-drafter}\"}"
+          done | jq -sc '.')
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+
   update-release-draft:
+    name: Draft ${{ matrix.config }}
+    needs: configs
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.configs.outputs.matrix) }}
+    concurrency:
+      group: release-drafter${{ matrix.name }}
+      cancel-in-progress: false
     steps:
-      - uses: release-drafter/release-drafter@34d80673e067bdc0c24568d3af899c216adcfaa9 # v7.7.0
+      - uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        with:
+          config-name: ${{ matrix.config }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

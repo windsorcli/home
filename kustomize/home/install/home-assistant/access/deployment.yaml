@@ -11,8 +11,8 @@ spec:
       initContainers:
         # Grants the driver's system admin user a new refresh token before Home Assistant loads the auth store.
         - name: access-bootstrap
-          # artifact: type=image name=docker.io/library/python
-          image: docker.io/library/python:3.15.2-alpine3.24@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+          # artifact: type=image name=ghcr.io/home-assistant/home-assistant
+          image: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
           command:
             - python3
             - /driver/bootstrap.py

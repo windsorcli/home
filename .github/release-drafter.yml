@@ -1,3 +1,4 @@
+tag-prefix: v
 name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 categories:
