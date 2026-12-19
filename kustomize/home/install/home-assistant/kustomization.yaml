@@ -10,3 +10,12 @@ resources:
   - network-policy.yaml
 components:
   - access
+configMapGenerator:
+  - name: home-assistant-scripts
+    namespace: home-assistant
+    files:
+      - mqtt-entry.py
+      - trusted-proxies.py
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
