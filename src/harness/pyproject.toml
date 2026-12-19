@@ -20,7 +20,9 @@ dev = [
     "pip-audit",
     "pytest",
     "pytest-asyncio",
+    "pyyaml>=6.0.5",
     "ruff",
+    "types-pyyaml>=6.0.12.20261217",
 ]
 
 [tool.pytest.ini_options]

@@ -17,8 +17,8 @@ properties:
         properties:
           path:
             type: string
-            pattern: ^[^./][^/]*(/[^./][^/]*)*$
-            description: Project folder for the app config. Unset uses home. The path MUST NOT start under contexts/ or have a segment that starts with a dot. A context can set its own folder, such as home/staging. It holds home-assistant/ (packages/*.yaml, configuration.yaml, automations.yaml, scripts.yaml, scenes.yaml), zigbee2mqtt/ (devices.yaml, groups.yaml) and routines/ (*.py). Home Assistant mounts packages read-only, copies configuration.yaml at each start, and copies the other three only when the volume has none. An init container merges the Zigbee2MQTT files into its configuration.yaml. Each routine file goes in the ConfigMap automations-python.
+            pattern: ^(\./)?[^./][^/]*(/[^./][^/]*)*$
+            description: Project folder for the app config. Unset uses home. The path MUST NOT have a segment that starts with a dot. A context can set its own folder, such as home/staging. It holds home-assistant/ (packages/*.yaml, configuration.yaml, automations.yaml, scripts.yaml, scenes.yaml), zigbee2mqtt/ (devices.yaml, groups.yaml) and routines/ (*.py). Home Assistant mounts packages read-only, copies configuration.yaml at each start, and copies the other three only when the volume has none. An init container merges the Zigbee2MQTT files into its configuration.yaml. Each routine file goes in the ConfigMap automations-python.
         additionalProperties: false
       homeassistant:
         type: object
@@ -466,6 +466,16 @@ properties:
             pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
             description: Hostname of the Frigate route. It must end in dns.private_domain. Unset uses frigate.<dns.private_domain>.
         additionalProperties: false
+    additionalProperties: false
+
+  harness:
+    type: object
+    description: Device simulators and a check Job for a dev context. A production context MUST NOT set it.
+    properties:
+      enabled:
+        type: boolean
+        default: false
+        description: Run the Tuya and Lutron simulators and the suspended CronJob harness-check in the harness namespace. Needs dev true, mqtt.enabled, and home.lutron2mqtt.pairing.ca. The bridge NetworkPolicies also allow egress to the harness namespace.
     additionalProperties: false
 
   jellyfin:

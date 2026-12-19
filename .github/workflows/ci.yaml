@@ -9,6 +9,8 @@
 #   changes:     lists the src/<dir> images that the change affects
 #   image:       builds, scans, and pushes each listed image (image.yaml)
 #   Images:      waits for the image jobs and checks each image's pins; the required check
+#   integration: brings up the local context and runs task harness:check; runs on
+#                same-repo PRs that change src, kustomize, or contexts, and on pushes to main
 #   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
 #                after tests and images succeed; a v*.*.* tag already in the registry fails the job
 #
@@ -121,6 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       images: ${{ steps.images.outputs.images }}
+      integration: ${{ steps.integration.outputs.integration }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -148,6 +151,19 @@ jobs:
             *) images='[]' ;;
           esac
           echo "images=${images}" >> "$GITHUB_OUTPUT"
+
+      # The integration job runs when a change reaches what the local context deploys.
+      - name: Check for integration changes
+        id: integration
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "$EVENT" = pull_request ] && git diff --quiet "$BASE" HEAD -- src kustomize contexts windsor.yaml; then
+            echo "integration=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "integration=true" >> "$GITHUB_OUTPUT"
+          fi
 
   image:
     name: Image ${{ matrix.dir }}
@@ -212,6 +228,66 @@ jobs:
             ref="$(scripts/image.sh "$dir" --image)@$(scripts/image.sh "$dir" --digest)"
             skopeo inspect --raw "docker://${ref}" > /dev/null || { echo "::error::${ref} is not in the registry." >&2; exit 1; }
           done
+
+  integration:
+    name: Integration (local)
+    needs: [changes, images]
+    if: >-
+      ${{ !cancelled() && needs.images.result == 'success' && (
+        github.event_name == 'push' ||
+        (github.event_name == 'pull_request'
+          && !github.event.pull_request.draft
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && needs.changes.outputs.integration == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare runner
+        uses: windsorcli/core/.github/actions/prepare-runner@main
+
+      - name: Setup tools
+        uses: windsorcli/core/.github/actions/setup-tools@main
+        with:
+          tools: terraform,kubectl,task,flux
+
+      - name: Install Windsor CLI
+        uses: windsorcli/action@main
+        with:
+          ref: main
+          context: local
+
+      - name: Initialize the local context
+        run: windsor init local
+
+      - name: Windsor up
+        timeout-minutes: 25
+        run: windsor up --verbose
+
+      - name: Run the harness checks
+        run: task harness:check
+
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          for cmd in \
+            "kubectl get kustomizations -A" \
+            "kubectl get pods -A" \
+            "kubectl -n harness logs deploy/tuya-simulator --tail=100" \
+            "kubectl -n harness logs deploy/lutron-simulator --tail=100" \
+            "kubectl -n tuya2mqtt logs deploy/tuya2mqtt --tail=100" \
+            "kubectl -n lutron2mqtt logs deploy/lutron2mqtt --tail=100" \
+            "kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp"; do
+            echo "# $cmd"
+            windsor exec -- $cmd 2>&1 | tail -n 100 || true
+            echo
+          done
+
+      - name: Windsor down
+        if: always()
+        run: windsor down --destroy || true
 
   publish:
     name: Publish OCI Package
