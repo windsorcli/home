@@ -249,6 +249,16 @@ def test_on_refuses_an_undeclared_filter() -> None:
         devices.on(devices.ref("zwave/Desk Bulb"), "state")(record)
 
 
+def test_on_refuses_a_value_path_for_another_bridge() -> None:
+    triggers.current = triggers.Registry(("tuya2mqtt/#",), None)
+
+    async def record(event: mqtt.Message) -> None:
+        return None
+
+    with pytest.raises(triggers.RegistrationError, match="one topic level"):
+        devices.on(devices.ref("tuya2mqtt/Plug"), "a/b")(record)
+
+
 ROUTINE = """
 from automation_runner import devices, mqtt
 
@@ -270,7 +280,7 @@ def test_run_routine_reads_the_get_nodes_answer(tmp_path: Path) -> None:
             Message("zwave/5/38/0/currentValue", "99"),
         ],
         subscribe=("zwave/#",),
-        publish=("zwave/+/+/+/+/set", "zwave/+/+/+/+/+/set"),
+        publish=("zwave/+/38/+/targetValue/set", "zwave/+/51/+/targetColor/+/set"),
         rooms=rooms,
     )
     assert result.errors == []

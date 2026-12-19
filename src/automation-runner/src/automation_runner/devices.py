@@ -334,12 +334,14 @@ def on(
     declared = triggers.current.declared
     if declared is None:
         raise RegistrationError("the routine has no MQTT connection")
+    bases: tuple[str, ...] = (target.bridge,) if target.bridge else BRIDGES
+    if "/" in key:
+        bases = tuple(base for base in bases if base == ZWAVE)
     try:
-        _key(key)
+        _key(key, ZWAVE if bases == (ZWAVE,) else None)
         _level(suffix, "suffix")
     except ValueError as error:
         raise RegistrationError(str(error)) from error
-    bases: tuple[str, ...] = (target.bridge,) if target.bridge else BRIDGES
     if ZIGBEE in bases and suffix != "state":
         if target.bridge == ZIGBEE:
             raise RegistrationError("a Zigbee2MQTT device has only the suffix 'state'")

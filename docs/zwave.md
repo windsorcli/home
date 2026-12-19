@@ -56,7 +56,7 @@ kubectl -n zwave port-forward svc/zwave 8091:8091
 
 Z-Wave JS UI reads the admin password on the first start only, when it has no users. A later change to the Secret does not change the password. Change the password in the web UI, in Settings, Users. The generated Secrets hold no other credential, and the network keys are not in them.
 
-A seed step runs before each start. It keeps the login on, and it sets the MQTT connection to the broker with the user `zwave`, which has its own topic root `zwave`. It also sets the gateway to publish plain values on topics by node ID, such as `zwave/5/38/0/currentValue`. If you turn the login off in the web UI, the next start turns it on again. The seed does not change other settings.
+A seed step runs before each start. It keeps the login on, and it sets the MQTT connection to the broker with the user `zwave`, which has its own topic root `zwave`. On a new settings file it also sets the gateway to publish plain values on topics by node ID, such as `zwave/5/38/0/currentValue`. The seed keeps the gateway values of an existing file. For routines, set the value payload to Just value, and turn off node names in topics and the use of locations in topics. If you turn the login off in the web UI, the next start turns it on again. The seed does not change other settings.
 
 ## Include devices
 
@@ -73,14 +73,15 @@ The `home.zwave` key does not add the integration, because the Home Assistant fa
 
 ## Control a Z-Wave light from a routine
 
-When `home.automations.enabled` is true, the `automations` namespace can read `zwave/#` and write the value topics `zwave/<node id>/<command class>/<endpoint>/<property>/set`. A routine MUST list those topics in its own `subscribe` and `publish` lists:
+When `home.automations.enabled` is true, the `automations` namespace can read `zwave/#` and write only the switch and color topics: `targetValue` of command classes 38 and 37, and `targetColor` of command class 51. A routine MUST list those topics in its own `subscribe` and `publish` lists:
 
 ```yaml
 subscribe:
   - zwave/#
 publish:
-  - zwave/+/+/+/+/set
-  - zwave/+/+/+/+/+/set
+  - zwave/+/38/+/targetValue/set
+  - zwave/+/37/+/targetValue/set
+  - zwave/+/51/+/targetColor/+/set
   - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
 ```
 
@@ -101,7 +102,7 @@ A node with no entry uses the location from Z-Wave JS UI as its area. The routin
 await devices.in_area("office").light(brightness=20, color_temp=3000)
 ```
 
-The runner supports these command classes: Multilevel Switch (a dimmer), Binary Switch (an on and off switch), and Color Switch for the warm and cold white channels. It maps a color temperature from 2700 K to 6500 K onto the two white channels. `devices.on(ref, "state")` and `devices.on(ref, "brightness")` read the current value of the switch.
+The runner supports these command classes: Multilevel Switch (a dimmer), Binary Switch (an on and off switch), and Color Switch for the warm and cold white channels. It maps a color temperature from 2700 K to 6500 K onto the two white channels for every bulb. A bulb with another range gets skewed levels. `devices.on(ref, "state")` and `devices.on(ref, "brightness")` read the current value of the switch.
 
 ## What a real stick proves
 

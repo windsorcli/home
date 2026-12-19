@@ -48,8 +48,8 @@ test("forces login on and keeps the other keys the user set", () => {
   assert.equal(out.gateway.authEnabled, true);
   assert.equal(out.gateway.type, 0);
   assert.equal(out.gateway.hassDiscovery, true);
-  assert.equal(out.gateway.payloadType, 1);
-  assert.equal(out.gateway.nodeNames, false);
+  assert.equal(out.gateway.payloadType, 0);
+  assert.equal(out.gateway.nodeNames, true);
   assert.equal(out.mqtt.qos, 0);
   assert.equal(out.mqtt.host, "broker.system-mqtt.svc");
   assert.deepEqual(out.zwave, { port: "/dev/zwave" });
