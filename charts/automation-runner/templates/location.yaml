@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/name: automation-runner
     app.kubernetes.io/instance: {{ .Release.Name | quote }}
     app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
-    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
+    helm.sh/chart: {{ include "automation-runner.chartLabel" . | quote }}
 type: Opaque
 stringData:
   latitude: {{ .Values.location.latitude | toString | quote }}

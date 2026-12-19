@@ -1,0 +1,28 @@
+suite: Chart label
+templates:
+  - deployment.yaml
+  - location.yaml
+release:
+  namespace: automations
+chart:
+  version: 0.0.0+abc123
+values:
+  - ../ci/weather-values.yaml
+tests:
+  - it: escapes the + of the chart version in the pod labels
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: metadata.labels["helm.sh/chart"]
+          value: automation-runner-0.0.0_abc123
+
+  - it: escapes the + of the chart version in the location Secret
+    template: location.yaml
+    set:
+      location:
+        latitude: 40.7
+        longitude: -74
+    asserts:
+      - equal:
+          path: metadata.labels["helm.sh/chart"]
+          value: automation-runner-0.0.0_abc123
