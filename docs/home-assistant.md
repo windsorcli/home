@@ -74,7 +74,7 @@ An older blueprint put the claims in the Kustomization `home-assistant-resources
 
    Annotate the Namespaces `home-assistant` and `zigbee2mqtt` the same way. If Mosquitto has a claim in your cluster, annotate it and its Namespace too.
 
-2. Run `windsor apply kustomize` and check that `home-assistant-install` is Ready. It takes over each object of the old inventory, relabels the claims with `kustomize.toolkit.fluxcd.io/name: home-assistant-install` and keeps the same volumes. `windsor apply kustomize` does not prune a Kustomization, so `home-assistant-resources` stays with `Ready=False`.
+2. Run `windsor apply kustomize` and check that the Kustomization that owns the claims is Ready. It is `home-assistant-install` on a cluster with the old names, or `home-install` with the current layer. It takes over each object of the old inventory and keeps the same volumes. Check that the label `kustomize.toolkit.fluxcd.io/name` of each claim names that Kustomization, with `kubectl -n home-assistant get pvc home-assistant --show-labels`. `windsor apply kustomize` does not prune a Kustomization, so `home-assistant-resources` stays with `Ready=False`.
 
 3. Run `windsor upgrade`, or delete `home-assistant-resources` by hand. Check that each claim is still there and `Bound`.
 
