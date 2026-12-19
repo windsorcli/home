@@ -1,17 +1,17 @@
-# Installing on your own machines
+# Installing on bare metal
 
-This is the real setup: a cluster on machines in your house. If you haven't yet, do the [laptop walkthrough](../README.md#try-it-on-your-laptop) first. It gets your tools installed and shows you how a context works.
+This sets up Home on physical machines. If you haven't yet, do the [laptop walkthrough](../README.md#try-it-on-your-laptop) first. It gets your tools installed and shows you how a context works.
 
 ## What you'll need
 
-- One or more machines for the cluster. Small PCs work well. They'll run [Talos Linux](https://www.talos.dev), which has no shell or SSH; Windsor sends each machine its config over the network.
+- One or more machines for the cluster. Small PCs work fine. They run [Talos Linux](https://www.talos.dev), which has no shell or SSH; Windsor sends each machine its config over the network.
 - A fixed IP for each machine, plus a handful of free addresses on the same network for the apps.
 - A domain for the apps, like `home.example.com`. It only has to resolve inside your network.
 - Whatever hardware your apps need. There's a table [further down](#turn-on-your-apps).
 
 ## Boot the machines into Talos
 
-Grab an image from the [Talos Image Factory](https://factory.talos.dev), write it to a USB stick, and boot each machine from it. Talos comes up and waits for a config. Give each machine a fixed address on your router while you're at it.
+Download an image from the [Talos Image Factory](https://factory.talos.dev), write it to a USB stick, and boot each machine from it. Talos boots and waits for a config. Give each machine a fixed address on your router.
 
 ## Create the context
 
@@ -45,9 +45,9 @@ dns:
   private_domain: home.example.com
 ```
 
-`cluster.endpoint` is where the Kubernetes API lives; with one machine, that's just the machine. The cluster hands out addresses from `loadbalancer_ips` to its services. The apps all sit behind `gateway.internal.ip`, which has to be outside that range. Each app gets a name under `private_domain`, like `home-assistant.home.example.com`, so set up your DNS to send names under that domain to the gateway address. A wildcard record does it.
+`cluster.endpoint` is the Kubernetes API address; with one machine, use that machine's IP. The cluster hands out addresses from `loadbalancer_ips` to its services. The apps are behind `gateway.internal.ip`, which has to be outside that range. Each app gets a name under `private_domain`, like `home-assistant.home.example.com`, so point a wildcard DNS record for that domain at the gateway address.
 
-More machines? Add `controlplane-2` and up, or put them under `cluster.workers.nodes`. Every cluster setting is in Core's [schema](https://github.com/windsorcli/core/blob/main/contexts/_template/schema.yaml).
+For more machines, add `controlplane-2` and up, or list them under `cluster.workers.nodes`. Every cluster setting is in Core's [schema](https://github.com/windsorcli/core/blob/main/contexts/_template/schema.yaml).
 
 ## Turn on your apps
 
@@ -77,7 +77,7 @@ Some apps need hardware or more settings:
 | tuya2mqtt | The ID, local key, and IP of each device, in `home.tuya2mqtt.devices`. |
 | lutron2mqtt | Your hub's address and fingerprint (`hub_ip`, `hub_fingerprint`), and the `ca`, `cert`, and `key` you get when you pair with it. |
 | Automation runner | Your routines, in `home.automations.routines`. See [Automations](automations.md). |
-| Panel | tuya2mqtt or Zigbee2MQTT, so it has something to show. |
+| Panel | tuya2mqtt or Zigbee2MQTT, for devices to show. |
 | Frigate | An Intel GPU on one of the machines. Turn on `devices.enabled` and add `intel` to `devices.gpu.drivers`. |
 | Immich | A Postgres database: set `database.postgres.enabled`. For OIDC sign-in, see [Immich sign-in](immich.md). |
 
@@ -101,7 +101,7 @@ windsor apply
 
 ## What Core handles
 
-Home leans on Core for the plumbing:
+Home relies on Core for:
 
 - Storage. Apps ask for a `single` or `replicated` StorageClass. [Where each app keeps its data](data.md) lists every volume.
 - HTTPS. Core runs the certificate issuers that sign each app's certificate.

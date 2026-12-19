@@ -1,6 +1,6 @@
 # Working on Home
 
-This is for changing Home itself. If you just want to run it, start with the [README](../README.md).
+This is for changing Home itself. To run it, start with the [README](../README.md).
 
 ## Setup
 
@@ -11,7 +11,7 @@ git clone https://github.com/windsorcli/home.git
 cd home
 ```
 
-The rest of the tools (Task, Helm, lefthook, and a few others) are pinned in `aqua.yaml`. Install [aqua](https://aquaproj.github.io) and let it pull them, then add the Helm test plugin and the Git hook:
+The rest of the tools (Task, Helm, lefthook, and a few others) are pinned in `aqua.yaml`. Install [aqua](https://aquaproj.github.io) and run `aqua install`, then add the Helm test plugin and the Git hook:
 
 ```bash
 brew install aquaproj/aqua/aqua uv yamllint
@@ -29,7 +29,7 @@ task lint
 task test
 ```
 
-`task lint` is yamllint. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. You can also run pieces on their own:
+`task lint` is yamllint. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. To run one part:
 
 | Command | What it runs |
 | --- | --- |
@@ -39,7 +39,7 @@ task test
 
 ## A local cluster with fake devices
 
-This repo's `local` context builds a cluster with simulated Tuya and Lutron devices, so you can try a change end to end without real hardware. Give Docker or Colima 4 CPUs and 8 GB of memory.
+This repo's `local` context builds a cluster with simulated Tuya and Lutron devices, for end-to-end checks without hardware. Give Docker or Colima 4 CPUs and 8 GB of memory.
 
 ```bash
 windsor init local
@@ -56,7 +56,7 @@ task harness:check
 
 It presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.
 
-To tear it all down:
+To tear it down:
 
 ```bash
 windsor down --destroy
