@@ -1,10 +1,13 @@
 """The settings file of the panel."""
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+ACTION_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 
 class ConfigError(ValueError):
@@ -44,6 +47,7 @@ class Config:
     air_device: str = ""
     weather: Weather = field(default_factory=Weather)
     publish_rate: float = 20.0
+    actions: tuple[str, ...] = ()
 
 
 def _section(doc: dict[str, Any], key: str) -> dict[str, Any]:
@@ -71,6 +75,11 @@ def load(path: Path) -> Config:
     weather = Weather(
         **{k: v for k, v in _section(doc, "weather").items() if k in Weather.__dataclass_fields__}
     )
+    raw = doc.get("actions") or []
+    if not isinstance(raw, list) or not all(
+        isinstance(a, str) and ACTION_NAME.fullmatch(a) for a in raw
+    ):
+        raise ConfigError("actions must be a list of names of lowercase letters, digits, _ and -")
     return Config(
         mqtt=mqtt,
         listen_host=str(doc.get("listen_host", base.listen_host)),
@@ -83,4 +92,5 @@ def load(path: Path) -> Config:
         air_device=str(_section(doc, "air").get("device", "")),
         weather=weather,
         publish_rate=float(doc.get("publish_rate", base.publish_rate)),
+        actions=tuple(dict.fromkeys(raw)),
     )

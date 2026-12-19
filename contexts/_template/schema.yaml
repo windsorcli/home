@@ -268,6 +268,14 @@ properties:
               - metric
             default: imperial
             description: Units of temperature on the panel.
+          actions:
+            type: array
+            uniqueItems: true
+            default: []
+            items:
+              type: string
+              pattern: ^[a-z0-9][a-z0-9_-]{0,39}$
+            description: Names of the room actions that a dashboard may send, such as clean. For each name the panel publishes {"room":"<room id>"} to the topic panel/action/<name>, and a consumer on the broker acts on it. Empty allows none, and the panel can then publish only to the topics of the bridges.
           air_device:
             type: string
             pattern: ^tuya2mqtt/[A-Za-z0-9_.-]+$

@@ -36,6 +36,7 @@ Set the keys below `home.panel` in the context values. The facet is
 | `dashboard` | `default` | The dashboard that `/` opens: `default`, or a name in `dashboards`. |
 | `dashboards` | none | The names of your dashboards, at most four. Each is the folder `dashboard/<name>/`. |
 | `units` | `imperial` | `imperial` or `metric`, for temperature. |
+| `actions` | none | The names of the room actions that a dashboard may send. See [Room actions](#room-actions). |
 | `air_device` | none | The tuya2mqtt device key of the air sensor, such as `tuya2mqtt/sensor-6a99f5`. Unset hides the air tiles. |
 | `weather.enabled` | `false` | Show the current weather. Needs a location. |
 | `weather.location` | `home.automations.location` | Latitude and longitude. Set both. |
@@ -72,16 +73,19 @@ others:
 | Direction | Filters |
 | --- | --- |
 | Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/+`, `zigbee2mqtt/bridge/devices` |
-| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/+/set` |
+| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/+/set`, and `panel/action/+` when `actions` is not empty |
 
 The panel borrows these filters from the tuya2mqtt and zigbee2mqtt bridges.
 The facet adds the `panel` namespace to `exports.borrowers` of each bridge
 user through the `tuya2mqtt/panel` and `zigbee2mqtt/panel` components. The
-broker listeners do not change.
+broker listeners do not change. The `panel/actions` component adds
+`panel/action/+` to the user when `actions` is not empty.
 
 The panel cannot publish to a `get` topic, a bridge request topic, or the
 Home Assistant discovery root. A compromised page or a compromised panel
-process can switch lights and plugs and do nothing else on the broker.
+process can switch lights and plugs, and publish a room id to a
+`panel/action/<name>` topic when `actions` is set. It can do nothing else on
+the broker.
 
 ## Network access
 
@@ -102,7 +106,7 @@ namespace.
 | Route | Method | Result |
 | --- | --- | --- |
 | `/healthz` | GET | `ok` |
-| `/api/info` | GET | Rooms, devices, air specs, units, and the active dashboard |
+| `/api/info` | GET | Rooms, devices, air specs, units, the allowed actions, and the active dashboard |
 | `/api/state` | GET | The current state as JSON |
 | `/api/events` | GET | The same state as server-sent events. Each event is a full snapshot. |
 | `/api/command` | POST | Run a command |
@@ -118,6 +122,7 @@ A command is a JSON object of at most 4096 bytes with the content type
 {"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "on": false}
 {"type": "device", "device": "tuya2mqtt/strip-2a91c4", "outlet": "lantern_switch", "on": true}
 {"type": "all_off"}
+{"type": "action", "action": "clean", "room": "kitchen"}
 ```
 
 `brightness` is 1 to 100 and also switches a bulb on. `all_off` switches off
@@ -141,6 +146,45 @@ names to show.
 Commands go through a paced queue that coalesces by topic, so dragging a
 slider sends only the latest value. Responses carry a Content-Security-Policy
 with `connect-src 'self'`, so a dashboard can reach only this API.
+
+## Room actions
+
+An action asks another service to do something for a room, such as a vacuum
+that cleans it. The panel holds no token for that service. It publishes one
+message to the broker, and a consumer there acts on it. Set the allowed names
+in `home.panel.actions`:
+
+```yaml
+home:
+  panel:
+    actions:
+      - clean
+```
+
+A name is 1 to 40 lowercase letters, digits, `_` or `-`, and starts with a
+letter or digit. The default is an empty list, which allows no action and
+adds no publish filter to the broker user.
+
+For `{"type": "action", "action": "clean", "room": "kitchen"}`, the panel
+publishes this message with QoS 1 and no retain flag:
+
+| Topic | Payload |
+| --- | --- |
+| `panel/action/clean` | `{"room": "kitchen"}` |
+
+`room` is the room ID that `/api/info` lists. The panel answers 202 when it
+queues the message, 400 when `action` or `room` is missing or not a string,
+and 404 when the action is not in `home.panel.actions` or the room is not in
+`/api/info`. A room is in `/api/info` only when `rooms.yaml` gives it at
+least one device that the panel controls. `/api/info` has an `actions` list
+with the allowed names, so a dashboard can show an action button only when
+the deployment enables it.
+
+The panel sends actions through the same paced queue, but it does not
+coalesce them. Two messages for the same action and different rooms both go
+out. A repeat of a message that is still queued goes out once. A 202 means
+that the panel queued the message, not that a consumer received it or acted
+on it, and the panel has no feedback channel from the consumer.
 
 ## Air quality
 

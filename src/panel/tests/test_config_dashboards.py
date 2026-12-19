@@ -11,6 +11,11 @@ def test_config_defaults_and_overrides(tmp_path):
     assert cfg.air_device == "tuya2mqtt/s" and cfg.dashboard == "default"
 
 
+def _write(path, text):
+    path.write_text(text)
+    return path
+
+
 def test_config_rejects_bad_units(tmp_path):
     path = tmp_path / "c.yaml"
     path.write_text("units: kelvin\n")
@@ -60,3 +65,12 @@ def test_weather_codes_and_poll_failure_keeps_last_value(state):
         (pathlib.Path(d) / "a").write_text("1")
         weather.run(state, d + "/a", d + "/a", Stop(), boom)
     assert state.weather == {"temperature": 1}
+
+
+def test_config_reads_actions_and_rejects_a_bad_name(tmp_path):
+    path = tmp_path / "c.yaml"
+    assert config.load(_write(path, "{}")).actions == ()
+    assert config.load(_write(path, "actions: [clean, dock, clean]")).actions == ("clean", "dock")
+    for bad in ("actions: clean", "actions: ['a/b']", "actions: ['#']", "actions: [1]"):
+        with pytest.raises(config.ConfigError):
+            config.load(_write(path, bad))

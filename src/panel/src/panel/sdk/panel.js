@@ -1,7 +1,7 @@
 // Panel client for dashboards. Load it with <script src="/sdk/panel.js"></script>.
 //
 //   const panel = new Panel();
-//   panel.on("ready", (info) => {});        // rooms, devices, air specs, units
+//   panel.on("ready", (info) => {});        // rooms, devices, air specs, units, actions
 //   panel.on("state", (state) => {});       // on each change; also panel.state
 //   panel.on("connection", (up) => {});     // true while the feed is open
 //   panel.setRoom(roomId, true);            // switch a room
@@ -10,6 +10,7 @@
 //   panel.setDeviceBrightness(deviceId, 30);
 //   panel.setOutlet(stripId, "lantern_switch", true);  // one outlet of a power strip
 //   panel.allOff();
+//   panel.action("clean", roomId);          // an action in info.actions; the panel publishes it
 //
 // The page holds no broker credentials. It can reach only /api/ of the origin that serves it.
 (function (global) {
@@ -76,6 +77,7 @@
       return this._command({ type: "device", device, brightness });
     }
     allOff() { return this._command({ type: "all_off" }); }
+    action(action, room) { return this._command({ type: "action", action, room }); }
   }
 
   global.Panel = Panel;

@@ -58,8 +58,14 @@ class Hub:
 
 class App:
     def __init__(
-        self, state: State, outbox: Outbox, dashboards: dict[str, Dashboard], active: str
+        self,
+        state: State,
+        outbox: Outbox,
+        dashboards: dict[str, Dashboard],
+        active: str,
+        actions: tuple[str, ...] = (),
     ) -> None:
+        self.actions = actions
         self.state = state
         self.outbox = outbox
         self.dashboards = dashboards
@@ -74,6 +80,7 @@ class App:
             "units": self.state.units,
             "dashboards": [{"id": d.id, "title": d.title} for d in self.dashboards.values()],
             "active": self.active,
+            "actions": list(self.actions),
         }
 
 
@@ -164,8 +171,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return self._json(413, {"error": "body too large"})
             try:
                 request = json.loads(self.rfile.read(length))
-                messages = commands.plan(app.state, request)
-                app.outbox.put(messages)
+                messages = commands.plan(app.state, request, app.actions)
+                app.outbox.put(messages, coalesce=request.get("type") != "action")
             except json.JSONDecodeError:
                 return self._json(400, {"error": "body is not JSON"})
             except commands.CommandError as error:

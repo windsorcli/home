@@ -35,6 +35,7 @@ cases:
               panel_dashboard: default
               panel_units: imperial
               panel_air_device: tuya2mqtt/bulb-aaaa
+              panel_actions: ""
               panel_weather_enabled: "false"
         - name: home
           configMaps:
@@ -51,12 +52,44 @@ cases:
             components:
               - panel/weather
               - panel/ha
+              - panel/actions
         - name: home
           secrets:
             panel-location: {}
         - name: home
           configMaps:
             panel-dashboard-1: {}
+
+  - name: allows the room actions that home.panel.actions names
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          actions:
+            - clean
+            - dock
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel
+              - tuya2mqtt/panel
+              - panel/actions
+            substitutions:
+              panel_actions: clean,dock
 
   - name: adds the weather policy and the location when weather is on
     values:

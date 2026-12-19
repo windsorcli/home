@@ -28,3 +28,27 @@ def test_refuses_more_than_the_limit():
     box.put([(f"t{i}/set", "x") for i in range(MAX_QUEUED)])
     with pytest.raises(OutboxFull):
         box.put([("extra/set", "x")])
+
+
+def test_keeps_two_payloads_of_one_topic_when_not_coalescing():
+    sent = []
+    done = threading.Event()
+
+    def send(topic, payload):
+        sent.append((topic, payload))
+        if len(sent) == 3:
+            done.set()
+
+    box = Outbox(send, rate=1000)
+    box.put([("act/clean", '{"room": "a"}')], coalesce=False)
+    box.put([("act/clean", '{"room": "b"}')], coalesce=False)
+    box.put([("act/clean", '{"room": "a"}')], coalesce=False)
+    box.put([("act/clean", '{"room": "c"}')], coalesce=False)
+    box.start()
+    assert done.wait(2)
+    box.stop()
+    assert sent[:3] == [
+        ("act/clean", '{"room": "a"}'),
+        ("act/clean", '{"room": "b"}'),
+        ("act/clean", '{"room": "c"}'),
+    ]
