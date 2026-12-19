@@ -1,0 +1,97 @@
+# Automations
+
+The automation runner runs each routine in its own pod, with its own MQTT user. Turn it on and list the routines in `values.yaml`:
+
+```yaml
+mqtt:
+  enabled: true
+home:
+  automations:
+    enabled: true
+    routines:
+      - name: pico-dimmer
+        connections:
+          mqtt:
+            subscribe:
+              - lutron2mqtt/+/+/action
+            publish:
+              - zigbee2mqtt/hall_light/set
+        resources:
+          limits:
+            memory: 256Mi
+```
+
+Put the Python code of the routines in `home/routines/*.py` in the project. The facet copies the files into the ConfigMap `automations-python` in the namespace `automations`. Do not put secrets in these files, because the ConfigMap is not encrypted.
+
+Each routine has these keys:
+
+- `name` is a DNS label of up to 32 characters. Each name MUST be unique. The facet fails composition when two routines share a name.
+- `runtime` is `python`, the only runtime.
+- `connections.mqtt.subscribe` and `connections.mqtt.publish` list the topic filters that the routine may read and write. The chart makes one `MQTTUser` for each routine from these lists.
+- `connections.mqtt.rotation` sets how often the broker credentials of the routine rotate.
+- `connections.home-assistant.events` lists up to 16 Home Assistant event types that the routine can trigger on, such as `tag_scanned`. The routine MUST also have a `connections.mqtt` key.
+- `connections.http` lists up to 8 external hosts that the routine can reach over HTTPS. Each entry has a `host`, a `port` (default `443`) and an optional `header`. Each `host` MUST be unique in the list, a fully qualified DNS name, and not an IP address, a name with a wildcard, or a name that ends in `.local`. The entry `host: "*"` opens HTTPS on port 443 to each public address. It MUST NOT have a `port` or a `header`.
+- `connections.weather` is `{}`. A routine that imports the `weather` module needs it, and needs `home.automations.location`. Open-Meteo gives the data: the free API is for non-commercial use, and the data needs attribution.
+- `resources` sets the CPU and memory requests and limits of the pod.
+
+You can set up to 32 routines. The facet fails composition when `mqtt.enabled` is not `true`.
+
+## Home Assistant controls
+
+Each routine publishes the switch `enabled` and its own `controls.number`, `controls.select` and `controls.switch` entries. The runner announces them to Home Assistant over MQTT discovery as one device for each routine. The switch `enabled` turns the routine on and off. Set `home.automations.discovery.enabled` to control the announcement. The default is `true` when `homeassistant` is in `mqtt.shared_roots`, and `false` otherwise. The facet passes the value to the chart key `discovery.enabled`, and fails composition when it is `true` and `homeassistant` is not a shared root.
+
+## Location
+
+Set `home.automations.location.latitude` and `home.automations.location.longitude` to give the runner the position of the home. A routine that uses `weather` or the sun trigger needs it, and a routine that uses neither does not. The facet stores both values in the Secret `automation-location` in the namespace `automations`, and passes its name to the chart key `location.secretName`. It needs no Home Assistant. A context SHOULD set the values from its secrets. Two decimals are enough: 0.01° moves a sun event by less than 5 seconds. North and east are positive. The facet fails composition when only one of the two is set.
+
+```yaml
+home:
+  automations:
+    location:
+      latitude: ${secret("home", "location", "latitude")}
+      longitude: ${secret("home", "location", "longitude")}
+```
+
+## External hosts and weather
+
+A routine with an `http` or `weather` connection gets egress to the hosts that it lists. The chart limits the egress by host name with a `CiliumNetworkPolicy`, so the cluster MUST run Cilium. `core` uses Cilium on Talos. Docker Desktop and a context with `cluster.cni.driver: flannel` do not. The facet fails composition on such a cluster, unless you set `home.automations.http.egressPolicy` to `public`. Then each routine can reach each public address on the ports of its hosts, and only the SDK limits the host.
+
+```yaml
+home:
+  automations:
+    http:
+      egressPolicy: cilium
+    location:
+      latitude: ${secret("home", "location", "latitude")}
+      longitude: ${secret("home", "location", "longitude")}
+    routines:
+      - name: blinds
+        connections:
+          weather: {}
+          http:
+            - host: api.example.com
+              header:
+                name: Authorization
+                secretName: example-api
+                secretKey: value
+```
+
+A `header` has a `name` and one source. Set `value`, such as `${secret("example_key")}`, and the facet makes the Secret `automation-<routine>-<host>` in the namespace `automations`. Or set `secretName` (and `secretKey`, default `value`) for a Secret that you make in that namespace. The facet reads this Secret and never changes it. A header with both `value` and `secretName`, or with neither, fails composition. The facet fails composition when a routine lists a host twice, when a routine has `weather` and `home.automations.location` is not set, or when only one of `latitude` and `longitude` is set.
+
+When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and lutron2mqtt) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
+
+A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, and for `homeassistant-events/#` when Home Assistant is on. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
+
+## Home Assistant events
+
+The access driver in the Home Assistant pod publishes each event of a listed type to the MQTT topic `homeassistant-events/<event_type>`, with QoS 1 and no retain. The payload is a JSON object with the keys `event_type`, `data`, `origin` and `time_fired`. The driver removes the `context` of the event, which holds user IDs.
+
+The driver relays only the event types of the `HomeAssistantUser` claims in the namespace `automations`. You cannot relay `state_changed` or `call_service`. The driver drops an event that is larger than 64 KiB. It publishes up to 20 events each second, with a burst of 50, and drops the events above this rate. It logs the event type and size of each dropped event, but not its data.
+
+A routine with events also runs when Home Assistant is not running. It gets no events while Home Assistant is down.
+
+The driver publishes through the `mqtt.publish` service of Home Assistant, so the MQTT integration of Home Assistant MUST be loaded. When `mqtt.publish` fails, the `Relay` condition of the claim is `False` with the reason `RelayUnavailable`.
+
+## Home Assistant token for the runner
+
+When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` in the namespace `automations`, which has the label `homeassistant.windsorcli.dev/clients: "true"`. The access driver puts its token in the Secret `home-assistant-user-runner`. The runner has `control` access. To give it `read` access, set `home.automations.home_assistant.access` to `read`. The routines do not read this Secret yet.
