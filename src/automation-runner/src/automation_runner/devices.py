@@ -295,7 +295,7 @@ def _zigbee_filter(declared: tuple[str, ...]) -> str | None:
 
 
 def _zwave_filters(key: str) -> list[str]:
-    """Return the topic filters of a Z-Wave key; `state` and `brightness` cover both switch types."""
+    """Return the topic filters of a Z-Wave key; `state` and `brightness` cover both switches."""
     if key in ("state", "brightness"):
         return [f"{ZWAVE}/+/{cc}/0/currentValue" for cc in (38, 37)]
     return [f"{ZWAVE}/+/{key}"]

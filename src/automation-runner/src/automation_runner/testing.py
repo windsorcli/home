@@ -202,10 +202,10 @@ def run_routine(
     deployment. When `publish` is set, a publish outside it and outside the
     routine's own topics is recorded with `accepted` false and returns False.
     A handler error is collected in `Result.errors` and the run continues.
-    A message on `<bridge>/bridge/devices` also updates the device list, and
-    `rooms` is the rooms file for `devices` calls, and `location` is the folder with
-    the files `latitude` and `longitude` for `sun` calls. A `wait_for` condition is
-    checked after each event. A started timer does not run; a `Fire` event
+    A message on `<bridge>/bridge/devices`, or on the Z-Wave `getNodes` answer, also
+    updates the device list. `rooms` is the rooms file for `devices` calls, and `location`
+    is the folder with the files `latitude` and `longitude` for `sun` calls. A `wait_for`
+    condition is checked after each event. A started timer does not run; a `Fire` event
     calls its handler. Each wait that did not end is cancelled before `teardown`.
     """
     routine = routine.resolve()

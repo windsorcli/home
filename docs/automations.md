@@ -92,7 +92,7 @@ home:
 
 A `header` has a `name` and one source. Set `value`, such as `${secret("example_key")}`, and the facet makes the Secret `automation-<routine>-<host>` in the namespace `automations`. Or set `secretName` (and `secretKey`, default `value`) for a Secret that you make in that namespace. The facet reads this Secret and never changes it. A header with both `value` and `secretName`, or with neither, fails composition. The facet fails composition when a routine lists a host twice, when a routine has `weather` and `home.automations.location` is not set, or when only one of `latitude` and `longitude` is set.
 
-When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and lutron2mqtt) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
+When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Z-Wave JS UI) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
 
 A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, and for `homeassistant-events/#` when Home Assistant is on. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
 

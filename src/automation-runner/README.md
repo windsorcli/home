@@ -386,7 +386,8 @@ async def pressed(event):
 Each bridge sends a retained list of its devices on
 `<bridge>/bridge/devices`. The runtime reads the list only when a
 `subscribe` filter covers that topic, for example `lutron2mqtt/#`. For
-each bridge that no filter covers, it logs one warning.
+each bridge that no filter covers, it logs one warning. Z-Wave JS UI has
+no such list; see Z-Wave devices below.
 
 A name matches, without case, one of these:
 
@@ -416,6 +417,19 @@ the bridge of the key. When a message arrives and the ref does not
 resolve, the runtime logs an error and skips the message. At start, the
 runtime waits up to 30 seconds for the device lists, then logs an error
 for each `devices.on` ref that does not resolve.
+
+#### Z-Wave devices
+
+The resolver reads the answer to `getNodes` on
+`zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` when a `subscribe` filter
+covers it, for example `zwave/#`. While a `publish` rule allows the request
+topic `.../getNodes/set`, the worker sends the request at start and every
+5 minutes. The resolver skips the controller and nodes with no id or name,
+and uses the `loc` of a node as its area. A rooms entry names a node as
+`zwave/<name>`. The routine sees the node as a light when it has a Multilevel
+Switch, a Binary Switch or Color Switch values. The state, brightness and
+color-temperature keys map to value topics such as
+`zwave/<id>/38/0/targetValue/set`.
 
 #### Zigbee2MQTT devices
 
@@ -912,7 +926,8 @@ prints with `"refused": true`. Without them, the run accepts any valid topic.
 `longitude` for `sun` calls.
 
 `--rooms <file>` gives the rooms file for `devices` calls. A `--message`
-on `<bridge>/bridge/devices` sets the device list of that bridge.
+on `<bridge>/bridge/devices` sets the device list of that bridge. A message on the
+`getNodes` answer topic sets the Z-Wave list.
 
 In a pytest test, call `automation_runner.testing.run_routine(path, events)`.
 Its `rooms` argument is the rooms file, and `location` is the location folder.
