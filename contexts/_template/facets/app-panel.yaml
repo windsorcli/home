@@ -39,6 +39,7 @@ flux:
       components:
         - panel
         - "${(home.panel.weather.enabled ?? false) == true ? 'panel/weather' : ''}"
+        - "${(topology ?? 'single-node') == 'ha' ? 'panel/ha' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:

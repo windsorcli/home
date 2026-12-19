@@ -202,6 +202,18 @@ The limits of this path:
   the pod and starts a rollout. An edit to a file of a listed dashboard shows
   after Kubernetes syncs the ConfigMap, with no restart.
 
+## High availability
+
+When the project sets `topology: ha`, the facet adds the `panel/ha` component.
+The Deployment runs two replicas on a rolling update that never drops below
+two pods, spreads them across nodes, and gets a PodDisruptionBudget with
+`minAvailable: 1`. There is no replica setting.
+
+Each pod connects to the broker with its own client ID, `panel-<pod name>`.
+Each pod keeps its own copy of the state. A new pod shows no Zigbee state
+until the bridge sends a retained message or a device reports. A page on a pod
+that stops reconnects to the other pod and gets a new snapshot.
+
 ## Develop
 
 Run the tests and lint from this directory:

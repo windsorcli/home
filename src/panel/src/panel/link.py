@@ -1,6 +1,7 @@
 """The broker connection."""
 
 import logging
+import socket
 from pathlib import Path
 
 import paho.mqtt.client as mqtt
@@ -34,7 +35,10 @@ class Link:
         user = read("username", config.user)
         password = read("password", "")
         self._address = (host, port)
-        self._client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=config.client_id)
+        # A replica has its own client ID, so the broker keeps every connection.
+        self._client = mqtt.Client(
+            mqtt.CallbackAPIVersion.VERSION2, client_id=f"{config.client_id}-{socket.gethostname()}"
+        )
         if user:
             self._client.username_pw_set(user, password)
         self._client.on_connect = self._on_connect
