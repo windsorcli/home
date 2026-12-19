@@ -61,6 +61,10 @@ http:
     # public address on the ports of the routine, for a cluster with no Cilium.
     policy: cilium
 
+# Names of Secrets that the consumer makes in the namespace of the release. Each routine pod
+# mounts each one at /etc/automation/secrets/<name>. The chart never makes or changes them.
+secrets: []
+
 location:
   # A Secret with the keys latitude and longitude, or the two values for the chart to store.
   secretName: ""

@@ -25,6 +25,7 @@ spec:
       create: true
     timeZone: "${automations_time_zone:=UTC}"
     routines: ${automations_routines}
+    secrets: ${automations_secrets:=[]}
     location:
       secretName: "${automations_location_secret_name:=}"
     discovery:

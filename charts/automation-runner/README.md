@@ -187,6 +187,17 @@ The weather data is from [Open-Meteo.com](https://open-meteo.com/) under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is for
 non-commercial use only. See the [Open-Meteo terms](https://open-meteo.com/en/terms).
 
+## Mount a Secret that you own
+
+Set `secrets` to the names of Secrets that you make in the namespace of the release, such as a token for a service that a routine calls:
+
+```yaml
+secrets:
+  - rooms-token
+```
+
+Each routine pod mounts each Secret at `/etc/automation/secrets/<name>`, with one file for each key. The mount is optional, so the pod starts before the Secret exists. The chart reads the Secret and never makes or changes it.
+
 ## Give routines the rooms file
 
 The pod mounts the ConfigMap `home-rooms` in the namespace of the release at `/etc/automation/rooms`, and the runtime reads `rooms.yaml` from it. The mount is a folder, so the pod sees each change of the ConfigMap with no restart. The ConfigMap is optional: without it, routines find devices by the names that the bridges give.
@@ -245,6 +256,7 @@ The chart does not compare the values. If a routine sets `requests.memory` above
 | `location.secretName` | `""` | Secret with the keys `latitude` and `longitude`. Not allowed with the two numbers. |
 | `location.latitude` | `""` | Latitude of the home in decimal degrees. Set it with `location.longitude`. |
 | `location.longitude` | `""` | Longitude of the home in decimal degrees. Set it with `location.latitude`. |
+| `secrets` | `[]` | Names of Secrets that you make. Each pod mounts each one at `/etc/automation/secrets/<name>`. At most 16. |
 | `http.egress.policy` | `cilium` | `cilium` limits egress by host name. `public` allows each public address on the ports of the routine. |
 | `images.python.repository` | `ghcr.io/windsorcli/automation-runner-python` | Image of the runtime. |
 | `images.python.image` | none | Full image reference with a digest. It replaces `repository` and `digest`. |

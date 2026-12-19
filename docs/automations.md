@@ -52,6 +52,18 @@ home:
       longitude: ${secret("home", "location", "longitude")}
 ```
 
+## Secrets that you own
+
+Set `home.automations.secrets` to the names of Secrets that you make in the namespace `automations`, such as a token for a service that a routine calls. Each routine pod mounts each Secret read-only at `/etc/automation/secrets/<name>`, with one file for each key. The facet passes the names to the chart key `secrets`. It reads the Secrets and never makes or changes them, so you MUST create each one yourself, and the key holds names only, never values. The mount is optional: a pod starts before its Secret exists, and a routine that needs the file fails when it reads it. A list holds up to 16 unique names, each a DNS subdomain name.
+
+```yaml
+home:
+  automations:
+    enabled: true
+    secrets:
+      - rooms-token
+```
+
 ## External hosts and weather
 
 A routine with an `http` or `weather` connection gets egress to the hosts that it lists. The chart limits the egress by host name with a `CiliumNetworkPolicy`, so the cluster MUST run Cilium. `core` uses Cilium on Talos. Docker Desktop and a context with `cluster.cni.driver: flannel` do not. The facet fails composition on such a cluster, unless you set `home.automations.http.egressPolicy` to `public`. Then each routine can reach each public address on the ports of its hosts, and only the SDK limits the host.

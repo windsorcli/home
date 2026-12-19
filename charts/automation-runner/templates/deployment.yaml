@@ -154,6 +154,11 @@ spec:
               mountPath: /etc/automation/location
               readOnly: true
             {{- end }}
+            {{- range $index, $name := $.Values.secrets }}
+            - name: {{ printf "secret-%d" $index }}
+              mountPath: {{ printf "/etc/automation/secrets/%s" $name | quote }}
+              readOnly: true
+            {{- end }}
             - name: rooms
               mountPath: /etc/automation/rooms
               readOnly: true
@@ -204,6 +209,14 @@ spec:
         - name: location
           secret:
             secretName: {{ $location | quote }}
+            defaultMode: 0440
+            optional: true
+        {{- end }}
+        {{- range $index, $name := $.Values.secrets }}
+        # Optional, so the pod starts before the consumer makes the Secret.
+        - name: {{ printf "secret-%d" $index }}
+          secret:
+            secretName: {{ $name | quote }}
             defaultMode: 0440
             optional: true
         {{- end }}
