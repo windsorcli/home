@@ -21,10 +21,15 @@ app.kubernetes.io/instance: {{ .root.Release.Name | quote }}
 automation-runner.windsorcli.dev/routine: {{ .name | quote }}
 {{- end -}}
 
+{{/* Chart label with "+" escaped, because a label value cannot hold it. Takes the root context. */}}
+{{- define "automation-runner.chartLabel" -}}
+{{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
 {{- define "automation-runner.labels" -}}
 {{ include "automation-runner.selectorLabels" . }}
 app.kubernetes.io/managed-by: {{ .root.Release.Service | quote }}
-helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace "+" "_" | quote }}
+helm.sh/chart: {{ include "automation-runner.chartLabel" .root | quote }}
 {{- end -}}
 
 {{/* Address ranges of the cluster and the LAN that public egress excludes. */}}
