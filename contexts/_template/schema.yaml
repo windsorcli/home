@@ -357,7 +357,7 @@ properties:
                   - read
                   - control
                 default: control
-                description: Home Assistant access of the runner when home.homeassistant.enabled is true. read reads each entity. control also calls services.
+                description: Home Assistant access of the runner when home.homeassistant.enabled is true. read reads each entity. control also calls services. read is not allowed when a routine lists services.
           http:
             type: object
             properties:
@@ -437,6 +437,22 @@ properties:
                     home-assistant:
                       type: object
                       properties:
+                        services:
+                          type: array
+                          maxItems: 64
+                          uniqueItems: true
+                          items:
+                            type: string
+                            pattern: ^[a-z0-9_]+\.[a-z0-9_]+$
+                          description: Services as <domain>.<service>, such as vacuum.clean_area, that the routine can call. A routine with services gets control access, and one without gets read access. The routine needs home.homeassistant.enabled, and home.automations.home_assistant.access MUST be control.
+                        entities:
+                          type: array
+                          maxItems: 256
+                          uniqueItems: true
+                          items:
+                            type: string
+                            pattern: ^[a-z0-9_]+\.[a-z0-9_]+$
+                          description: Entity IDs that the routine can read and target. The routine needs home.homeassistant.enabled.
                         events:
                           type: array
                           maxItems: 16
