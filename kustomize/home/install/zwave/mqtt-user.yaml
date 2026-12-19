@@ -16,4 +16,6 @@ spec:
       - zwave/#
     publish:
       - zwave/+/+/+/+/set
+      - zwave/+/+/+/+/+/set
+      - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
     borrowers: []

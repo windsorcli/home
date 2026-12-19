@@ -18,9 +18,10 @@ from typing import Any
 from automation_runner import config as configuration
 from automation_runner import controls, logs, mqtt, topics, triggers, waits
 from automation_runner.config import Config, HttpAccess
-from automation_runner.connection import Connection, Delivery
+from automation_runner.connection import Connection, Delivery, PublishError
 from automation_runner.ha_connection import HomeAssistantConnection, StateChange
 from automation_runner.http_connection import Session
+from automation_runner.resolver import ZWAVE
 from automation_runner.state import Store
 from automation_runner.status import Status
 from automation_runner.weather_connection import Service
@@ -31,6 +32,7 @@ HANDLER_STOP_SECONDS = 10.0
 STATE_QUIET_SECONDS = 1.0
 STATE_LOAD_SECONDS = 10.0
 TEARDOWN_SECONDS = 8.0
+ZWAVE_REFRESH_SECONDS = 300.0
 _MAX_WAITING = 1000
 _MAX_SETUP_RETRY_SECONDS = 60.0
 
@@ -340,6 +342,21 @@ class Worker:
             except (LookupError, ValueError) as error:
                 logger.error("%r does not resolve: %s", ref, error)
 
+    async def _request_zwave_nodes(self) -> None:
+        resolver = triggers.current.resolver
+        request = f"{resolver.topic(ZWAVE)}/set"
+        if ZWAVE not in resolver.readable or self.connection is None:
+            return
+        if not any(topics.covers(granted, request) for granted in self.connection.access.publish):
+            logger.warning("no Z-Wave devices: add %s to connections.mqtt.publish", request)
+            return
+        while True:
+            try:
+                await self.connection.publish(request, {"args": []}, False)
+            except PublishError as error:
+                logger.warning("the Z-Wave device list request failed: %s", error)
+            await asyncio.sleep(ZWAVE_REFRESH_SECONDS)
+
     async def _load_state(self) -> None:
         store: Store | None = triggers.current.state
         if store is None:
@@ -398,6 +415,7 @@ class Worker:
         self._update_ready()
         timers = [asyncio.create_task(self._timer(timer)) for timer in triggers.current.timers]
         timers.append(asyncio.create_task(self._check_refs()))
+        timers.append(asyncio.create_task(self._request_zwave_nodes()))
         try:
             while not self.stopping.is_set():
                 if self.steps.ready:

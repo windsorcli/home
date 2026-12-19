@@ -8,7 +8,7 @@ from typing import Any
 
 from automation_runner import light, mqtt, topics, triggers
 from automation_runner.connection import PublishError
-from automation_runner.resolver import BRIDGES, ZIGBEE, Device, DeviceError
+from automation_runner.resolver import BRIDGES, ZIGBEE, ZWAVE, Device, DeviceError
 from automation_runner.triggers import Handler, RegistrationError, Subscription
 
 MAX_MEMBERS = 50
@@ -19,6 +19,13 @@ logger = logging.getLogger("runtime")
 def _level(value: str, what: str) -> str:
     if not value or any(c in value for c in "/+#\0"):
         raise ValueError(f"{what} must be one topic level: {value!r}")
+    return value
+
+
+def _key(value: str, bridge: str | None = ZWAVE) -> str:
+    """Check a property key: one level, or a path of levels for a Z-Wave value."""
+    for level in value.split("/") if bridge == ZWAVE else (value,):
+        _level(level, "key")
     return value
 
 
@@ -64,10 +71,12 @@ class DeviceRef:
     def topic(self, key: str, suffix: str = "set") -> str:
         """Return `<base>/<id>/<key>/<suffix>`; a Zigbee device has `<base>/<id>/<suffix>`."""
         device = self.resolve()
-        _level(key, "key")
+        _key(key, device.bridge)
         _level(suffix, "suffix")
         if device.bridge == ZIGBEE:
             return f"{ZIGBEE}/{device.id}/{suffix}"
+        if device.bridge == ZWAVE:
+            return f"{ZWAVE}/{device.id}/{key}" + ("/set" if suffix == "set" else "")
         return f"{device.bridge}/{device.id}/{key}/{suffix}"
 
     async def publish(self, key: str, payload: Any) -> bool:
@@ -75,8 +84,9 @@ class DeviceRef:
 
         A Zigbee device gets the JSON object `{key: payload}` on `<base>/<id>/set`.
         """
-        _level(key, "key")
-        return await mqtt.publish(*_send(self.resolve(), key, payload))
+        device = self.resolve()
+        _key(key, device.bridge)
+        return await mqtt.publish(*_send(device, key, payload))
 
     async def light(
         self,
@@ -188,7 +198,8 @@ class DeviceGroup:
         of more than 50 members raises `ValueError` before it sends. Raises
         `PublishError` after the last member when the broker did not take a message.
         """
-        _level(key, "key")
+        for device in self.devices():
+            _key(key, device.bridge)
         return await self._send_each(key, lambda device: [_send(device, key, payload)])
 
     async def light(
@@ -283,6 +294,26 @@ def _zigbee_filter(declared: tuple[str, ...]) -> str | None:
     return None
 
 
+def _zwave_filters(key: str) -> list[str]:
+    """Return the topic filters of a Z-Wave key; `state` and `brightness` cover both switch types."""
+    if key in ("state", "brightness"):
+        return [f"{ZWAVE}/+/{cc}/0/currentValue" for cc in (38, 37)]
+    return [f"{ZWAVE}/+/{key}"]
+
+
+def _zwave_value(key: str, path: str, payload: Any) -> Any:
+    """Return the value to hand to a handler, or None for a message that has no value for `key`."""
+    if key not in ("state", "brightness"):
+        return payload
+    if isinstance(payload, bool):
+        level = 100 if payload else 0
+    elif isinstance(payload, int | float) and path.startswith("38/"):
+        level = round(payload * 100 / 99) if payload <= 99 else 100
+    else:
+        return None
+    return ("ON" if level else "OFF") if key == "state" else level
+
+
 def _same_value(left: Any, right: Any) -> bool:
     return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
 
@@ -304,7 +335,7 @@ def on(
     if declared is None:
         raise RegistrationError("the routine has no MQTT connection")
     try:
-        _level(key, "key")
+        _key(key)
         _level(suffix, "suffix")
     except ValueError as error:
         raise RegistrationError(str(error)) from error
@@ -313,12 +344,25 @@ def on(
         if target.bridge == ZIGBEE:
             raise RegistrationError("a Zigbee2MQTT device has only the suffix 'state'")
         bases = tuple(base for base in bases if base != ZIGBEE)
+    if ZWAVE in bases and suffix != "state":
+        if target.bridge == ZWAVE:
+            raise RegistrationError("a Z-Wave device has only the suffix 'state'")
+        bases = tuple(base for base in bases if base != ZWAVE)
     filters = [
         f"{base}/+/{key}/{suffix}"
         for base in bases
-        if base != ZIGBEE
+        if base not in (ZIGBEE, ZWAVE)
         and any(topics.covers(granted, f"{base}/+/{key}/{suffix}") for granted in declared)
     ]
+    zwave_filters = (
+        [
+            topic_filter
+            for topic_filter in _zwave_filters(key)
+            if any(topics.covers(granted, topic_filter) for granted in declared)
+        ]
+        if ZWAVE in bases
+        else []
+    )
     zigbee = _zigbee_filter(declared) if ZIGBEE in bases else None
     if zigbee == f"{ZIGBEE}/+":
         logger.warning(
@@ -326,9 +370,14 @@ def on(
             zigbee,
             ZIGBEE,
         )
-    if not filters and zigbee is None:
+    if not filters and zigbee is None and not zwave_filters:
         wanted = " or ".join(
-            f"{ZIGBEE}/#" if base == ZIGBEE else f"{base}/+/{key}/{suffix}" for base in bases
+            f"{ZIGBEE}/#"
+            if base == ZIGBEE
+            else _zwave_filters(key)[0]
+            if base == ZWAVE
+            else f"{base}/+/{key}/{suffix}"
+            for base in bases
         )
         raise RegistrationError(f"filter {wanted} is not in connections.mqtt.subscribe")
 
@@ -380,8 +429,29 @@ def on(
                 last[device.id] = value
             return await handler(mqtt.Message(event.topic, value, event.raw, event.retained))
 
+        @functools.wraps(handler)
+        async def run_zwave(event: mqtt.Message) -> object:
+            try:
+                if isinstance(target, DeviceGroup):
+                    device = target.member(event.topic)
+                else:
+                    device = target.resolve()
+            except (DeviceError, ValueError) as error:
+                logger.error("skipped a message: %r does not resolve: %s", target, error)
+                return None
+            parts = event.topic.split("/")
+            if device is None or device.bridge != ZWAVE or parts[:2] != [ZWAVE, device.id]:
+                return None
+            value = _zwave_value(key, "/".join(parts[2:]), event.payload)
+            if value is None or (device.id in last and _same_value(last[device.id], value)):
+                return None
+            last[device.id] = value
+            return await handler(mqtt.Message(event.topic, value, event.raw, event.retained))
+
         for topic_filter in filters:
             triggers.current.subscriptions.append(Subscription(topic_filter, run))
+        for topic_filter in zwave_filters:
+            triggers.current.subscriptions.append(Subscription(topic_filter, run_zwave))
         if zigbee is not None:
             triggers.current.subscriptions.append(Subscription(zigbee, run_zigbee))
         triggers.current.device_refs.append(target)
