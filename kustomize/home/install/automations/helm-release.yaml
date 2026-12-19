@@ -24,7 +24,7 @@ spec:
     images:
       python:
         # artifact: type=image name=ghcr.io/windsorcli/automation-runner-python
-        image: ghcr.io/windsorcli/automation-runner-python:0.3.1@sha256:f2995d7d943c472de50cd30a576aff82e9516f806394aa9a05a826945ed5c479
+        image: ghcr.io/windsorcli/automation-runner-python:0.3.1@sha256:e91a32313e18cb364a8d999d52e222be027f3ec8e3a9d13838e17e6e9881f663
     mqttUser:
       create: true
     routines: ${automations_routines}
