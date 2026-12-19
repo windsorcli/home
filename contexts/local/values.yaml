@@ -4,6 +4,13 @@ id: local
 platform: docker
 dev: true
 
+cluster:
+  controlplanes:
+    cpu: 4
+    memory: 8
+gitops:
+  concurrency: 2
+
 mqtt:
   enabled: true
   shared_roots:
@@ -11,7 +18,7 @@ mqtt:
 
 home:
   config:
-    path: contexts/local/home
+    path: ./contexts/local/home
   tuya2mqtt:
     enabled: true
     devices:

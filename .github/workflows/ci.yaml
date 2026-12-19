@@ -251,7 +251,7 @@ jobs:
       - name: Setup tools
         uses: windsorcli/core/.github/actions/setup-tools@main
         with:
-          tools: terraform,kubectl,task,flux
+          tools: terraform,kubectl,task,flux,yq
 
       - name: Install Windsor CLI
         uses: windsorcli/action@main
@@ -259,8 +259,11 @@ jobs:
           ref: main
           context: local
 
+      # The init command composes core only when it gets the core reference from the blueprint template.
       - name: Initialize the local context
-        run: windsor init local --reset
+        run: |
+          core=$(yq '.sources[] | select(.name == "core") | .url' contexts/_template/blueprint.yaml)
+          windsor init local --reset --blueprint "$core"
 
       - name: Windsor up
         timeout-minutes: 25
