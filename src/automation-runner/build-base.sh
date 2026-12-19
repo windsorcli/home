@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds the apko base into an OCI layout in <dir>; prints the runtime build context.
 #
-#   scripts/build-base.sh <dir>
-#   docker buildx build --build-context "runtime=$(scripts/build-base.sh <dir>)" .
+#   build-base.sh <dir>
+#   docker buildx build --build-context "runtime=$(./build-base.sh <dir>)" .
 
 set -euo pipefail
 
 dir="$(cd "$(dirname "${1:?usage: $0 <dir>}")" && pwd)/$(basename "$1")"
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

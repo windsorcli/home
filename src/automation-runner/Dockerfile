@@ -8,7 +8,7 @@ RUN uv export --frozen --no-dev --no-emit-project -o requirements.txt \
  && uv pip install --require-hashes --no-deps --python /usr/local/bin/python --target /app/deps -r requirements.txt
 COPY src/ /app/
 
-# The runtime context is the base from scripts/build-base.sh.
+# The runtime context is the base from build-base.sh.
 # hadolint ignore=DL3006
 FROM runtime
 ARG VERSION=0.0.0
