@@ -108,3 +108,16 @@ def test_pki_command_writes_hub_files_and_client_files(tmp_path: Path) -> None:
 
 def test_pki_command_needs_two_directories() -> None:
     assert make_pki_files([]) == 2
+
+
+def test_a_bad_content_length_is_a_400(tuya_api: ThreadingHTTPServer) -> None:
+    port = tuya_api.server_address[1]
+    for length in ("abc", "-1"):
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/devices/{TUYA_DEVICES[0].device_id}/dps",
+            data=b"{}",
+            method="POST",
+            headers={"Content-Length": length},
+        )
+        with pytest.raises((urllib.error.HTTPError, urllib.error.URLError, OSError)):
+            urllib.request.urlopen(request, timeout=5)

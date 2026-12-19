@@ -20,8 +20,11 @@ def serve(handler: Handler, host: str, port: int) -> ThreadingHTTPServer:
 
     class _Request(BaseHTTPRequestHandler):
         def _respond(self, method: str) -> None:
-            length = min(int(self.headers.get("Content-Length") or 0), MAX_BODY)
             try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if length < 0:
+                    raise ValueError("Content-Length must not be negative")
+                length = min(length, MAX_BODY)
                 body = json.loads(self.rfile.read(length) or b"{}")
                 status, value = handler(method, self.path, body)
             except KeyError:
