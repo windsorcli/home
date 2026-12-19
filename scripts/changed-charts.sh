@@ -36,14 +36,14 @@ base="${1:?usage: $0 --all | <base> [<head>]}"
 head="${2:-HEAD}"
 changed=$(git diff --name-only "$base...$head" --)
 
-if echo "$changed" | grep -qxE 'scripts/chart\.sh|\.github/workflows/chart\.yaml'; then
+if grep -qxE 'scripts/chart\.sh|\.github/workflows/chart\.yaml' <<<"$changed"; then
   all_charts | to_json
   exit 0
 fi
 
 {
   for chart in $(all_charts); do
-    if echo "$changed" | grep -q "^charts/$chart/"; then
+    if grep -q "^charts/$chart/" <<<"$changed"; then
       echo "$chart"
       continue
     fi
@@ -52,7 +52,7 @@ fi
       [ -n "$file" ] || continue
       case "$file" in charts/*) continue ;; esac
       if git cat-file -e "$head:$file" 2>/dev/null &&
-        git show "$head:$file" | grep -qE "^[[:space:]]*url:[[:space:]].*oci://.*/${chart}[[:space:]]*$"; then
+        grep -qE "^[[:space:]]*url:[[:space:]].*oci://.*/${chart}[[:space:]]*$" <(git show "$head:$file"); then
         echo "$chart"
         break
       fi
