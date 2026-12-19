@@ -60,6 +60,7 @@ flux:
         automations_discovery_enabled: "${home.automations.discovery.enabled ?? ('homeassistant' in (mqtt.shared_roots ?? []))}"
         automations_http_egress_policy: ${home.automations.http.egressPolicy ?? 'cilium'}
         automations_location_secret_name: "${(home.automations.location.latitude ?? '') != '' ? 'automation-location' : ''}"
+        automations_time_zone: "${(timezone ?? 'utc') in ['utc', 'browser'] ? 'UTC' : timezone}"
 
   # The Secrets of the headers that have a value.
   - name: home

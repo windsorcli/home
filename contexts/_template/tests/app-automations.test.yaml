@@ -952,3 +952,66 @@ cases:
           discovery:
             enabled: true
     expectError: true
+
+  - name: maps the utc time zone to UTC
+    values:
+      platform: docker
+      timezone: utc
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_time_zone: UTC
+
+  - name: maps the browser time zone to UTC
+    values:
+      platform: docker
+      timezone: browser
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_time_zone: UTC
+
+  - name: passes an IANA time zone to the runner as it is
+    values:
+      platform: docker
+      timezone: America/New_York
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_time_zone: America/New_York
+
+  - name: sets the runner time zone to UTC when the context sets no time zone
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_time_zone: UTC
