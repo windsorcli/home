@@ -17,6 +17,22 @@ The new database starts empty. The old history stays in `home-assistant_v2.db` o
 
 To give Home Assistant another host name, such as the bare private domain, set `home.homeassistant.domain`. The value MUST be `dns.private_domain` or one label under it. Home Assistant also keeps `home-assistant.<dns.private_domain>`.
 
+## Failover after a node failure
+
+Home Assistant runs as one pod with a `ReadWriteOnce` config volume. When its node fails, Kubernetes marks the node `not-ready` or `unreachable`, waits `home.homeassistant.failover_seconds` (30 by default), then evicts the pod. The scheduler starts a new pod on another node. Home Assistant is unavailable from the node failure until the new pod is ready, which takes the toleration, the node monitor grace period (40 s by default in kube-controller-manager), and the volume move below.
+
+The `ReadWriteOnce` volume can attach to one node. The new pod waits until the volume is detached from the failed node. With the `replicated` StorageClass (`topology: ha` and the `mayastor` or `longhorn` driver), the driver can attach another replica, so the pod starts without the 6-minute wait below. With a single-replica class, the data lives on the failed node, so the pod stays `Pending` until that node returns.
+
+For a node that stays down, the attach-detach controller waits 6 minutes before it force-detaches the volume. To skip the wait, confirm that the node is off and add the out-of-service taint:
+
+```bash
+kubectl taint nodes <node> node.kubernetes.io/out-of-service=nodeshutdown:NoExecute
+```
+
+Kubernetes then deletes the pods on the node and detaches their volumes at once. Remove the taint after the node rejoins.
+
+A lower `failover_seconds` moves the pod sooner but also evicts it after a short network loss.
+
 ## Home Assistant access for other apps
 
 When `home.homeassistant.enabled` is `true`, the Home Assistant pod runs an access driver. An app asks for a Home Assistant token with a `HomeAssistantUser` in its own namespace. The driver serves a claim only when its namespace has the label `homeassistant.windsorcli.dev/clients: "true"`:

@@ -113,7 +113,7 @@ Each limit stays until Core adds the capability.
 
 ## Docs
 
-- [Home Assistant](docs/home-assistant.md): the recorder database, tokens for other apps, custom integrations, config files, secrets, and rooms.
+- [Home Assistant](docs/home-assistant.md): the recorder database, the failover after a node failure, tokens for other apps, custom integrations, config files, secrets, and rooms.
 - [Automations](docs/automations.md): routines, their connections, location, and Home Assistant events.
 - [Zigbee2MQTT](docs/zigbee2mqtt.md): device and group names in Git, and the move of the volume to its own namespace.
 - [MQTT bridge alerts](docs/mqtt-bridges.md): the Prometheus alerts of each bridge.
