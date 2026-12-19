@@ -1,0 +1,20 @@
+# Where each app keeps its data
+
+Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage_class` key of the app, such as `jellyfin.storage_class`, sets the StorageClass of each claim to `single` or `replicated`. When the key is unset, a claim uses the default StorageClass of the cluster.
+
+| App | Namespace | PVC | Mount path | Data | Can you recreate it? |
+| --- | --- | --- | --- | --- | --- |
+| Home Assistant | `home-assistant` | `home-assistant` | `/config` | Configuration, automations, and history | No |
+| Zigbee2MQTT | `zigbee2mqtt` | `zigbee2mqtt` | `/app/data` | Zigbee network settings and paired devices | No. You must pair each device again. |
+| Jellyfin | `jellyfin` | `jellyfin-config` | `/config` | Users, libraries, and watch history | No |
+| Jellyfin | `jellyfin` | `jellyfin-cache` | `/cache` | Transcodes and images | Yes |
+| Jellyfin | `jellyfin` | `jellyfin-media` | `/media` | Media files | Only from your own copy |
+| Immich | `app-immich` | `immich-library` | `/data` | Photos and videos | No |
+| Immich | `app-immich` | `immich-db-1` | | Albums, people, and photo metadata, in the `immich-db` PostgreSQL cluster | No |
+| Immich | `app-immich` | `immich-model-cache` | `/cache` | Machine learning models | Yes. Immich downloads them again. |
+| Frigate | `frigate` | `frigate-config` | `/config` | Event database | No |
+| Frigate | `frigate` | `frigate-media` | `/media/frigate` | Recordings, clips, and snapshots | No |
+
+tuya2mqtt has no volume. Its device list is in `home.tuya2mqtt.devices` in `values.yaml`.
+
+lutron2mqtt has no volume. Its hub address and fingerprint are in `home.lutron2mqtt` in `values.yaml`, and the pairing files are in the `lutron2mqtt-pairing` Secret.
