@@ -24,6 +24,14 @@ Skills are in `.claude/skills/`. Claude Code, Cursor, and other tools find them 
 
 8. **Planning docs.** `home` keeps no ADRs, plans, roadmaps, or release charters. Put them in `windsorcli/sdlc`: the roadmap in [`roadmap/home.md`](https://github.com/windsorcli/sdlc/blob/main/roadmap/home.md), release charters in [`releases/home-vX.Y.Z.md`](https://github.com/windsorcli/sdlc/tree/main/releases), and ADRs in [`adrs/home/`](https://github.com/windsorcli/sdlc/tree/main/adrs/home).
 
+## Python services in `src/`
+
+Each service in `src/<name>/` builds one image. Follow these rules for its code:
+
+- Never commit a certificate, a private key, a hub address, or an MQTT password. Read each from a mounted file.
+- Pin each Python dependency by hash in `uv.lock`. Pin each container base image by digest.
+- The image runs as a non-root user with a read-only root filesystem. Do not add a shell or a package manager to the final image.
+
 ## Key commands
 
 ```
