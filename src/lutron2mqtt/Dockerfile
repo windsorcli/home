@@ -6,7 +6,7 @@ WORKDIR /build
 COPY pyproject.toml uv.lock ./
 RUN uv export --frozen --no-dev --no-emit-project -o requirements.txt \
  && uv pip install --require-hashes --no-deps --python /usr/local/bin/python --target /app/deps -r requirements.txt
-COPY src/ /app/
+COPY lutron2mqtt/ /app/lutron2mqtt/
 
 FROM gcr.io/distroless/python3-debian13:nonroot@sha256:ea9e345788506e3b546f48ac256f461ab4c98bd08360878ae27fb1ec500304f0
 ARG VERSION=0.0.0
