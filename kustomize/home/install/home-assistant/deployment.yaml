@@ -82,7 +82,7 @@ spec:
               containerPort: 8123
           env:
             - name: TZ
-              value: UTC
+              value: "${home_assistant_time_zone:=UTC}"
           resources:
             requests:
               cpu: 100m

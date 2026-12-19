@@ -58,6 +58,7 @@ flux:
         home_assistant_database_size: ${home.homeassistant.database.size ?? '10Gi'}
         home_assistant_database_instances: "${(topology ?? 'single-node') == 'ha' ? 3 : 1}"
         home_assistant_runner_access: ${home.automations.home_assistant.access ?? 'control'}
+        home_assistant_time_zone: "${(timezone ?? 'utc') in ['utc', 'browser'] ? 'UTC' : timezone}"
     resources:
       - components:
           - home-assistant/gateway
