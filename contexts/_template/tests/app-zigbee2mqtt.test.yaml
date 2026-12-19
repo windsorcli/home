@@ -451,3 +451,42 @@ cases:
           enabled: true
           node_selector: {}
     expectError: true
+
+  - name: passes the default availability
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              zigbee2mqtt_availability: true
+
+  - name: passes a set availability
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+          availability: false
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              zigbee2mqtt_availability: false

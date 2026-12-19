@@ -53,6 +53,8 @@ flux:
         - "${home.zigbee2mqtt.storage_class == 'replicated' ? 'zigbee2mqtt/storage/replicated' : ''}"
       timeout: 10m
       interval: 5m
+      substitutions:
+        zigbee2mqtt_availability: ${home.zigbee2mqtt.availability ?? true}
     resources:
       - components:
           - zigbee2mqtt/gateway

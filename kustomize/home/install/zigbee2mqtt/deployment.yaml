@@ -51,6 +51,12 @@ spec:
               value: "true"
             - name: ZIGBEE2MQTT_CONFIG_FRONTEND_PORT
               value: "8080"
+            - name: ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_ENABLED
+              value: "true"
+            - name: ZIGBEE2MQTT_CONFIG_ADVANCED_LAST_SEEN
+              value: ISO_8601
+            - name: ZIGBEE2MQTT_CONFIG_AVAILABILITY_ENABLED
+              value: "${zigbee2mqtt_availability:=true}"
           resources:
             requests:
               cpu: 50m
