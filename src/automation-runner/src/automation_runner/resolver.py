@@ -13,8 +13,11 @@ import yaml
 
 from automation_runner import topics
 
-BRIDGES = ("tuya2mqtt", "lutron2mqtt", "zigbee2mqtt")
+BRIDGES = ("tuya2mqtt", "lutron2mqtt", "zigbee2mqtt", "zwave")
 ZIGBEE = "zigbee2mqtt"
+ZWAVE = "zwave"
+ZWAVE_API = "zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes"
+ZWAVE_KELVIN = (2700.0, 6500.0)
 ROOMS_FILE = Path("/etc/automation/rooms/rooms.yaml")
 _ID = re.compile(r"[a-z0-9_]+")
 _MAX_LISTED = 20
@@ -181,13 +184,87 @@ def _parse_zigbee(items: list[Any]) -> list[_BridgeDevice]:
     return found
 
 
+def _zwave_values(node: dict[str, Any]) -> set[tuple[int, int, str, str]]:
+    """Return `(command class, endpoint, property, property key)` of each value of a node."""
+    values = node.get("values")
+    entries = list(values.values()) if isinstance(values, dict) else values
+    found = set()
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            found.add(
+                (
+                    int(entry["commandClass"]),
+                    int(entry.get("endpoint") or 0),
+                    str(entry["property"]),
+                    "" if entry.get("propertyKey") is None else str(entry["propertyKey"]),
+                )
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+    return found
+
+
+def _zwave_light(node: dict[str, Any]) -> tuple[Any, ...]:
+    """Return the light expose of a node that has a switch value, as a one-item tuple."""
+    values = _zwave_values(node)
+    features: list[dict[str, Any]] = []
+    for cc, on, off in ((38, 255, 0), (37, True, False)):
+        if (cc, 0, "targetValue", "") in values:
+            path = f"{cc}/0/targetValue"
+            features.append({"name": "state", "property": path, "value_on": on, "value_off": off})
+            if cc == 38:
+                features.append(
+                    {"name": "brightness", "property": path, "value_min": 0, "value_max": 99}
+                )
+            break
+    if not features:
+        return ()
+    warm, cold = (51, 0, "targetColor", "0"), (51, 0, "targetColor", "1")
+    if warm in values and cold in values:
+        features.append(
+            {
+                "name": "color_temp",
+                "property": "51/0/targetColor/0",
+                "property_cold": "51/0/targetColor/1",
+                "value_min": 0,
+                "value_max": 255,
+                "kelvin_min": ZWAVE_KELVIN[0],
+                "kelvin_max": ZWAVE_KELVIN[1],
+            }
+        )
+    return ({"type": "light", "features": features},)
+
+
+def _parse_zwave(items: list[Any]) -> list[_BridgeDevice]:
+    found = []
+    for item in items:
+        if not isinstance(item, dict) or item.get("isControllerNode") or item.get("id") is None:
+            continue
+        name = item.get("name")
+        if not name:
+            continue
+        area = item.get("loc")
+        found.append(
+            _BridgeDevice(
+                str(item["id"]), str(name), str(area) if area else None, _zwave_light(item)
+            )
+        )
+    return found
+
+
 def parse_bridge_devices(raw: bytes, base: str = "") -> list[_BridgeDevice]:
-    """Read the JSON list of `<base>/bridge/devices`."""
+    """Read the JSON list of `<base>/bridge/devices`, or the `getNodes` answer of Z-Wave JS UI."""
     items = json.loads(raw)
+    if base == ZWAVE and isinstance(items, dict):
+        items = items.get("result")
     if not isinstance(items, list):
         raise ValueError("the device list is not a JSON list")
     if base == ZIGBEE:
         return _parse_zigbee(items)
+    if base == ZWAVE:
+        return _parse_zwave(items)
     found = []
     for item in items:
         if not isinstance(item, dict) or item.get("id") is None or not item.get("name"):
@@ -236,8 +313,8 @@ class Resolver:
 
     @staticmethod
     def topic(base: str) -> str:
-        """Return the device list topic of a bridge."""
-        return f"{base}/bridge/devices"
+        """Return the device list topic of a bridge; Z-Wave JS UI answers `getNodes` instead."""
+        return ZWAVE_API if base == ZWAVE else f"{base}/bridge/devices"
 
     def bridge_of(self, topic: str) -> str | None:
         """Return the bridge whose device list arrives on `topic`, if any."""

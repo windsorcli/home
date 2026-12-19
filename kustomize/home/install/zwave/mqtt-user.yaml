@@ -15,5 +15,8 @@ spec:
     subscribe:
       - zwave/#
     publish:
-      - zwave/+/+/+/+/set
+      - zwave/+/38/+/targetValue/set
+      - zwave/+/37/+/targetValue/set
+      - zwave/+/51/+/targetColor/+/set
+      - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
     borrowers: []

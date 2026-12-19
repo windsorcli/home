@@ -46,6 +46,7 @@ flux:
       components:
         - zwave
         - "${(devices.enabled ?? false) == true ? 'zwave/device' : ''}"
+        - "${(home.automations.enabled ?? false) == true ? 'zwave/automations' : ''}"
         - "${home.zwave.storage_class == 'single' ? 'zwave/storage/single' : ''}"
         - "${home.zwave.storage_class == 'replicated' ? 'zwave/storage/replicated' : ''}"
       timeout: 10m

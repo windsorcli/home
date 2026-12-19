@@ -75,6 +75,24 @@ cases:
               - zwave
               - zwave/device
 
+  - name: grants the runner access to Z-Wave when automations are on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+              - zwave/automations
+
   - name: passes the name of the keys Secret
     values:
       platform: docker
