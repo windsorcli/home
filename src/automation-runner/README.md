@@ -183,7 +183,9 @@ It returns `False` and logs an error when:
 - the topic is not in `publish` and not under `<namespace>-<routine>/`
 - `retain` is true outside `<namespace>-<routine>/`
 - the topic is under `<namespace>-<routine>/state/`, which only `state` writes
-- the routine sends more than 10 messages each second, after a burst of 50
+- the rate limit is 50 messages each second after a burst of 200, and the message would wait more than 10 seconds for a token; the runtime drops it and logs a warning
+
+Within that limit, the call waits for a token and then sends the message, so a scene of 70 messages sent a few times within seconds all go out. Only a routine that publishes in a loop reaches the wait limit.
 
 It raises `mqtt.PublishError` when the runtime cannot deliver the message:
 

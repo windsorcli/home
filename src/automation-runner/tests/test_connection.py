@@ -1,7 +1,9 @@
 import asyncio
 import contextlib
 import json
+import logging
 import ssl
+import time
 import types
 from pathlib import Path
 from typing import Any
@@ -109,11 +111,71 @@ def test_publish_state_uses_the_rate_limit(config: Config) -> None:
     assert asyncio.run(run()) == [True, False]
 
 
-def test_drops_messages_over_the_rate_limit(config: Config) -> None:
-    results, client, status = publish(config, *[("lights/a/set", "x", False)] * 51)
-    assert results == [True] * 50 + [False]
-    assert len(client.sent) == 50
+def test_delays_a_burst_over_the_bucket(config: Config) -> None:
+    async def run() -> tuple[list[bool], FakeClient, float]:
+        assert config.mqtt
+        status = Status("hash", "1.2.3")
+        connection = Connection(config, config.mqtt, status, lambda _: None, lambda _: None)
+        connection.limiter = RateLimiter(rate=200, burst=10)
+        client = FakeClient()
+        connection._client = client  # type: ignore[assignment]
+        connection.connected.set()
+        start = time.monotonic()
+        results = [await connection.publish("lights/a/set", "x", False) for _ in range(30)]
+        assert status.error is None
+        return results, client, time.monotonic() - start
+
+    results, client, elapsed = asyncio.run(run())
+    assert results == [True] * 30
+    assert len(client.sent) == 30
+    assert elapsed >= 0.08
+
+
+def test_a_wait_does_not_block_other_tasks(config: Config) -> None:
+    async def run() -> list[str]:
+        assert config.mqtt
+        status = Status("hash", "1.2.3")
+        connection = Connection(config, config.mqtt, status, lambda _: None, lambda _: None)
+        connection.limiter = RateLimiter(rate=20, burst=1)
+        connection._client = FakeClient()  # type: ignore[assignment]
+        connection.connected.set()
+        order: list[str] = []
+
+        async def publisher() -> None:
+            for _ in range(3):
+                await connection.publish("lights/a/set", "x", False)
+            order.append("published")
+
+        async def other() -> None:
+            await asyncio.sleep(0.01)
+            order.append("other")
+
+        await asyncio.gather(publisher(), other())
+        return order
+
+    assert asyncio.run(run()) == ["other", "published"]
+
+
+def test_drops_and_reports_a_message_that_waits_too_long(
+    config: Config, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def run() -> tuple[list[bool], FakeClient, Status]:
+        assert config.mqtt
+        status = Status("hash", "1.2.3")
+        connection = Connection(config, config.mqtt, status, lambda _: None, lambda _: None)
+        connection.limiter = RateLimiter(rate=0.01, burst=1)
+        client = FakeClient()
+        connection._client = client  # type: ignore[assignment]
+        connection.connected.set()
+        results = [await connection.publish("lights/a/set", "x", False) for _ in range(2)]
+        return results, client, status
+
+    with caplog.at_level(logging.WARNING, logger="runtime"):
+        results, client, status = asyncio.run(run())
+    assert results == [True, False]
+    assert len(client.sent) == 1
     assert status.error == {"class": "RateLimited", "handler": None}
+    assert "message dropped" in caplog.text
 
 
 class FailingClient:
