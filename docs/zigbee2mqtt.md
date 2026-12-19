@@ -16,6 +16,8 @@ The Deployment sets the global settings that Home Assistant discovery needs as `
 | --- | --- | --- |
 | `home.zigbee2mqtt.availability` | `true` | Publishes the online or offline state of each device. |
 
+An install whose `configuration.yaml` sets `homeassistant.enabled: false` publishes discovery topics after you upgrade, because the variable overrides the file. To keep it off, patch the Deployment in your context.
+
 A context that patches these variables into the Deployment can remove the patch.
 
 ## Move the Zigbee2MQTT volume
