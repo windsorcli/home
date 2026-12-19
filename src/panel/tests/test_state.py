@@ -63,3 +63,10 @@ def test_watchers_run_on_change(state):
     state.set_connected(True)
     state.set_connected(True)
     assert len(calls) == 2
+
+
+def test_strip_reports_each_outlet(state):
+    feed(state, "tuya2mqtt/id3/outlet_1_switch/state", "OFF")
+    feed(state, "tuya2mqtt/id3/outlet_2_switch/state", "ON")
+    device = state.snapshot()["devices"]["tuya2mqtt/plug-1"]
+    assert device["outlets"] == {"outlet_1_switch": False, "outlet_2_switch": True}

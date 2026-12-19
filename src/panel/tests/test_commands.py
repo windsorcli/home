@@ -87,3 +87,48 @@ def test_every_planned_topic_is_a_set_topic_of_a_bridge(state):
         for topic, _ in commands.plan(state, request):
             assert topic.endswith("/set")
             assert topic.split("/")[0] in ("tuya2mqtt", "zigbee2mqtt")
+
+
+def test_outlet_switches_one_outlet_of_a_strip(state):
+    state.on_message("tuya2mqtt/id3/outlet_1_switch/state", b"ON")
+    state.on_message("tuya2mqtt/id3/outlet_2_switch/state", b"ON")
+    messages = commands.plan(
+        state,
+        {"type": "device", "device": "tuya2mqtt/plug-1", "outlet": "outlet_2_switch", "on": False},
+    )
+    assert messages == [("tuya2mqtt/id3/outlet_2_switch/set", "OFF")]
+
+
+@pytest.mark.parametrize(
+    ("request_", "status"),
+    [
+        (
+            {"type": "device", "device": "tuya2mqtt/plug-1", "outlet": "nope_switch", "on": True},
+            404,
+        ),
+        (
+            {
+                "type": "device",
+                "device": "tuya2mqtt/bulb-1",
+                "outlet": "outlet_1_switch",
+                "on": True,
+            },
+            409,
+        ),
+        (
+            {
+                "type": "device",
+                "device": "tuya2mqtt/plug-1",
+                "outlet": "outlet_1_switch",
+                "brightness": 5,
+            },
+            400,
+        ),
+        ({"type": "room", "room": "laundry_room", "outlet": "outlet_1_switch", "on": True}, 400),
+    ],
+)
+def test_outlet_errors(state, request_, status):
+    state.on_message("tuya2mqtt/id3/outlet_1_switch/state", b"ON")
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, request_)
+    assert error.value.status == status
