@@ -13,6 +13,12 @@ tasks:
     cmds:
       - scripts/image.sh {{.CLI_ARGS}}
 
+  harness:pki:
+    desc: Make the Lutron simulator PKI; the hub files go to src/harness/pki, the client files to a directory (task harness:pki -- <client-dir>)
+    silent: true
+    cmds:
+      - uv run --project src/harness python -m harness.pki src/harness/pki {{.CLI_ARGS}}
+
   test:
     desc: Run all tests
     silent: true
@@ -38,6 +44,15 @@ tasks:
     silent: true
     cmds:
       - scripts/test-images.sh
+
+  test:harness:
+    desc: Run the harness tests, and the bridge tests that use its fakes
+    silent: true
+    cmds:
+      - |
+        for dir in harness tuya2mqtt lutron2mqtt; do
+          (cd "src/$dir" && uv run pytest -q --ignore=tests/integration) || exit 1
+        done
 
   test:home-assistant-access:
     desc: Run the Home Assistant access driver and bootstrap tests in the driver image

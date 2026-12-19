@@ -22,6 +22,7 @@ module-root = ""
 
 [dependency-groups]
 dev = [
+    "harness",
     "mypy",
     "pip-audit",
     "pytest",
@@ -29,6 +30,9 @@ dev = [
     "ruff",
     "types-pyyaml>=6.0.12.20261122",
 ]
+
+[tool.uv.sources]
+harness = { path = "../harness", editable = true }
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"

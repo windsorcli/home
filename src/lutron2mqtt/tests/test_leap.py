@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from harness.leap_server import FakeLeapServer, Pki, make_pki
 
 from lutron2mqtt import __main__ as cli
 from lutron2mqtt import leap
@@ -29,7 +30,6 @@ from lutron2mqtt.models import (
     StateChanged,
     ZoneState,
 )
-from tests.fakes.leap_server import FakeLeapServer, Pki, make_pki
 
 TIMEOUT = 10
 

@@ -260,6 +260,32 @@ wheels = [
 ]
 
 [[package]]
+name = "harness"
+version = "0.0.0"
+source = { editable = "../harness" }
+dependencies = [
+    { name = "aiomqtt" },
+    { name = "cryptography" },
+    { name = "tinytuya" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aiomqtt" },
+    { name = "cryptography" },
+    { name = "tinytuya" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy" },
+    { name = "pip-audit" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "ruff" },
+]
+
+[[package]]
 name = "idna"
 version = "3.22"
 source = { registry = "https://pypi.org/simple" }
@@ -328,6 +354,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "harness" },
     { name = "mypy" },
     { name = "pip-audit" },
     { name = "pytest" },
@@ -345,6 +372,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "harness", editable = "../harness" },
     { name = "mypy" },
     { name = "pip-audit" },
     { name = "pytest" },
@@ -718,6 +746,20 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e8/c4/ba2f8066cceb6f23394729afe52f3bf7adec04bf9ed2c820b39e19299111/sortedcontainers-2.4.0.tar.gz", hash = "sha256:25caa5a06cc30b6b83d11423433f65d1f9d76c4c6a0c90e3379eaa43b9bfdb88", size = 30594, upload-time = "2021-05-16T22:03:42.897Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/32/46/9cb0e58b2deb7f82b84065f37f3bffeb12413f947f9388e4cac22c4621ce/sortedcontainers-2.4.0-py2.py3-none-any.whl", hash = "sha256:a163dcaede0f1c021485e957a39245190e74249897e2ae4b2aa38595db237ee0", size = 29575, upload-time = "2021-05-16T22:03:41.177Z" },
+]
+
+[[package]]
+name = "tinytuya"
+version = "1.22.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama" },
+    { name = "cryptography" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a4/1d/8fa35513f5ba161377251197d97a76ac82d3da3358b6a9ce1a4bd0028527/tinytuya-1.22.0.tar.gz", hash = "sha256:8152f462a2cec2be27e652ef1579277449535edffbf340383134a88ca51ceebe", size = 201483, upload-time = "2026-12-14T16:46:24.77Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2a/a1/405e2c2878cbb99cee4bb003bcc01e1f364ad93b06ac26009de176d1de7a/tinytuya-1.22.0-py3-none-any.whl", hash = "sha256:2aa495df4363dc3bf7c838a8597a508a88687e13c4b350a8a121c75bdcc2aa4b", size = 179744, upload-time = "2026-12-14T16:46:23.389Z" },
 ]
 
 [[package]]

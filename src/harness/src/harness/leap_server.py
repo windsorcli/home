@@ -1,4 +1,4 @@
-"""A LEAP server on loopback for tests, with certificates that the tests make at run time."""
+"""A LEAP server with test certificates, for tests and for the cluster."""
 
 import asyncio
 import contextlib
@@ -20,12 +20,18 @@ LEAP_VERSION = 1.115
 
 
 @dataclass(frozen=True)
-class Pki:
-    """A CA, a hub certificate, and a client certificate, all on disk."""
+class ServerPki:
+    """The files that a LEAP server needs: the CA of its clients and its own certificate."""
 
     ca_file: Path
     hub_cert_file: Path
     hub_key_file: Path
+
+
+@dataclass(frozen=True)
+class Pki(ServerPki):
+    """A CA, a hub certificate, and a client certificate, all on disk."""
+
     cert_file: Path
     key_file: Path
     fingerprint: str
@@ -50,6 +56,7 @@ def _cert(
     issuer_key: ec.EllipticCurvePrivateKey,
     *,
     ca: bool,
+    valid_days: int,
 ) -> x509.Certificate:
     now = datetime.datetime.now(datetime.UTC)
     builder = (
@@ -59,7 +66,7 @@ def _cert(
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - datetime.timedelta(days=1))
-        .not_valid_after(now + datetime.timedelta(days=1))
+        .not_valid_after(now + datetime.timedelta(days=valid_days))
         .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
         .add_extension(
@@ -85,14 +92,14 @@ def _cert(
     return builder.sign(issuer_key, hashes.SHA256())
 
 
-def make_pki(directory: Path) -> Pki:
+def make_pki(directory: Path, valid_days: int = 1) -> Pki:
     """Write a fresh CA, hub certificate, and client certificate to `directory`."""
     ca_key = ec.generate_private_key(ec.SECP256R1())
     hub_key = ec.generate_private_key(ec.SECP256R1())
     client_key = ec.generate_private_key(ec.SECP256R1())
-    ca = _cert("test-ca", ca_key, "test-ca", ca_key, ca=True)
-    hub = _cert("test-hub", hub_key, "test-ca", ca_key, ca=False)
-    client = _cert("test-client", client_key, "test-ca", ca_key, ca=False)
+    ca = _cert("test-ca", ca_key, "test-ca", ca_key, ca=True, valid_days=valid_days)
+    hub = _cert("test-hub", hub_key, "test-ca", ca_key, ca=False, valid_days=valid_days)
+    client = _cert("test-client", client_key, "test-ca", ca_key, ca=False, valid_days=valid_days)
     files = {
         "ca.pem": ca.public_bytes(serialization.Encoding.PEM),
         "hub.pem": hub.public_bytes(serialization.Encoding.PEM),
@@ -161,8 +168,16 @@ class FakeLeapServer:
     "201 Created", "drop" to close the connection, or "hang" to send nothing.
     """
 
-    def __init__(self, pki: Pki, devices: list[FakeDevice] | None = None) -> None:
-        """Serve the hub certificate in `pki` and ask for a client certificate."""
+    def __init__(
+        self,
+        pki: ServerPki,
+        devices: list[FakeDevice] | None = None,
+        *,
+        host: str = "127.0.0.1",
+        port: int = 0,
+    ) -> None:
+        """Serve the hub certificate in `pki` on `host` and `port`; clients need a certificate."""
+        self.host = host
         self.pki = pki
         self.devices = default_devices() if devices is None else devices
         self.levels: dict[int, int] = {1: 40, 2: 0, 3: 0, 4: 100}
@@ -172,7 +187,7 @@ class FakeLeapServer:
         self.command_reply = "201 Created"
         self.refuse_next = 0
         self.push_during_login: tuple[int, int] | None = None
-        self.port = 0
+        self.port = port
         self._server: asyncio.Server | None = None
 
     async def start(self) -> None:
@@ -181,7 +196,7 @@ class FakeLeapServer:
         context.load_cert_chain(self.pki.hub_cert_file, self.pki.hub_key_file)
         context.load_verify_locations(self.pki.ca_file)
         context.verify_mode = ssl.CERT_REQUIRED
-        self._server = await asyncio.start_server(self._serve, "127.0.0.1", 0, ssl=context)
+        self._server = await asyncio.start_server(self._serve, self.host, self.port, ssl=context)
         self.port = self._server.sockets[0].getsockname()[1]
 
     async def close(self) -> None:
