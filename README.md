@@ -3,9 +3,9 @@
 [![CI](https://github.com/windsorcli/home/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/windsorcli/home/actions/workflows/ci.yaml)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-blue.svg)](LICENSE)
 
-Home Assistant, Zigbee2MQTT, Frigate, Jellyfin, and Immich on Kubernetes, set up from one YAML file and deployed with [Windsor](https://github.com/windsorcli/cli). It also has MQTT bridges for Tuya and Lutron devices, a Python automation runner, and a touch panel for the wall.
+Home sets up Home Assistant, Zigbee2MQTT, Frigate, Jellyfin, and Immich from one config file. It also has MQTT bridges for Tuya and Lutron devices, a Python automation runner, and a touch panel for the wall.
 
-Try it locally in Docker, then run the same config on bare metal.
+Try it on your laptop first, then run the same config on a few small PCs at home.
 
 There's no release yet, and settings may still change.
 
@@ -23,22 +23,21 @@ There's no release yet, and settings may still change.
 | [Jellyfin](https://jellyfin.org) | Movies, TV, and music. | `jellyfin` |
 | [Immich](https://immich.app) | Photo and video backup. | `immich` |
 
-Everything is off until you turn it on. The device apps talk to each other over MQTT, and the cluster comes with a broker.
+Everything is off until you turn it on. The device apps talk to each other over MQTT, and Home sets up the broker.
 
 ## How it fits together
 
-Home is built on [Windsor](https://github.com/windsorcli/cli), a command-line tool that stands up a cluster from a *blueprint*. A blueprint is a packaged set of Terraform and Kubernetes config that Windsor downloads and fills in with your settings. Two of them are involved here. [Core](https://github.com/windsorcli/core) is the cluster itself: networking, storage, certificates, DNS, and the MQTT broker. Home is the apps.
+Home runs on [Windsor](https://github.com/windsorcli/cli), a command-line tool that builds everything from a *blueprint*, a versioned package that Windsor downloads and fills in with your settings. Home's blueprint sits on top of [Core](https://github.com/windsorcli/core), which handles the infrastructure: networking, storage, certificates, DNS, and the MQTT broker.
 
-You don't clone this repo to use it. You create a repo for your settings and point Windsor at the Home blueprint. Windsor calls the settings for one cluster a *context* and keeps each one in `contexts/<name>/`. Most of the time the only file you touch is `values.yaml`.
+You don't clone this repo to use it. You create a repo for your settings and point Windsor at the Home blueprint. Windsor calls one set of settings a *context* and keeps each one in `contexts/<name>/`. Most of the time the only file you touch is `values.yaml`.
 
 ## Getting set up
 
-You need Windsor, Terraform, kubectl, and Docker. With [Homebrew](https://brew.sh):
+You need Windsor, Terraform, and Docker. With [Homebrew](https://brew.sh):
 
 ```bash
 brew tap windsorcli/cli && brew install windsor
 brew tap hashicorp/tap && brew install hashicorp/tap/terraform
-brew install kubectl
 ```
 
 For Docker, install [Docker Desktop](https://www.docker.com/products/docker-desktop/), or [Colima](https://github.com/abiosoft/colima):
@@ -47,13 +46,7 @@ For Docker, install [Docker Desktop](https://www.docker.com/products/docker-desk
 brew install colima docker
 ```
 
-Then hook Windsor into your shell. It sets `KUBECONFIG` and a few other variables for whichever context you're in, and kubectl won't find your cluster without it. Add this to `~/.zshrc` (or `windsor hook bash` in `~/.bashrc`):
-
-```bash
-eval "$(windsor hook zsh)"
-```
-
-Open a new terminal and check it:
+Check that Windsor works:
 
 ```bash
 windsor version
@@ -61,7 +54,7 @@ windsor version
 
 ## Try it on your laptop
 
-This gets you a local cluster with Home Assistant on it. You don't need any hardware or smart devices.
+This runs Home Assistant on your laptop. You don't need any hardware or smart devices.
 
 Start with an empty Git repo:
 
@@ -102,7 +95,7 @@ The first time, it stops partway and asks you to run `windsor configure network`
 
 When it's done, open <https://home-assistant.home.test>. TODO: certificate warning, and how long it takes.
 
-`kubectl get pods -A` shows everything that's running. To try another app, turn it on in `values.yaml` and run `windsor apply`. When you're finished, this deletes the cluster and undoes the network changes:
+To try another app, turn it on in `values.yaml` and run `windsor apply`. When you're finished, this removes everything, including the network changes:
 
 ```bash
 windsor down --destroy
@@ -117,7 +110,7 @@ Some apps need hardware, like a Zigbee stick for Zigbee2MQTT or an Intel GPU for
 ## Docs
 
 - [Installing on bare metal](docs/install.md)
-- [Home Assistant](docs/home-assistant.md): the database, failover when a node dies, giving other apps access, custom integrations, config files, secrets, and rooms
+- [Home Assistant](docs/home-assistant.md): the database, failover when a machine dies, giving other apps access, custom integrations, config files, secrets, and rooms
 - [Zigbee2MQTT](docs/zigbee2mqtt.md): keeping device and group names in Git
 - [Automations](docs/automations.md): writing routines in Python
 - [Immich sign-in](docs/immich.md): Keycloak or another OIDC provider
@@ -129,13 +122,13 @@ Some apps need hardware, like a Zigbee stick for Zigbee2MQTT or an Intel GPU for
 
 These depend on things Core can't do yet:
 
-- Data lives on the nodes' local disks. There's no NAS support and no backups.
+- Data stays on each machine's disk. There's no NAS support and no backups.
 - You can only reach the apps from your home network.
-- There's no UPS integration, so a power cut takes the nodes down hard.
+- There's no UPS integration, so a power cut takes the machines down hard.
 
 ## Contributing
 
-Clone the repo and read [docs/develop.md](docs/develop.md). It covers the tests, and a local cluster with fake Tuya and Lutron devices for trying changes end to end.
+Clone the repo and read [docs/develop.md](docs/develop.md). It covers the tests, and a local setup with fake Tuya and Lutron devices for trying changes end to end.
 
 ## License
 
