@@ -24,7 +24,7 @@ automation-runner.windsorcli.dev/routine: {{ .name | quote }}
 {{- define "automation-runner.labels" -}}
 {{ include "automation-runner.selectorLabels" . }}
 app.kubernetes.io/managed-by: {{ .root.Release.Service | quote }}
-helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | quote }}
+helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace "+" "_" | quote }}
 {{- end -}}
 
 {{/* Address ranges of the cluster and the LAN that public egress excludes. */}}
