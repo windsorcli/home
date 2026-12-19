@@ -49,7 +49,7 @@ tasks:
   test:panel:
     desc: Run the panel service tests and lint
     silent: true
-    dir: apps/panel
+    dir: src/panel
     cmds:
       - uv run --locked ruff check .
       - uv run --locked ruff format --check .
