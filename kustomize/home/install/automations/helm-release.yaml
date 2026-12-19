@@ -23,6 +23,8 @@ spec:
         image: ghcr.io/windsorcli/automation-runner-python:0.3.4@sha256:5156bc2b622f3a7dc1e45434dc668513730db5ec99b69eb91a404cd05fccd4b8
     mqttUser:
       create: true
+    homeAssistantUser:
+      create: ${automations_home_assistant_user_create:=false}
     timeZone: "${automations_time_zone:=UTC}"
     routines: ${automations_routines}
     location:
