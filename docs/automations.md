@@ -109,6 +109,6 @@ The driver publishes through the `mqtt.publish` service of Home Assistant, so th
 
 ## Home Assistant token for the runner
 
-When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` in the namespace `automations`, which has the label `homeassistant.windsorcli.dev/clients: "true"`. The access driver puts its token in the Secret `home-assistant-user-runner`. The runner has `control` access. To give it `read` access, set `home.automations.home_assistant.access` to `read`. The `runner` token is for the runner itself.
+When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` in the namespace `automations`, which has the label `homeassistant.windsorcli.dev/clients: "true"`. The access driver puts its token in the Secret `home-assistant-user-runner`. The runner has `control` access. To give it `read` access, set `home.automations.home_assistant.access` to `read`.
 
 A routine with a `home-assistant` connection gets its own `HomeAssistantUser` of the same name, so it does not use the `runner` user. When `home.homeassistant.enabled` is `true`, the facet sets the chart key `homeAssistantUser.create` to `true`. The chart then makes the `HomeAssistantUser` for each routine and allows egress to the Home Assistant pods on port `8123`. The access driver writes the Secret `home-assistant-user-<routine>`, and the pod mounts it at `/etc/automation/home-assistant`. The access of a routine follows its `services`, so the facet fails composition when `home.automations.home_assistant.access` is `read` and a routine lists services.
