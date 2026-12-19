@@ -3,3 +3,7 @@ ignore: |
   enforce-pr-labels.yaml
   release-drafter.yaml
   release-drafter.yml
+  release-drafter-*.yml
+  image.yaml
+  image-cleanup.yaml
+  refresh-base-lock.yaml

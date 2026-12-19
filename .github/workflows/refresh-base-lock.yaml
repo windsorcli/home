@@ -1,0 +1,101 @@
+# =============================================================================
+# Refresh base lock workflow
+# =============================================================================
+# Each Monday, and on demand, locks the apko base of each src/<dir>/base/apko.yaml.
+# A changed lock gets a VERSION patch bump, a new pin, and one pull request per image.
+# The pull request comes from the lock app, so that CI runs on it. It never merges itself.
+name: Refresh base lock
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    name: List bases
+    runs-on: ubuntu-latest
+    outputs:
+      dirs: ${{ steps.list.outputs.dirs }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: List the bases
+        id: list
+        run: |
+          dirs=$(for file in src/*/base/apko.yaml; do
+            [ -f "$file" ] || continue
+            basename "$(dirname "$(dirname "$file")")"
+          done | jq -R . | jq -sc .)
+          echo "dirs=${dirs}" >> "$GITHUB_OUTPUT"
+
+  refresh:
+    name: Refresh ${{ matrix.dir }}
+    needs: list
+    if: needs.list.outputs.dirs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.list.outputs.dirs) }}
+    env:
+      DIR: ${{ matrix.dir }}
+    steps:
+      - name: Create the lock app token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.LOCK_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.LOCK_BOT_PRIVATE_KEY }}
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Set up apko
+        uses: ./.github/actions/setup-apko
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Lock the base
+        id: lock
+        run: |
+          apko lock "src/${DIR}/base/apko.yaml" --output "src/${DIR}/base/apko.lock.json"
+          if git diff --quiet -- "src/${DIR}/base/apko.lock.json"; then
+            echo "The lock of ${DIR} is current."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Bump VERSION and write the pin
+        if: steps.lock.outputs.changed == 'true'
+        run: |
+          version_file="src/${DIR}/VERSION"
+          IFS=. read -r major minor patch < "$version_file"
+          echo "${major}.${minor}.$((patch + 1))" > "$version_file"
+          scripts/image.sh "$DIR"
+
+      - name: Open the pull request
+        if: steps.lock.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          branch="automation/refresh-base-lock-${DIR}"
+          title="chore(${DIR}): Refresh the base lock"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add -A .
+          git commit -m "$title"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$branch" --title "$title" --label chore --body ""
+          fi

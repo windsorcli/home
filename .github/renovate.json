@@ -111,6 +111,39 @@
       ],
       "automerge": false,
       "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "scripts/image.sh owns the pins of images built from src/; Renovate leaves them alone",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/windsorcli/tuya2mqtt",
+        "ghcr.io/windsorcli/lutron2mqtt",
+        "ghcr.io/windsorcli/automation-runner-python"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Base images and lock files in src/ update together once a week and need a manual merge",
+      "matchFileNames": [
+        "src/**"
+      ],
+      "groupName": "src base images",
+      "schedule": [
+        "before 6am on monday"
+      ],
+      "automerge": false,
+      "labels": [
+        "dependencies"
+      ]
+    },
+    {
+      "description": "The BuildKit pin changes every image build, so it needs a manual merge",
+      "matchFileNames": [
+        ".github/buildkit.yaml"
+      ],
+      "automerge": false
     }
   ],
   "lockFileMaintenance": {
