@@ -16,6 +16,9 @@ tasks:
       - task: test:prometheus-rules
       - task: test:home-assistant-access
       - task: test:home-assistant-project-files
+      - task: test:home-assistant-scripts
+      - task: test:home-assistant-custom-components
+      - task: test:zigbee2mqtt-roll
 
   test:blueprint:
     desc: Run Windsor blueprint tests
@@ -45,11 +48,39 @@ tasks:
         image=$(awk '/image:/ {print $2; exit}' kustomize/home/install/home-assistant/deployment.yaml)
         docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 project-files.test.py
 
+  test:home-assistant-scripts:
+    desc: Run the Home Assistant trusted-proxies and mqtt-entry script tests in the Home Assistant image
+    silent: true
+    vars:
+      DIR: kustomize/home/install/home-assistant
+    cmds:
+      - |
+        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        for test in trusted-proxies.test.py mqtt-entry.test.py; do
+          docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 "$test" || exit 1
+        done
+
+  test:home-assistant-custom-components:
+    desc: Run the Home Assistant custom-components script tests in the Home Assistant image
+    silent: true
+    vars:
+      DIR: kustomize/home/install/home-assistant/custom-components
+    cmds:
+      - |
+        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 install.test.py
+
   test:prometheus-rules:
     desc: Test the PrometheusRule alerts with promtool
     silent: true
     cmds:
       - scripts/test-prometheus-rules.sh
+
+  test:zigbee2mqtt-roll:
+    desc: Check the zigbee2mqtt Deployment keeps the conditions for the ConfigMap roll
+    silent: true
+    cmds:
+      - scripts/test-zigbee2mqtt-roll.sh
 
   test:zigbee2mqtt-merge:
     desc: Run the Zigbee2MQTT merge script tests in the Zigbee2MQTT image
