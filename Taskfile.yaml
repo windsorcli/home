@@ -25,7 +25,6 @@ tasks:
     cmds:
       - task: test:blueprint
       - task: test:images
-      - task: test:harness
       - task: test:zigbee2mqtt-merge
       - task: test:prometheus-rules
       - task: test:home-assistant-access

@@ -4,3 +4,10 @@ vulnerabilities:
     expired_at: 2027-01-05
   - id: CVE-2026-124709
     expired_at: 2027-01-05
+
+secrets:
+  # The simulated hub's test key is public by design; it signs nothing real.
+  - id: private-key
+    paths:
+      - app/pki/hub.key
+      - /app/pki/hub.key
