@@ -3,7 +3,7 @@
 [![CI](https://github.com/windsorcli/home/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/windsorcli/home/actions/workflows/ci.yaml)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-blue.svg)](LICENSE)
 
-Home sets up Home Assistant, Zigbee2MQTT, Frigate, Jellyfin, and Immich from one config file. It also has MQTT bridges for Tuya and Lutron devices, a Python automation runner, and a touch panel for the wall.
+Home sets up Home Assistant, Zigbee2MQTT, Frigate, Jellyfin, and Immich from a YAML file of settings. It also has MQTT bridges for Tuya and Lutron devices, a Python automation runner, and a touch panel for the wall.
 
 Try it on your laptop first, then run the same config on a few small PCs at home.
 
@@ -17,7 +17,7 @@ There's no release yet, and settings may still change.
 | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | Talks to Zigbee devices through a USB stick. | `home.zigbee2mqtt` |
 | [tuya2mqtt](src/tuya2mqtt) | Controls Tuya Wi-Fi lights, plugs, and switches locally, without the Tuya cloud. | `home.tuya2mqtt` |
 | [lutron2mqtt](src/lutron2mqtt) | Connects a Lutron Caséta hub. | `home.lutron2mqtt` |
-| [Automation runner](src/automation-runner) | Automations written in Python, one container per routine. | `home.automations` |
+| [Automation runner](src/automation-runner) | Automations written in Python. Each routine runs in its own container. | `home.automations` |
 | [Panel](src/panel) | A wall-mounted touch screen for lights and plugs, by room. | `home.panel` |
 | [Frigate](https://frigate.video) | Camera recording and object detection. | `home.frigate` |
 | [Jellyfin](https://jellyfin.org) | Movies, TV, and music. | `jellyfin` |
@@ -29,7 +29,7 @@ Everything is off until you turn it on. The device apps talk to each other over 
 
 Home runs on [Windsor](https://github.com/windsorcli/cli), a command-line tool that builds everything from a *blueprint*, a versioned package that Windsor downloads and fills in with your settings. Home's blueprint sits on top of [Core](https://github.com/windsorcli/core), which handles the infrastructure: networking, storage, certificates, DNS, and the MQTT broker.
 
-You don't clone this repo to use it. You create a repo for your settings and point Windsor at the Home blueprint. Windsor calls one set of settings a *context* and keeps each one in `contexts/<name>/`. Most of the time the only file you touch is `values.yaml`.
+You don't clone this repo to use it. You create a repo for your settings and point Windsor at the Home blueprint. Windsor calls a set of settings a *context* and keeps it in `contexts/<name>/`. Most of the time the only file you touch is `values.yaml`.
 
 ## Getting set up
 
@@ -105,7 +105,7 @@ windsor down --destroy
 
 On real hardware, it's the same config on machines running [Talos Linux](https://www.talos.dev). Create the context with `--platform metal`, add your machines and network to `values.yaml`, and run `windsor bootstrap`. After that, `windsor apply` deploys each change.
 
-Some apps need hardware, like a Zigbee stick for Zigbee2MQTT or an Intel GPU for Frigate. If you leave out a setting an app needs, Windsor tells you which one before it changes anything. [docs/install.md](docs/install.md) walks through the whole thing.
+Some apps need hardware, like a Zigbee stick for Zigbee2MQTT or an Intel GPU for Frigate. If you leave out a setting an app needs, Windsor tells you which setting is missing before it changes anything. [docs/install.md](docs/install.md) walks through the whole thing.
 
 ## Docs
 
@@ -116,7 +116,7 @@ Some apps need hardware, like a Zigbee stick for Zigbee2MQTT or an Intel GPU for
 - [Immich sign-in](docs/immich.md): Keycloak or another OIDC provider
 - [Where each app keeps its data](docs/data.md)
 - [MQTT bridge alerts](docs/mqtt-bridges.md)
-- [The home layer](docs/home-layer.md): why one app that isn't ready can hold up the others
+- [The home layer](docs/home-layer.md): why an app that isn't ready can hold up the others
 
 ## What's missing
 

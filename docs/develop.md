@@ -29,7 +29,7 @@ task lint
 task test
 ```
 
-`task lint` is yamllint. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. To run one part:
+`task lint` is yamllint. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. You can run each part separately:
 
 | Command | What it runs |
 | --- | --- |
