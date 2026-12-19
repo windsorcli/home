@@ -1,0 +1,276 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": {"type": "object"},
+    "routines": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {"$ref": "#/definitions/routine"}
+    },
+    "mqttUser": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": {"type": "boolean"}
+      }
+    },
+    "discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"}
+      }
+    },
+    "homeAssistantUser": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": {"type": "boolean"}
+      }
+    },
+    "homeAssistant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "to": {
+              "type": "array",
+              "items": {"type": "object", "minProperties": 1}
+            },
+            "port": {"type": "integer", "minimum": 1, "maximum": 65535}
+          }
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "secretName": {
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?)?$"
+        },
+        "latitude": {"type": ["string", "number"]},
+        "longitude": {"type": ["string", "number"]}
+      }
+    },
+    "http": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "policy": {"type": "string", "enum": ["cilium", "public"]}
+          }
+        }
+      }
+    },
+    "mqtt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "to": {
+              "type": "array",
+              "items": {"type": "object", "minProperties": 1}
+            },
+            "port": {"type": "integer", "minimum": 1, "maximum": 65535}
+          }
+        },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "ca": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "configMap": {
+                  "type": "string",
+                  "maxLength": 253,
+                  "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?)?$"
+                },
+                "key": {"type": "string", "pattern": "^[-._a-zA-Z0-9]+$"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "python": {"$ref": "#/definitions/image"}
+      }
+    },
+    "timeZone": {"type": "string", "minLength": 1},
+    "resources": {"type": "object"}
+  },
+  "definitions": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {"type": "string", "pattern": "^(.+@sha256:[0-9a-f]{64})?$"},
+        "repository": {"type": "string", "minLength": 1},
+        "digest": {"type": "string", "pattern": "^(sha256:[0-9a-f]{64})?$"}
+      }
+    },
+    "routine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$"},
+        "runtime": {"type": "string", "enum": ["python"]},
+        "connections": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mqtt": {"$ref": "#/definitions/mqtt"},
+            "home-assistant": {"$ref": "#/definitions/homeAssistant"},
+            "http": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {"$ref": "#/definitions/httpHost"}
+            },
+            "weather": {"type": "object", "additionalProperties": false}
+          }
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {"$ref": "#/definitions/cpu"},
+                "memory": {"$ref": "#/definitions/memory"}
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {"$ref": "#/definitions/cpu"},
+                "memory": {"$ref": "#/definitions/memory"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "cpu": {
+      "type": ["string", "number"],
+      "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)$",
+      "exclusiveMinimum": 0
+    },
+    "memory": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$",
+      "exclusiveMinimum": 0
+    },
+    "mqtt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subscribe": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {"$ref": "#/definitions/topicFilter"}
+        },
+        "publish": {
+          "type": "array",
+          "maxItems": 63,
+          "items": {"$ref": "#/definitions/topicFilter"}
+        },
+        "rotation": {"type": "string"},
+        "secretName": {
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+        }
+      }
+    },
+    "homeAssistant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "services": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {"type": "string", "maxLength": 128, "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$"}
+        },
+        "entities": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {"type": "string", "maxLength": 128, "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$"}
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,64}$",
+            "not": {"enum": ["state_changed", "call_service"]}
+          }
+        },
+        "rotation": {"type": "string"},
+        "secretName": {
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+        }
+      }
+    },
+    "httpHost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host"],
+      "properties": {
+        "host": {"anyOf": [{"const": "*"}, {"$ref": "#/definitions/hostName"}]},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "header": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "secretName"],
+          "properties": {
+            "name": {"type": "string", "maxLength": 128, "pattern": "^[-!#$%&'*+.^_`|~0-9A-Za-z]+$"},
+            "secretName": {
+              "type": "string",
+              "maxLength": 253,
+              "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+            },
+            "secretKey": {"type": "string", "maxLength": 253, "pattern": "^[-._a-zA-Z0-9]+$"}
+          }
+        }
+      }
+    },
+    "hostName": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$",
+      "not": {"pattern": "(^|\\.)local$"}
+    },
+    "topicFilter": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "not": {"pattern": "^(\\$|(\\+/)*#$)"}
+    }
+  }
+}

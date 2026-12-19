@@ -7,3 +7,4 @@ ignore: |
   image.yaml
   image-cleanup.yaml
   refresh-base-lock.yaml
+  charts/automation-runner/templates/

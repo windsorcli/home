@@ -1,0 +1,252 @@
+suite: NetworkPolicy
+templates:
+  - networkpolicy.yaml
+release:
+  namespace: automations
+values:
+  - ../ci/values.yaml
+tests:
+  - it: allows DNS and the broker for a routine with an mqtt connection
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: metadata.name
+          value: automation-pico-dimmer
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.ingress
+          value: []
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 192.0.2.10/32
+            ports:
+              - port: 1883
+                protocol: TCP
+
+  - it: allows the core broker when mqttUser.create is true
+    documentIndex: 0
+    values:
+      - ../ci/core-values.yaml
+    set:
+      mqtt.egress.to: []
+    asserts:
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: system-mqtt
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: mosquitto
+            ports:
+              - port: 1883
+                protocol: TCP
+
+  - it: prefers mqtt.egress over the core broker
+    documentIndex: 0
+    set:
+      mqttUser.create: true
+      mqtt.egress.port: 8885
+    asserts:
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 192.0.2.10/32
+            ports:
+              - port: 8885
+                protocol: TCP
+
+  - it: fails when an mqtt routine has no broker destination
+    set:
+      mqtt.egress.to: []
+    asserts:
+      - failedTemplate:
+          errorPattern: Set mqtt.egress.to
+
+  - it: needs no broker destination without an mqtt routine
+    set:
+      mqtt.egress.to: []
+      routines:
+        - name: nightly
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+
+  - it: allows only DNS for a routine with no connection
+    documentIndex: 1
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+
+  - it: allows the TLS port with TLS
+    documentIndex: 0
+    set:
+      mqtt.tls.enabled: true
+    asserts:
+      - equal:
+          path: spec.egress[1].ports[0].port
+          value: 8883
+
+  - it: allows the port that mqtt.egress.port names with TLS
+    documentIndex: 0
+    set:
+      mqtt.tls.enabled: true
+      mqtt.egress.port: 8885
+    asserts:
+      - equal:
+          path: spec.egress[1].ports[0].port
+          value: 8885
+
+  - it: allows Home Assistant on the configured port
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: metadata.name
+          value: automation-porch-light
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 192.0.2.20/32
+            ports:
+              - port: 8123
+                protocol: TCP
+
+  - it: allows the core Home Assistant when homeAssistantUser.create is true
+    documentIndex: 2
+    values:
+      - ../ci/core-values.yaml
+    set:
+      homeAssistant.egress.to: []
+    asserts:
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: home-assistant
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: home-assistant
+            ports:
+              - port: 8123
+                protocol: TCP
+
+  - it: fails with no Home Assistant peers and no claim
+    set:
+      homeAssistant.egress.to: []
+    asserts:
+      - failedTemplate:
+          errorPattern: homeAssistant.egress.to
+
+  - it: allows each public address on the ports of the routine with the public policy
+    documentIndex: 3
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+      - equal:
+          path: spec.egress[0].ports[0].port
+          value: 53
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except:
+                    - 10.0.0.0/8
+                    - 172.16.0.0/12
+                    - 192.168.0.0/16
+                    - 169.254.0.0/16
+                    - 100.64.0.0/10
+              - ipBlock:
+                  cidr: ::/0
+                  except:
+                    - fc00::/7
+                    - fe80::/10
+            ports:
+              - port: 8443
+                protocol: TCP
+              - port: 443
+                protocol: TCP
+
+  - it: lists port 443 one time for a named host and the "*" entry
+    set:
+      http.egress.policy: public
+      routines:
+        - name: notify
+          connections:
+            http:
+              - host: api.example.com
+              - host: "*"
+    asserts:
+      - equal:
+          path: spec.egress[1].ports
+          value:
+            - port: 443
+              protocol: TCP
+
+  - it: leaves DNS to the CiliumNetworkPolicy with the cilium policy
+    capabilities:
+      apiVersions:
+        - cilium.io/v2/CiliumNetworkPolicy
+    set:
+      http.egress.policy: cilium
+    documentIndex: 3
+    asserts:
+      - equal:
+          path: spec.egress
+          value: []
+
+  - it: keeps the other rules of an http routine with the cilium policy
+    capabilities:
+      apiVersions:
+        - cilium.io/v2/CiliumNetworkPolicy
+    set:
+      http.egress.policy: cilium
+      routines:
+        - name: notify
+          connections:
+            mqtt:
+              subscribe: ["sensors/#"]
+            http:
+              - host: api.example.com
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+      - equal:
+          path: spec.egress[0].ports[0].port
+          value: 1883
+
+  - it: keeps DNS for a routine with no http connection with the cilium policy
+    capabilities:
+      apiVersions:
+        - cilium.io/v2/CiliumNetworkPolicy
+    set:
+      http.egress.policy: cilium
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: spec.egress[0].ports[0].port
+          value: 53
