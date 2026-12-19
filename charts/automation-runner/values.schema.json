@@ -136,6 +136,16 @@
       "properties": {
         "name": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$"},
         "runtime": {"type": "string", "enum": ["python"]},
+        "secrets": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 253,
+            "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+          }
+        },
         "connections": {
           "type": "object",
           "additionalProperties": false,
