@@ -451,3 +451,60 @@ cases:
           enabled: true
           node_selector: {}
     expectError: true
+
+  - name: passes the default last-seen format and availability
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              zigbee2mqtt_last_seen: ISO_8601
+              zigbee2mqtt_availability: true
+
+  - name: passes a set last-seen format and availability
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+          last_seen: epoch
+          availability: false
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              zigbee2mqtt_last_seen: epoch
+              zigbee2mqtt_availability: false
+
+  - name: rejects a last-seen format outside the enum
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+          last_seen: iso
+    expectError: true

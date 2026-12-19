@@ -8,6 +8,17 @@ Before each start, an init container merges the two files into `configuration.ya
 
 After you change a file, run `windsor apply`. Windsor updates the ConfigMap and restarts Zigbee2MQTT, so the merge runs again.
 
+## Zigbee2MQTT global settings
+
+The Deployment sets the global settings that Home Assistant discovery needs as `ZIGBEE2MQTT_CONFIG_*` environment variables, which take precedence over `configuration.yaml`. It always sets `homeassistant.enabled` to `true`, so each device appears in Home Assistant. The channel, PAN ID and network key stay in `configuration.yaml` on the volume.
+
+| Value | Default | Effect |
+| --- | --- | --- |
+| `home.zigbee2mqtt.last_seen` | `ISO_8601` | Format of `last_seen` in each device state: `disable`, `ISO_8601`, `ISO_8601_local` or `epoch`. |
+| `home.zigbee2mqtt.availability` | `true` | Publishes the online or offline state of each device. |
+
+A context that patches these variables into the Deployment can remove the patch.
+
 ## Move the Zigbee2MQTT volume
 
 This applies to a cluster where `home_assistant.enabled` already runs Zigbee2MQTT in the `home-assistant` namespace. Zigbee2MQTT now runs in the `zigbee2mqtt` namespace, from its own key. The volume holds the Zigbee network key and the device database. If Zigbee2MQTT starts on an empty volume, it makes a new network, and you must pair each device again. Do steps 1 to 5 before you upgrade the blueprint.
