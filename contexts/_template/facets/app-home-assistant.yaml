@@ -75,6 +75,10 @@ flux:
         namespaces: [home-assistant]
         files:
           - "${home.config.path ?? 'home'}/home-assistant/packages/*.yaml"
+      home-assistant-dashboards:
+        namespaces: [home-assistant]
+        files:
+          - "${home.config.path ?? 'home'}/home-assistant/dashboards/*.yaml"
       home-assistant-files:
         namespaces: [home-assistant]
         files:
