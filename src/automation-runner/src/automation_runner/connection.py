@@ -217,7 +217,11 @@ class Connection:
         if wait <= 0:
             return True
         if wait <= _RATE_WAIT_SECONDS:
-            await asyncio.sleep(wait)
+            try:
+                await asyncio.sleep(wait)
+            except asyncio.CancelledError:
+                self.limiter.tokens += 1
+                raise
             return True
         self.limiter.tokens += 1
         logger.warning(

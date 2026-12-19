@@ -156,6 +156,25 @@ def test_a_wait_does_not_block_other_tasks(config: Config) -> None:
     assert asyncio.run(run()) == ["other", "published"]
 
 
+def test_a_cancelled_wait_gives_the_token_back(config: Config) -> None:
+    async def run() -> float:
+        assert config.mqtt
+        status = Status("hash", "1.2.3")
+        connection = Connection(config, config.mqtt, status, lambda _: None, lambda _: None)
+        connection.limiter = RateLimiter(rate=0.5, burst=1)
+        connection._client = FakeClient()  # type: ignore[assignment]
+        connection.connected.set()
+        await connection.publish("lights/a/set", "x", False)
+        task = asyncio.create_task(connection.publish("lights/a/set", "x", False))
+        await asyncio.sleep(0.01)
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        return connection.limiter.tokens
+
+    assert asyncio.run(run()) == pytest.approx(0, abs=0.1)
+
+
 def test_drops_and_reports_a_message_that_waits_too_long(
     config: Config, caplog: pytest.LogCaptureFixture
 ) -> None:
