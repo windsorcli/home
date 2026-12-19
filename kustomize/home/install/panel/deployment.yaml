@@ -26,7 +26,7 @@ spec:
       containers:
         - name: panel
           # artifact: type=image name=ghcr.io/windsorcli/panel
-          image: ghcr.io/windsorcli/panel:0.1.0@sha256:dafb414bacdaa0ad4371d50e15eaf069e4effb9d407e3f037ae87ad8c6005b14
+          image: ghcr.io/windsorcli/panel:0.1.0@sha256:6eeaf259b1fdf3f7a760d6d9a32be30a81145e31b31e98cf5044f8d7e58882f1
           args:
             - /etc/panel/config.yaml
           ports:
