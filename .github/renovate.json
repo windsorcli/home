@@ -120,6 +120,7 @@
       "matchPackageNames": [
         "ghcr.io/windsorcli/tuya2mqtt",
         "ghcr.io/windsorcli/lutron2mqtt",
+        "ghcr.io/windsorcli/home-harness",
         "ghcr.io/windsorcli/automation-runner-python"
       ],
       "enabled": false

@@ -7,9 +7,9 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from harness.tuya_protocol import FakeTuyaDevice
 
 from fakes.fake_device import FakeClientFactory
-from fakes.tuya_protocol import FakeTuyaDevice
 from tuya2mqtt.device_worker import (
     COMMAND_QUEUE_SIZE,
     Availability,

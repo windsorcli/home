@@ -6,9 +6,9 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from harness.tuya_protocol import FakeTuyaDevice
 from test_broker import BROKER, TOPICS, endpoint, fast, observer, pytestmark, retained, run
 
-from fakes.tuya_protocol import FakeTuyaDevice
 from tuya2mqtt.config import Config, HomeAssistantSettings
 from tuya2mqtt.device_worker import Backoff
 from tuya2mqtt.devices import DeviceSpec, TinyTuyaClient

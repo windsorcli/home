@@ -260,6 +260,32 @@ wheels = [
 ]
 
 [[package]]
+name = "harness"
+version = "0.0.0"
+source = { editable = "../harness" }
+dependencies = [
+    { name = "aiomqtt" },
+    { name = "cryptography" },
+    { name = "tinytuya" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aiomqtt" },
+    { name = "cryptography" },
+    { name = "tinytuya" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy" },
+    { name = "pip-audit" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "ruff" },
+]
+
+[[package]]
 name = "hypothesis"
 version = "6.170.28"
 source = { registry = "https://pypi.org/simple" }
@@ -739,6 +765,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "harness" },
     { name = "hypothesis" },
     { name = "mypy" },
     { name = "pip-audit" },
@@ -756,6 +783,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "harness", editable = "../harness" },
     { name = "hypothesis" },
     { name = "mypy" },
     { name = "pip-audit" },

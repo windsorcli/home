@@ -1,7 +1,7 @@
 """A fake Tuya Wi-Fi device that speaks the LAN protocol 3.2 to 3.5.
 
-`FakeTuyaDevice(device_id, key, version)` listens on 127.0.0.1 on a free
-port. Pass `port` to `TinyTuyaClient`. The fake answers DP queries,
+`FakeTuyaDevice(device_id, key, version)` listens on `host` (127.0.0.1) on
+`port` (a free port). Pass `port` to `TinyTuyaClient`. The fake answers DP queries,
 applies controls, answers heartbeats and `UPDATEDPS`, and sends `STATUS`
 on `push(dps)`. `drop()` closes all connections. While `online` is False,
 the fake closes each new connection at once. A client with the wrong key
@@ -69,6 +69,8 @@ class FakeTuyaDevice:
         strict_query: bool = False,
         max_sessions: int | None = None,
         silent: bool = False,
+        host: str = "127.0.0.1",
+        port: int = 0,
     ) -> None:
         if version not in ("3.2", "3.3", "3.4", "3.5"):
             raise ValueError("the fake supports 3.2, 3.3, 3.4, and 3.5")
@@ -91,7 +93,7 @@ class FakeTuyaDevice:
         self._lock = threading.Lock()
         self._sessions: list[_Session] = []
         self._stop = threading.Event()
-        self._listener = socket.create_server(("127.0.0.1", 0))
+        self._listener = socket.create_server((host, port))
         self._listener.settimeout(_POLL)
         self.port: int = self._listener.getsockname()[1]
         self._thread = threading.Thread(target=self._accept, name="fake-tuya", daemon=True)

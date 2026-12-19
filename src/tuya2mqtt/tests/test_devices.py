@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from harness.tuya_protocol import FakeTuyaDevice
 
-from fakes.tuya_protocol import FakeTuyaDevice
 from tuya2mqtt.devices import (
     MAX_FILE_BYTES,
     DeviceError,

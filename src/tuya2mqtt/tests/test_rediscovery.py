@@ -6,8 +6,8 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from harness.tuya_protocol import FakeTuyaDevice
 
-from fakes.tuya_protocol import FakeTuyaDevice
 from tuya2mqtt.devices import DeviceClient, DeviceSpec, TinyTuyaClient
 from tuya2mqtt.rediscovery import MAX_ADDRESSES, Rediscovery
 
