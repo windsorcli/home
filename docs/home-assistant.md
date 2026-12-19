@@ -73,6 +73,40 @@ These tokens and the driver have these risks:
 - The driver's ClusterRole grants `get`, `create` and `update` on Secrets in every namespace. Only the driver mounts a service account token in the Home Assistant pod.
 - The driver's admin user can do all that an admin can do. Its token is only in the memory of the Home Assistant pod.
 
+## Keep the volumes when the Kustomization changes
+
+The `home-assistant` and `zigbee2mqtt` claims and their Namespaces have the annotation `kustomize.toolkit.fluxcd.io/prune: disabled`. Flux never deletes an object with this annotation, even when it leaves the inventory of a Kustomization. The Namespaces need it too, because deleting a Namespace deletes the claims in it. The volumes have the reclaim policy `Delete`, so a deleted claim also deletes the Home Assistant state and the Zigbee2MQTT network key. The Mosquitto volume is in `core`, which MUST set the same annotation.
+
+### Upgrade a cluster that has `home-assistant-resources`
+
+An older blueprint put the claims in the Kustomization `home-assistant-resources`, and a live cluster moved them to `home-assistant-install`. The current home layer compiles to `home-install` and `home-resources`, so use the names that `kubectl get kustomization -n windsor-system` shows on your cluster. On a cluster that still has the old Kustomization, do these steps before `windsor upgrade`:
+
+1. Annotate each claim, so that the prune of the old Kustomization keeps it.
+
+   ```bash
+   kubectl -n home-assistant annotate pvc home-assistant kustomize.toolkit.fluxcd.io/prune=disabled
+   kubectl -n zigbee2mqtt annotate pvc zigbee2mqtt kustomize.toolkit.fluxcd.io/prune=disabled
+   ```
+
+   Annotate the Namespaces `home-assistant` and `zigbee2mqtt` the same way. If Mosquitto has a claim in your cluster, annotate it and its Namespace too.
+
+2. Run `windsor apply kustomize` and check that the Kustomization that owns the claims is Ready. It is `home-assistant-install` on a cluster with the old names, or `home-install` with the current layer. It takes over each object of the old inventory and keeps the same volumes. Check that the label `kustomize.toolkit.fluxcd.io/name` of each claim names that Kustomization, with `kubectl -n home-assistant get pvc home-assistant --show-labels`. `windsor apply kustomize` does not prune a Kustomization, so `home-assistant-resources` stays with `Ready=False`.
+
+3. Run `windsor upgrade`, or delete `home-assistant-resources` by hand. Check that each claim is still there and `Bound`.
+
+Move each context patch from `contexts/<name>/patches/home-assistant-resources/` to `contexts/<name>/patches/home-assistant-install/`. Flux ignores a patch in the old folder after the objects move.
+
+### Delete the data on purpose
+
+Set `home.homeassistant.enabled` to `false`, or remove the app from the context, and Flux prunes the workloads but not the annotated Namespaces and claims. The data stays. To delete it, run these commands after you apply the change:
+
+```bash
+kubectl delete namespace home-assistant
+kubectl delete namespace zigbee2mqtt
+```
+
+This deletes each object in the Namespaces, such as the Secrets and the recorder database, and you cannot recover the data. Delete only the claims instead with `kubectl -n <namespace> delete pvc <name>`. When you turn the app on again before you delete a claim, the new pod mounts the old data. These steps are not tested on a cluster.
+
 ## Home Assistant custom integrations
 
 To install a custom integration, add its GitHub repository and a release tag to `home.homeassistant.custom_components`:
