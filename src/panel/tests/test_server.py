@@ -13,8 +13,9 @@ class Capture:
     def __init__(self):
         self.messages = []
 
-    def put(self, messages):
+    def put(self, messages, coalesce=True):
         self.messages.extend(messages)
+        self.coalesce = coalesce
 
 
 @pytest.fixture
@@ -25,7 +26,7 @@ def running(state, tmp_path):
     (custom / "mine" / "index.html").write_text("<p>mine</p>")
     (custom / "mine" / ".secret").write_text("x")
     (tmp_path / "outside.txt").write_text("outside")
-    app = App(state, Capture(), dashboards.discover(str(custom)), "mine")
+    app = App(state, Capture(), dashboards.discover(str(custom)), "mine", ("clean",))
     server = serve(app, "127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield app, f"http://127.0.0.1:{server.server_address[1]}"
@@ -58,6 +59,7 @@ def test_info_lists_rooms_dashboards_and_air(running):
     assert info["active"] == "mine"
     assert {d["id"] for d in info["dashboards"]} == {"default", "mine"}
     assert len(info["air"]) == 6
+    assert info["actions"] == ["clean"]
 
 
 def test_root_goes_to_the_active_dashboard(running):
@@ -127,3 +129,18 @@ def test_events_start_with_the_state(running):
         assert response.headers["Referrer-Policy"] == "no-referrer"
         assert response.readline() == b"event: state\n"
         assert json.loads(response.readline()[len(b"data: ") :])["rooms"]
+
+
+def test_action_is_queued_without_coalescing(running):
+    app, base = running
+    body = json.dumps({"type": "action", "action": "clean", "room": "living_room"}).encode()
+    status, doc = post(base + "/api/command", body)
+    assert status == 202 and doc["queued"] == 1
+    assert app.outbox.messages == [("panel/action/clean", '{"room": "living_room"}')]
+    assert app.outbox.coalesce is False
+
+
+def test_unlisted_action_is_not_found(running):
+    _, base = running
+    body = json.dumps({"type": "action", "action": "dock", "room": "living_room"}).encode()
+    assert post(base + "/api/command", body)[0] == 404

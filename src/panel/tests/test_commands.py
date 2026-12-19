@@ -132,3 +132,33 @@ def test_outlet_errors(state, request_, status):
     with pytest.raises(commands.CommandError) as error:
         commands.plan(state, request_)
     assert error.value.status == status
+
+
+def test_action_publishes_the_room_to_a_fixed_topic(state):
+    messages = commands.plan(
+        state, {"type": "action", "action": "clean", "room": "living_room"}, ["clean"]
+    )
+    assert messages == [("panel/action/clean", '{"room": "living_room"}')]
+
+
+@pytest.mark.parametrize(
+    ("request_", "status"),
+    [
+        ({"type": "action", "action": "dock", "room": "living_room"}, 404),
+        ({"type": "action", "action": "clean#", "room": "living_room"}, 404),
+        ({"type": "action", "action": "clean", "room": "attic"}, 404),
+        ({"type": "action", "action": "clean"}, 400),
+        ({"type": "action", "room": "living_room"}, 400),
+        ({"type": "action", "action": ["clean"], "room": "living_room"}, 400),
+    ],
+)
+def test_action_must_be_allowed_and_name_a_room(state, request_, status):
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, request_, ["clean"])
+    assert error.value.status == status
+
+
+def test_no_action_is_allowed_by_default(state):
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, {"type": "action", "action": "clean", "room": "living_room"})
+    assert error.value.status == 404

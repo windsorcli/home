@@ -10,6 +10,7 @@ data:
       dir: /run/secrets/mqtt
     units: ${panel_units}
     dashboard: ${panel_dashboard}
+    actions: [${panel_actions}]
     air:
       device: ${panel_air_device}
     weather:

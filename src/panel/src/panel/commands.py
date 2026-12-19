@@ -5,6 +5,7 @@ cannot write to a topic that the registry does not list.
 """
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from panel.registry import Device
@@ -60,11 +61,17 @@ def _on(request: dict[str, Any]) -> bool:
     return request["on"]
 
 
-def plan(state: State, request: Any) -> list[Message]:
+def action_topic(name: str) -> str:
+    return f"panel/action/{name}"
+
+
+def plan(state: State, request: Any, actions: Sequence[str] = ()) -> list[Message]:
     """Return the messages for `request`, or raise CommandError.
 
-    Types: room (room, and on or brightness), device (device, and on or brightness) and
-    all_off, which switches off the lights and leaves strips and plugs as they are. A brightness also switches the bulb on.
+    Types: room (room, and on or brightness), device (device, and on or brightness),
+    all_off, which switches off the lights and leaves strips and plugs as they are, and
+    action (action, room), which sends the room to `panel/action/<action>` for an action
+    in `actions`. A brightness also switches the bulb on.
     """
     if not isinstance(request, dict):
         raise CommandError("the command must be a JSON object")
@@ -73,6 +80,15 @@ def plan(state: State, request: Any) -> list[Message]:
     if kind == "all_off":
         lights = [d for d in registry.devices.values() if d.kind == "light"]
         return [m for d in lights for m in _switch(state, d, False)]
+    if kind == "action":
+        name, wanted = request.get("action"), request.get("room")
+        if not isinstance(name, str) or not isinstance(wanted, str):
+            raise CommandError("action and room must be strings")
+        if name not in actions:
+            raise CommandError("unknown action", 404)
+        if not any(r.id == wanted for r in registry.rooms):
+            raise CommandError("unknown room", 404)
+        return [(action_topic(name), json.dumps({"room": wanted}))]
     if kind == "room":
         wanted = request.get("room")
         room = next((r for r in registry.rooms if r.id == wanted), None)
@@ -86,7 +102,7 @@ def plan(state: State, request: Any) -> list[Message]:
             raise CommandError("unknown device", 404)
         devices = [found]
     else:
-        raise CommandError("type must be room, device or all_off")
+        raise CommandError("type must be room, device, all_off or action")
     outlet = request.get("outlet")
     if outlet is not None:
         if kind != "device" or "brightness" in request or not isinstance(outlet, str):

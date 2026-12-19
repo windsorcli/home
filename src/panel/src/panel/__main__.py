@@ -23,7 +23,7 @@ def main(argv: list[str]) -> int:
     state = State(reg, cfg.units, cfg.air_device)
     link = Link(cfg.mqtt, state)
     outbox = Outbox(link.publish, cfg.publish_rate)
-    app = App(state, outbox, dashboards.discover(cfg.custom_dir), cfg.dashboard)
+    app = App(state, outbox, dashboards.discover(cfg.custom_dir), cfg.dashboard, cfg.actions)
     stop = threading.Event()
     outbox.start()
     link.start()

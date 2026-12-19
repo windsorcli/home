@@ -3,7 +3,7 @@
 import collections
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 
 MAX_QUEUED = 512
 
@@ -15,14 +15,15 @@ class OutboxFull(RuntimeError):
 class Outbox:
     """Sends queued messages at most `rate` a second from one thread.
 
-    A message for a topic that is already queued replaces the queued payload, so a slider
-    that sends many levels sends the last one.
+    A coalescing message for a topic that is already queued replaces the queued payload, so a
+    slider that sends many levels sends the last one. A message put with `coalesce=False` is
+    kept apart, and only an identical topic and payload that is still queued merges with it.
     """
 
     def __init__(self, send: Callable[[str, str], None], rate: float = 20.0) -> None:
         self._send = send
         self._interval = 1.0 / rate if rate > 0 else 0.0
-        self._queue: collections.OrderedDict[str, str] = collections.OrderedDict()
+        self._queue: collections.OrderedDict[Hashable, tuple[str, str]] = collections.OrderedDict()
         self._cond = threading.Condition()
         self._stop = False
         self._thread = threading.Thread(target=self._run, name="outbox", daemon=True)
@@ -35,13 +36,14 @@ class Outbox:
             self._stop = True
             self._cond.notify_all()
 
-    def put(self, messages: list[tuple[str, str]]) -> None:
+    def put(self, messages: list[tuple[str, str]], coalesce: bool = True) -> None:
+        keyed = [(t if coalesce else (t, p), t, p) for t, p in messages]
         with self._cond:
-            new = {t for t, _ in messages if t not in self._queue}
+            new = {k for k, _, _ in keyed if k not in self._queue}
             if len(self._queue) + len(new) > MAX_QUEUED:
                 raise OutboxFull("too many queued messages")
-            for topic, payload in messages:
-                self._queue[topic] = payload
+            for key, topic, payload in keyed:
+                self._queue[key] = (topic, payload)
             self._cond.notify()
 
     def _run(self) -> None:
@@ -51,6 +53,6 @@ class Outbox:
                     self._cond.wait()
                 if self._stop:
                     return
-                topic, payload = self._queue.popitem(last=False)
+                topic, payload = self._queue.popitem(last=False)[1]
             self._send(topic, payload)
             time.sleep(self._interval)
