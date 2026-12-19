@@ -1,0 +1,14 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: automation-runner
+  namespace: automations
+spec:
+  interval: 10m
+  url: https://github.com/windsorcli/home.git
+  ref:
+    branch: main
+  ignore: |
+    /*
+    !/kustomize/home/install/automations/chart

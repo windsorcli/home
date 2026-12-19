@@ -13,10 +13,18 @@ spec:
   upgrade:
     remediation:
       retries: 3
-  chartRef:
-    kind: OCIRepository
-    name: automation-runner
+  chart:
+    spec:
+      chart: kustomize/home/install/automations/chart
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: automation-runner
   values:
+    images:
+      python:
+        # artifact: type=image name=ghcr.io/windsorcli/automation-runner-python
+        image: ghcr.io/windsorcli/automation-runner-python:0.3.1@sha256:261d9ddbcee35110a6306e4315f173bed191c24be9fbf586465d4f922b7b9b5a
     mqttUser:
       create: true
     routines: ${automations_routines}
