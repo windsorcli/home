@@ -1501,6 +1501,27 @@ cases:
             substitutions:
               home_assistant_size: 5Gi
               home_assistant_database_size: 10Gi
+              home_assistant_failover_seconds: 30
+
+  - name: sets the failover time from failover_seconds
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+          failover_seconds: 60
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              home_assistant_failover_seconds: 60
 
   - name: rejects a size that is not a quantity
     values:

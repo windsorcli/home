@@ -20,6 +20,15 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: ${home_assistant_failover_seconds:=30}
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: ${home_assistant_failover_seconds:=30}
       initContainers:
         - name: config
           # artifact: type=image name=ghcr.io/home-assistant/home-assistant
