@@ -198,7 +198,9 @@ The limits of this path:
 - The files of a dashboard sit in one folder. A ConfigMap has no
   subdirectories.
 - The facet has four slots, so `dashboards` lists at most four names.
-- A change to a dashboard shows after Flux applies it and the panel restarts.
+- The panel reads the file list at start. A new or removed dashboard changes
+  the pod and starts a rollout. An edit to a file of a listed dashboard shows
+  after Kubernetes syncs the ConfigMap, with no restart.
 
 ## Develop
 
