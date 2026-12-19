@@ -117,8 +117,16 @@ class State:
             return {"on": on, "brightness": None}
         did = self.tuya_id(device)
         if device.kind == "strip":
-            states = [v for (i, k), v in self._tuya.items() if i == did and k.endswith("_switch")]
-            return {"on": any(s == "ON" for s in states) if states else None, "brightness": None}
+            outlets = {
+                k: v == "ON"
+                for (i, k), v in sorted(self._tuya.items())
+                if i == did and k.endswith("_switch")
+            }
+            return {
+                "on": any(outlets.values()) if outlets else None,
+                "brightness": None,
+                "outlets": outlets,
+            }
         switch = self._tuya.get((did, "light_switch"))
         level = _number(self._tuya.get((did, "light_brightness")))
         percent = None if level is None else max(1, min(100, round(level / LEVEL_PER_PERCENT)))

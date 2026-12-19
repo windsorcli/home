@@ -28,8 +28,14 @@ def _percent(value: Any) -> int:
     return round(value)
 
 
-def _switch(state: State, device: Device, on: bool) -> list[Message]:
+def _switch(state: State, device: Device, on: bool, outlet: str | None = None) -> list[Message]:
     word = "ON" if on else "OFF"
+    if outlet is not None:
+        if device.kind != "strip":
+            raise CommandError("only a power strip has outlets", 409)
+        if outlet not in state.tuya_switch_keys(device):
+            raise CommandError("unknown outlet", 404)
+        return [(f"tuya2mqtt/{state.tuya_id(device)}/{outlet}/set", word)]
     if device.bridge == "zigbee2mqtt":
         return [(f"zigbee2mqtt/{state.zigbee_name(device)}/set", json.dumps({"state": word}))]
     did = state.tuya_id(device)
@@ -81,6 +87,11 @@ def plan(state: State, request: Any) -> list[Message]:
         devices = [found]
     else:
         raise CommandError("type must be room, device or all_off")
+    outlet = request.get("outlet")
+    if outlet is not None:
+        if kind != "device" or "brightness" in request or not isinstance(outlet, str):
+            raise CommandError("outlet is a string that goes with a device and on")
+        return _switch(state, devices[0], _on(request), outlet)
     if "brightness" in request:
         percent = _percent(request["brightness"])
         messages = [m for d in devices for m in _brightness(state, d, percent)]

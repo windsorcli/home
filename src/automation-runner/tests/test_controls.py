@@ -290,6 +290,25 @@ def test_discovery_describes_one_device_with_all_components() -> None:
     assert parts["mode"]["availability_topic"] == f"{ID}/status"
 
 
+def test_a_primary_control_has_no_entity_category() -> None:
+    controls.number("level", min=0, max=10, default=1, primary=True)
+    controls.select("pick", options=["a", "b"], default="a", primary=True)
+    controls.switch("flag", default=False, primary=True)
+    controls.switch("plain", default=False, primary=False)
+    rig = Rig(discovery=True)
+    parts = rig.manager.discovery_payload({})["components"]
+    for name in ("level", "pick", "flag"):
+        assert "entity_category" not in parts[name]
+    assert parts["plain"]["entity_category"] == "config"
+    assert parts["enabled"]["entity_category"] == "config"
+
+
+def test_primary_must_be_a_boolean() -> None:
+    with pytest.raises(RegistrationError):
+        controls.switch("flag", default=False, primary="yes")  # type: ignore[arg-type]
+    assert triggers.current.controls == []
+
+
 def test_discovery_sends_nothing_when_it_is_off() -> None:
     rig = Rig()
     run(rig.manager.start())

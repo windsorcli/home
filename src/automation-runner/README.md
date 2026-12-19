@@ -298,11 +298,16 @@ async def apply(change):
 
 | Call | Effect |
 | --- | --- |
-| `controls.number(name, min=, max=, step=1, default=, unit=None)` | Declares a number from `min` to `max` in whole steps from `min`. |
-| `controls.select(name, options=, default=)` | Declares a choice of 1 to 64 different strings. |
-| `controls.switch(name, default=)` | Declares a boolean. |
+| `controls.number(name, min=, max=, step=1, default=, unit=None, primary=False)` | Declares a number from `min` to `max` in whole steps from `min`. |
+| `controls.select(name, options=, default=, primary=False)` | Declares a choice of 1 to 64 different strings. |
+| `controls.switch(name, default=, primary=False)` | Declares a boolean. |
 | `@controls.on_change(control)` | Calls the handler with a `ControlChange` that has `name`, `old` and `new`, after the value changes. |
 | `control.value` | The current value. It is the default until the runtime loads the stored value. |
+
+Home Assistant lists a control under the configuration section of the device.
+Pass `primary=True` to a declaration to make the control a primary entity, which
+Home Assistant shows with the controls of the device. The switch `enabled` is
+always a configuration entity.
 
 A name matches `[a-z0-9_]` and has 1 to 32 characters. A routine declares at
 most 16 controls, and the declaration runs when the file is imported. A

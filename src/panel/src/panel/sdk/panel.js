@@ -8,6 +8,7 @@
 //   panel.setRoomBrightness(roomId, 60);    // 1 to 100; also switches the bulbs on
 //   panel.setDevice(deviceId, false);
 //   panel.setDeviceBrightness(deviceId, 30);
+//   panel.setOutlet(stripId, "lantern_switch", true);  // one outlet of a power strip
 //   panel.allOff();
 //
 // The page holds no broker credentials. It can reach only /api/ of the origin that serves it.
@@ -70,6 +71,7 @@
       return this._command({ type: "room", room, brightness });
     }
     setDevice(device, on) { return this._command({ type: "device", device, on }); }
+    setOutlet(device, outlet, on) { return this._command({ type: "device", device, outlet, on }); }
     setDeviceBrightness(device, brightness) {
       return this._command({ type: "device", device, brightness });
     }
