@@ -26,16 +26,17 @@ jobs:
     timeout-minutes: 30
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      # A push never cancels a running review; the push then finds the summary it posts.
+      cancel-in-progress: ${{ github.event.action != 'synchronize' }}
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.action != 'synchronize' &&
       github.event.pull_request.user.type != 'Bot' &&
       !contains(github.event.pull_request.labels.*.name, 'dependencies') &&
       !github.event.pull_request.draft
     steps:
       # ready_for_review can fire seconds after a push, before the event payload
-      # carries the new head. Review the live head; a newer event reviews any later one.
+      # carries the new head. Review the live head. A push (synchronize) reviews only
+      # a PR whose body has no sticky summary yet; otherwise Resolve Threads handles it.
       - name: Resolve live head
         id: head
         env:
@@ -43,24 +44,30 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EVENT_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_ACTION: ${{ github.event.action }}
         run: |
-          LIVE_SHA=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq .head.sha)
+          gh api "repos/$GH_REPO/pulls/$PR_NUMBER" > /tmp/pr.json
+          LIVE_SHA=$(jq -r .head.sha /tmp/pr.json)
           echo "sha=$LIVE_SHA" >> "$GITHUB_OUTPUT"
-          if [ "$LIVE_SHA" = "$EVENT_SHA" ]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Event head $EVENT_SHA is stale; live head is $LIVE_SHA. Skipping review."
-            echo "current=false" >> "$GITHUB_OUTPUT"
+          if [ "$LIVE_SHA" != "$EVENT_SHA" ]; then
+            echo "Event head $EVENT_SHA is stale; reviewing live head $LIVE_SHA."
           fi
-      - if: steps.head.outputs.current == 'true'
+          if [ "$EVENT_ACTION" = "synchronize" ] &&
+             jq -e '(.body // "") | contains("<!-- claude-code-review:summary -->")' /tmp/pr.json > /dev/null; then
+            echo "PR already has a review summary; Resolve Threads handles this push."
+            echo "review=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "review=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.head.outputs.review == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.head.outputs.sha }}
           fetch-depth: 0
       - name: Fetch base ref
-        if: steps.head.outputs.current == 'true'
+        if: steps.head.outputs.review == 'true'
         run: git fetch --depth=1 origin ${{ github.base_ref }}
-      - if: steps.head.outputs.current == 'true'
+      - if: steps.head.outputs.review == 'true'
         uses: anthropics/claude-code-action@cfc3eb22bfed5c26ef66e3223c982af27e4524de # v1.0.231
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -135,7 +142,7 @@ jobs:
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Write"
             --disallowedTools WebSearch,WebFetch
       - name: Publish review
-        if: always() && steps.head.outputs.current == 'true'
+        if: always() && steps.head.outputs.review == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
