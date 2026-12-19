@@ -21,3 +21,4 @@ spec:
       - zigbee2mqtt/+/set
       - zigbee2mqtt/+/get
       - zigbee2mqtt/bridge/request/#
+    borrowers: []

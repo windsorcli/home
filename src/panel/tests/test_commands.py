@@ -1,0 +1,89 @@
+import pytest
+
+from panel import commands
+
+
+def test_room_off_reaches_each_device_through_its_bridge(state):
+    messages = commands.plan(state, {"type": "room", "room": "living_room", "on": False})
+    assert ("tuya2mqtt/id1/light_switch/set", "OFF") in messages
+    assert ("tuya2mqtt/id2/light_switch/set", "OFF") in messages
+    assert ("zigbee2mqtt/0xabc/set", '{"state": "OFF"}') in messages
+
+
+def test_brightness_scales_and_switches_on(state):
+    messages = commands.plan(
+        state, {"type": "device", "device": "tuya2mqtt/bulb-1", "brightness": 50}
+    )
+    assert messages == [
+        ("tuya2mqtt/id1/light_brightness/set", "500"),
+        ("tuya2mqtt/id1/light_switch/set", "ON"),
+    ]
+
+
+def test_strip_uses_outlets_it_has_published(state):
+    state.on_message("tuya2mqtt/id3/outlet_1_switch/state", b"ON")
+    messages = commands.plan(state, {"type": "room", "room": "laundry_room", "on": False})
+    assert messages == [("tuya2mqtt/id3/outlet_1_switch/set", "OFF")]
+
+
+def test_strip_without_known_outlets_is_a_conflict(state):
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, {"type": "room", "room": "laundry_room", "on": True})
+    assert error.value.status == 409
+
+
+def test_all_off_switches_lights_only(state):
+    topics = [t for t, _ in commands.plan(state, {"type": "all_off"})]
+    assert sorted(topics) == ["tuya2mqtt/id1/light_switch/set", "tuya2mqtt/id2/light_switch/set"]
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        None,
+        [],
+        {"type": "nope"},
+        {"type": "room", "room": "living_room"},
+        {"type": "room", "room": "living_room", "on": "yes"},
+        {"type": "device", "device": "tuya2mqtt/bulb-1", "brightness": 0},
+        {"type": "device", "device": "tuya2mqtt/bulb-1", "brightness": 101},
+        {"type": "device", "device": "tuya2mqtt/bulb-1", "brightness": True},
+    ],
+)
+def test_bad_requests_are_rejected(state, request_):
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, request_)
+    assert error.value.status == 400
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        {"type": "room", "room": "hallway", "on": True},
+        {"type": "device", "device": "tuya2mqtt/sensor-1", "on": True},
+        {"type": "device", "device": "tuya2mqtt/#", "on": True},
+        {"type": "device", "device": ["x"], "on": True},
+    ],
+)
+def test_targets_outside_the_registry_are_not_found(state, request_):
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, request_)
+    assert error.value.status == 404
+
+
+def test_brightness_on_plug_is_a_conflict(state):
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, {"type": "device", "device": "zigbee2mqtt/0xabc", "brightness": 40})
+    assert error.value.status == 409
+
+
+def test_every_planned_topic_is_a_set_topic_of_a_bridge(state):
+    requests = [
+        {"type": "all_off"},
+        {"type": "room", "room": "living_room", "on": True},
+        {"type": "room", "room": "living_room", "brightness": 30},
+    ]
+    for request in requests:
+        for topic, _ in commands.plan(state, request):
+            assert topic.endswith("/set")
+            assert topic.split("/")[0] in ("tuya2mqtt", "zigbee2mqtt")

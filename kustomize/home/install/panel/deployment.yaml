@@ -1,0 +1,125 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: panel
+  namespace: panel
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: panel
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: panel
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: panel
+          # artifact: type=image name=ghcr.io/windsorcli/panel
+          image: ghcr.io/windsorcli/panel:0.1.0@sha256:7bf3202a26202c70a0282f8d8917f63093b399b465fc6cf36a5baeac1e59a6d9
+          args:
+            - /etc/panel/config.yaml
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 3
+            failureThreshold: 20
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          volumeMounts:
+            - name: config
+              mountPath: /etc/panel/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: rooms
+              mountPath: /etc/panel/rooms
+              readOnly: true
+            - name: devices
+              mountPath: /etc/panel/devices
+              readOnly: true
+            - name: location
+              mountPath: /etc/panel/location
+              readOnly: true
+            - name: dashboard-1
+              mountPath: /etc/panel/dashboards/${panel_dashboard_1}
+              readOnly: true
+            - name: dashboard-2
+              mountPath: /etc/panel/dashboards/${panel_dashboard_2}
+              readOnly: true
+            - name: dashboard-3
+              mountPath: /etc/panel/dashboards/${panel_dashboard_3}
+              readOnly: true
+            - name: dashboard-4
+              mountPath: /etc/panel/dashboards/${panel_dashboard_4}
+              readOnly: true
+            - name: mqtt
+              mountPath: /run/secrets/mqtt
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: panel-config
+        - name: rooms
+          configMap:
+            name: home-rooms
+        - name: devices
+          configMap:
+            name: panel-devices
+            optional: true
+        - name: location
+          secret:
+            secretName: panel-location
+            optional: true
+        - name: dashboard-1
+          configMap:
+            name: panel-dashboard-1
+            optional: true
+        - name: dashboard-2
+          configMap:
+            name: panel-dashboard-2
+            optional: true
+        - name: dashboard-3
+          configMap:
+            name: panel-dashboard-3
+            optional: true
+        - name: dashboard-4
+          configMap:
+            name: panel-dashboard-4
+            optional: true
+        - name: mqtt
+          secret:
+            secretName: mqtt-user-panel

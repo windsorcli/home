@@ -1,0 +1,246 @@
+# Panel
+
+The panel is a small web service for a wall-mounted touch screen. It reads
+device state from MQTT, serves a page that shows rooms and air quality, and
+switches lights and plugs. It needs no login and holds the only MQTT
+credentials in the pod, so the browser never sees them.
+
+It replaces the Home Assistant dashboard on the kiosk. Home Assistant stays
+the place to configure devices and write automations.
+
+## Components
+
+The panel runs as one Deployment in the `panel` namespace. A Python process
+(`python3 -m panel`) does four jobs:
+
+- It connects to the broker as the MQTT user `panel-panel` and keeps the
+  device state in memory.
+- It serves the dashboard files and a small HTTP API.
+- It publishes the commands that the page posts, after it checks them
+  against `rooms.yaml`.
+- It polls Open-Meteo for the weather when `home.panel.weather.enabled` is
+  true.
+
+The only dependencies are `paho-mqtt` and `pyyaml`. The HTTP server is the
+standard library.
+
+## Enable it
+
+Set the keys below `home.panel` in the context values. The facet is
+`app-panel`.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | Run the panel. Needs `mqtt.enabled` and `home.tuya2mqtt` or `home.zigbee2mqtt`. |
+| `client_namespace` | `kiosk` | The namespace whose pods may reach the panel. |
+| `dashboard` | `default` | The dashboard that `/` opens: `default`, or a name in `dashboards`. |
+| `dashboards` | none | The names of your dashboards, at most four. Each is the folder `dashboard/<name>/`. |
+| `units` | `imperial` | `imperial` or `metric`, for temperature. |
+| `air_device` | none | The tuya2mqtt device key of the air sensor, such as `tuya2mqtt/sensor-6a99f5`. Unset hides the air tiles. |
+| `weather.enabled` | `false` | Show the current weather. Needs a location. |
+| `weather.location` | `home.automations.location` | Latitude and longitude. Set both. |
+
+The image reference in `kustomize/home/install/panel/deployment.yaml` MUST
+match `VERSION`. Run `task image -- panel` from a clean checkout to set the
+tag and digest. The image workflow publishes and signs the image when the
+change merges to `main`.
+
+## Rooms and devices
+
+The panel reads `rooms.yaml` from the user's project, the file that the Home
+Assistant facet already uses. The facet copies it into the `home-rooms`
+ConfigMap of the panel namespace.
+
+- `areas` gives the rooms: id, name, and icon.
+- `devices` maps a device key to a room and a label. The key is
+  `tuya2mqtt/<name>` or `zigbee2mqtt/<ieee address>`.
+- The label `light`, `strip`, or `plug` sets the kind. A device with another
+  label or another bridge is ignored.
+
+tuya2mqtt topics use the device ID, not the name. The facet writes the map of
+names to IDs from `home.tuya2mqtt.devices` into the `panel-devices`
+ConfigMap. The map holds no local key.
+
+The panel builds its rooms and devices once at start. Restart it after a
+change to `rooms.yaml`.
+
+## MQTT access
+
+The facet creates an `MQTTUser` named `panel` with these filters, and no
+others:
+
+| Direction | Filters |
+| --- | --- |
+| Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/+`, `zigbee2mqtt/bridge/devices` |
+| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/+/set` |
+
+The panel borrows these filters from the tuya2mqtt and zigbee2mqtt bridges.
+The facet adds the `panel` namespace to `exports.borrowers` of each bridge
+user through the `tuya2mqtt/panel` and `zigbee2mqtt/panel` components. The
+broker listeners do not change.
+
+The panel cannot publish to a `get` topic, a bridge request topic, or the
+Home Assistant discovery root. A compromised page or a compromised panel
+process can switch lights and plugs and do nothing else on the broker.
+
+## Network access
+
+The panel has a ClusterIP Service on port 80 and no gateway route. A
+NetworkPolicy allows ingress on port 8080 only from the namespace in
+`home.panel.client_namespace`. The kiosk pod opens
+`http://panel.panel.svc.cluster.local`.
+
+Egress is DNS and the broker on port 1883. The `panel/weather` component adds
+port 443 to public addresses when the weather is on.
+
+The page has no login because the network is the control. Anything in the
+client namespace can switch lights. Do not put an untrusted workload in that
+namespace.
+
+## HTTP API
+
+| Route | Method | Result |
+| --- | --- | --- |
+| `/healthz` | GET | `ok` |
+| `/api/info` | GET | Rooms, devices, air specs, units, and the active dashboard |
+| `/api/state` | GET | The current state as JSON |
+| `/api/events` | GET | The same state as server-sent events. Each event is a full snapshot. |
+| `/api/command` | POST | Run a command |
+| `/sdk/panel.js` | GET | The browser client |
+| `/d/<name>/...` | GET | The files of a dashboard |
+
+A command is a JSON object of at most 4096 bytes with the content type
+`application/json`:
+
+```json
+{"type": "room", "room": "kitchen", "on": true}
+{"type": "room", "room": "kitchen", "brightness": 40}
+{"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "on": false}
+{"type": "all_off"}
+```
+
+`brightness` is 1 to 100 and also switches a bulb on. `all_off` switches off
+every light and leaves strips and plugs as they are. The panel answers 400
+for a malformed command, 404 for an unknown room or device, and 409 when the
+target cannot take the command, such as a brightness for a plug.
+
+Commands go through a paced queue that coalesces by topic, so dragging a
+slider sends only the latest value. Responses carry a Content-Security-Policy
+with `connect-src 'self'`, so a dashboard can reach only this API.
+
+## Air quality
+
+The panel subscribes to the state topics of `air_device` and sends these
+values in the `air` object: CO2, PM2.5, VOC, CO, temperature, and humidity.
+Temperature converts to °F for `imperial`. A value that the sensor has not
+sent is `null`. The set of keys that tuya2mqtt publishes depends on the
+sensor model, so confirm the names against a live device after the first
+apply.
+
+## Dashboards
+
+A dashboard is a directory of static files with a `dashboard.yaml`:
+
+```yaml
+name: Home
+entry: index.html
+```
+
+The panel serves each dashboard at `/d/<name>/`. `/` redirects to the
+dashboard in `home.panel.dashboard`. The built-in `default` dashboard has the
+same layout as the Home Assistant kiosk: a clock, the weather, an All lights
+off button, a grid of room tiles with a toggle and a slider, and the air
+tiles.
+
+A dashboard loads the browser client and connects:
+
+```html
+<script src="/sdk/panel.js"></script>
+<script>
+  const panel = new Panel();
+  panel.on("ready", (info) => { /* info.rooms, info.devices, info.air, info.units */ });
+  panel.on("state", (state) => { /* state.rooms, state.devices, state.air, state.weather */ });
+  panel.on("connection", (up) => { /* true while the feed is open */ });
+  panel.setRoom("kitchen", true);
+  panel.setRoomBrightness("kitchen", 40);
+  panel.setDevice("tuya2mqtt/bulb-6e7cfa", false);
+  panel.allOff();
+</script>
+```
+
+A dashboard MUST NOT load a script, style, or font from another origin, and
+cannot: the policy blocks it. A dashboard cannot reach the broker, so it
+cannot exceed the ACL above. The panel refuses a dotfile, the manifest, and a
+path that leaves the dashboard directory.
+
+### Add your own
+
+Put each project in its own folder, `dashboard/<name>/`, next to `rooms.yaml`
+in the user's project. Each folder has a `dashboard.yaml` at its top. List the
+names in `home.panel.dashboards`, and set `home.panel.dashboard` to the one
+that `/` opens:
+
+```yaml
+home:
+  panel:
+    dashboards: [kitchen, hallway]
+    dashboard: kitchen
+```
+
+The facet copies each folder into its own ConfigMap, and the panel serves it
+at `/d/<name>/`. A name has 1 to 40 characters from `a-z`, `0-9`, `_` and `-`,
+and cannot be `default`.
+
+The limits of this path:
+
+- A ConfigMap holds at most 1 MiB, so keep each dashboard to text and small
+  assets.
+- The files of a dashboard sit in one folder. A ConfigMap has no
+  subdirectories.
+- The facet has four slots, so `dashboards` lists at most four names.
+- The panel reads the file list at start. A new or removed dashboard changes
+  the pod and starts a rollout. An edit to a file of a listed dashboard shows
+  after Kubernetes syncs the ConfigMap, with no restart.
+
+## Network
+
+The base policy lets the panel reach only DNS and the MQTT broker on port
+1883. Ingress comes only from `client_namespace`.
+
+When `home.panel.weather.enabled` is true, the facet adds one more rule. It
+allows TCP port 443 to any public address, and keeps `10.0.0.0/8`,
+`172.16.0.0/12` and `192.168.0.0/16` blocked. A Kubernetes NetworkPolicy
+cannot name a host, so the rule is wider than the one Open-Meteo call it
+serves. Leave weather off if that is too broad for your network.
+
+## High availability
+
+When the project sets `topology: ha`, the facet adds the `panel/ha` component.
+The Deployment runs two replicas on a rolling update that never drops below
+two pods, spreads them across nodes, and gets a PodDisruptionBudget with
+`minAvailable: 1`. There is no replica setting.
+
+Each pod connects to the broker with its own client ID, `panel-<pod name>`.
+Each pod keeps its own copy of the state. A new pod shows no Zigbee state
+until the bridge sends a retained message or a device reports. A page on a pod
+that stops reconnects to the other pod and gets a new snapshot.
+
+## Develop
+
+Run the tests and lint from this directory:
+
+```bash
+uv run pytest -q
+uv run ruff check .
+```
+
+`task test:panel` from the repository root runs the same commands. Start the
+panel against a local broker with `uv run python -m panel <config.yaml>`.
+
+## Not yet covered
+
+- The screen has no sleep or wake-on-touch. That is a kiosk setting.
+- Rooms with an id that differs from the Home Assistant area, such as
+  `willy_s_room` and `willys_room`, show under the id in `rooms.yaml`.
+- Zigbee devices show no state until the bridge publishes a retained message
+  or the device reports.

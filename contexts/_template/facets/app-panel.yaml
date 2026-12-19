@@ -1,0 +1,111 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: app-panel
+  description: Touch panel service with a web page over MQTT, for a kiosk (opt-in)
+
+when: home.panel.enabled == true
+
+requires:
+  - when: mqtt.enabled != true
+    message: home.panel.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home.panel.enabled to false.
+  - when: "(home.tuya2mqtt.enabled ?? false) != true && (home.zigbee2mqtt.enabled ?? false) != true"
+    message: home.panel.enabled is true, but neither tuya2mqtt nor zigbee2mqtt is enabled. The panel has no device to show. Enable one of them, or set home.panel.enabled to false.
+  - when: "(home.panel.weather.enabled ?? false) == true && (home.panel.weather.location.latitude ?? home.automations.location.latitude ?? '') == ''"
+    message: home.panel.weather.enabled is true, but there is no location. Set home.panel.weather.location, or home.automations.location.
+  - when: "((home.panel.weather.location.latitude ?? home.automations.location.latitude ?? '') == '') != ((home.panel.weather.location.longitude ?? home.automations.location.longitude ?? '') == '')"
+    message: The location of the panel has only one of latitude and longitude. Set both.
+
+  - when: "(home.panel.dashboard ?? 'default') != 'default' && !((home.panel.dashboard ?? 'default') in (home.panel.dashboards ?? []))"
+    message: home.panel.dashboard names a dashboard that home.panel.dashboards does not list. Add it to home.panel.dashboards, or set home.panel.dashboard to default.
+
+# Config
+# =============================================================================
+config:
+  # The location of the panel, else that of the automations.
+  - name: panel_latitude
+    value: "${home.panel.weather.location.latitude ?? home.automations.location.latitude ?? ''}"
+  - name: panel_longitude
+    value: "${home.panel.weather.location.longitude ?? home.automations.location.longitude ?? ''}"
+
+# Flux
+# =============================================================================
+flux:
+  - name: home
+    path: home
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - panel
+        - "${(home.panel.weather.enabled ?? false) == true ? 'panel/weather' : ''}"
+        - "${(topology ?? 'single-node') == 'ha' ? 'panel/ha' : ''}"
+      timeout: 10m
+      interval: 5m
+      substitutions:
+        panel_client_namespace: ${home.panel.client_namespace ?? 'kiosk'}
+        panel_dashboard: ${home.panel.dashboard ?? 'default'}
+        panel_dashboard_1: "${len(home.panel.dashboards ?? []) > 0 ? home.panel.dashboards[0] : 'unused-1'}"
+        panel_dashboard_2: "${len(home.panel.dashboards ?? []) > 1 ? home.panel.dashboards[1] : 'unused-2'}"
+        panel_dashboard_3: "${len(home.panel.dashboards ?? []) > 2 ? home.panel.dashboards[2] : 'unused-3'}"
+        panel_dashboard_4: "${len(home.panel.dashboards ?? []) > 3 ? home.panel.dashboards[3] : 'unused-4'}"
+        panel_units: ${home.panel.units ?? 'imperial'}
+        panel_air_device: "${home.panel.air_device ?? ''}"
+        panel_weather_enabled: "${(home.panel.weather.enabled ?? false) == true}"
+
+  # Rooms and device names, from rooms.yaml in the user's project.
+  - name: home
+    configMaps:
+      home-rooms:
+        namespaces: [panel]
+        files:
+          - "${home.config.path ?? 'home'}/rooms.yaml"
+
+  # The tuya2mqtt device IDs by name. It holds no local key.
+  - name: home
+    configMaps:
+      panel-devices:
+        namespaces: [panel]
+        data:
+          devices.json: "${toJSON(fromPairs(map(home.tuya2mqtt.devices ?? [], [#.name, #.id])))}"
+
+  # The location, for the weather.
+  - name: home
+    when: "(home.panel.weather.enabled ?? false) == true"
+    secrets:
+      panel-location:
+        namespaces: [panel]
+        data:
+          latitude: ${panel_latitude}
+          longitude: ${panel_longitude}
+
+  # One ConfigMap for each dashboard in home.panel.dashboards, from dashboard/<name>/ in the
+  # user's project. A ConfigMap has no subdirectories, so each dashboard takes one of four slots.
+  - name: home
+    when: "len(home.panel.dashboards ?? []) > 0"
+    configMaps:
+      panel-dashboard-1:
+        namespaces: [panel]
+        files:
+          - "${home.config.path ?? 'home'}/dashboard/${home.panel.dashboards[0]}/*"
+  - name: home
+    when: "len(home.panel.dashboards ?? []) > 1"
+    configMaps:
+      panel-dashboard-2:
+        namespaces: [panel]
+        files:
+          - "${home.config.path ?? 'home'}/dashboard/${home.panel.dashboards[1]}/*"
+  - name: home
+    when: "len(home.panel.dashboards ?? []) > 2"
+    configMaps:
+      panel-dashboard-3:
+        namespaces: [panel]
+        files:
+          - "${home.config.path ?? 'home'}/dashboard/${home.panel.dashboards[2]}/*"
+  - name: home
+    when: "len(home.panel.dashboards ?? []) > 3"
+    configMaps:
+      panel-dashboard-4:
+        namespaces: [panel]
+        files:
+          - "${home.config.path ?? 'home'}/dashboard/${home.panel.dashboards[3]}/*"

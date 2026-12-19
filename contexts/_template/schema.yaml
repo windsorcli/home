@@ -229,6 +229,66 @@ properties:
             description: The three pairing files. They go to the lutron2mqtt-pairing Secret.
         additionalProperties: false
 
+      panel:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Run the touch panel service. It serves a web page that shows rooms and air quality and switches lights and plugs over MQTT, with no login. Needs mqtt.enabled and tuya2mqtt or zigbee2mqtt.
+          client_namespace:
+            type: string
+            default: kiosk
+            pattern: ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$
+            description: Namespace whose pods may open the panel. The panel has a ClusterIP Service and no gateway route, so only this namespace reaches it.
+          dashboard:
+            type: string
+            pattern: ^[a-z0-9][a-z0-9_-]{0,39}$
+            default: default
+            description: Dashboard that the root page opens. default is the built-in one. Any other name MUST be in dashboards.
+          dashboards:
+            type: array
+            maxItems: 4
+            uniqueItems: true
+            items:
+              type: string
+              pattern: ^[a-z0-9][a-z0-9_-]{0,39}$
+              not:
+                const: default
+            description: Names of your dashboards, at most four. Each one is the folder dashboard/<name>/ next to rooms.yaml, with a dashboard.yaml and static files. The panel serves it at /d/<name>/.
+          units:
+            type: string
+            enum:
+              - imperial
+              - metric
+            default: imperial
+            description: Units of temperature on the panel.
+          air_device:
+            type: string
+            pattern: ^tuya2mqtt/[A-Za-z0-9_.-]+$
+            description: The tuya2mqtt device of the air quality sensor, as in rooms.yaml, such as tuya2mqtt/sensor-6a99f5. Unset hides the air tiles.
+          weather:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+                default: false
+                description: Show the current weather from Open-Meteo. The panel then has egress to any public address on port 443, not only Open-Meteo. Private ranges stay blocked. Needs a location here or in home.automations.location.
+              location:
+                type: object
+                properties:
+                  latitude:
+                    type: string
+                    sensitive: true
+                    description: Latitude of the home in degrees, such as ${secret("home", "location", "latitude")}. Unset uses home.automations.location.
+                  longitude:
+                    type: string
+                    sensitive: true
+                    description: Longitude of the home in degrees. Set it with latitude.
+                additionalProperties: false
+            additionalProperties: false
+        additionalProperties: false
+
       automations:
         type: object
         properties:

@@ -1,0 +1,14 @@
+---
+# ClusterIP only. The panel has no route through the gateway.
+apiVersion: v1
+kind: Service
+metadata:
+  name: panel
+  namespace: panel
+spec:
+  selector:
+    app.kubernetes.io/name: panel
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -6,10 +6,10 @@ patches:
       name: tuya2mqtt
     patch: |-
       - op: add
-        path: /spec/exports/borrowers
+        path: /spec/exports/borrowers/-
         value:
-          - namespace: automations
-            subscribe:
-              - tuya2mqtt/#
-            publish:
-              - tuya2mqtt/+/+/set
+          namespace: automations
+          subscribe:
+            - tuya2mqtt/#
+          publish:
+            - tuya2mqtt/+/+/set
