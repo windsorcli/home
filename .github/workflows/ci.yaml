@@ -2,13 +2,14 @@
 # CI workflow
 # =============================================================================
 # Runs on push-to-main, tagged releases, PRs against main, and manual dispatch.
-# Draft PRs skip every job except the image jobs until marked ready.
+# Draft PRs skip every job except the image and chart jobs until marked ready.
 #   code-checks: yamllint and shellcheck
 #   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
-#   changes:     lists the src/<dir> images that the change affects
+#   changes:     lists the src/<dir> images and the charts/<chart> charts that the change affects
 #   image:       builds, scans, and pushes each listed image (image.yaml)
-#   Images:      waits for the image jobs and checks each image's pins; the required check
+#   chart:       tests, packages, pushes, and signs each listed chart (chart.yaml)
+#   Images:      waits for the image and chart jobs and checks their pins; the required check
 #   integration: brings up the local context and runs task harness:check; runs on
 #                same-repo PRs that change src, kustomize, or contexts, and on pushes to main
 #   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
@@ -123,6 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       images: ${{ steps.images.outputs.images }}
+      charts: ${{ steps.charts.outputs.charts }}
       integration: ${{ steps.integration.outputs.integration }}
     steps:
       - name: Checkout code
@@ -152,6 +154,28 @@ jobs:
           esac
           echo "images=${images}" >> "$GITHUB_OUTPUT"
 
+      # A tag push packages no chart; workflow_dispatch packages every chart.
+      - name: List the changed charts
+        id: charts
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          case "$EVENT" in
+            workflow_dispatch) charts=$(scripts/changed-charts.sh --all) ;;
+            pull_request) charts=$(scripts/changed-charts.sh "$BASE" HEAD) ;;
+            push)
+              if [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+                charts='[]'
+              elif git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+                charts=$(scripts/changed-charts.sh "$BASE" HEAD)
+              else
+                charts=$(scripts/changed-charts.sh --all)
+              fi ;;
+            *) charts='[]' ;;
+          esac
+          echo "charts=${charts}" >> "$GITHUB_OUTPUT"
+
       # The integration job runs when a change reaches what the local context deploys.
       - name: Check for integration changes
         id: integration
@@ -159,7 +183,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: |
-          if [ "$EVENT" = pull_request ] && git diff --quiet "$BASE" HEAD -- src kustomize contexts windsor.yaml; then
+          if [ "$EVENT" = pull_request ] && git diff --quiet "$BASE" HEAD -- src charts kustomize contexts windsor.yaml; then
             echo "integration=false" >> "$GITHUB_OUTPUT"
           else
             echo "integration=true" >> "$GITHUB_OUTPUT"
@@ -182,9 +206,26 @@ jobs:
     with:
       dir: ${{ matrix.dir }}
 
+  chart:
+    name: Chart ${{ matrix.chart }}
+    needs: changes
+    if: needs.changes.outputs.charts != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        chart: ${{ fromJSON(needs.changes.outputs.charts) }}
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/chart.yaml
+    with:
+      chart: ${{ matrix.chart }}
+
   images:
     name: Images
-    needs: [changes, image]
+    needs: [changes, image, chart]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
@@ -198,11 +239,16 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           IMAGE: ${{ needs.image.result }}
+          CHART: ${{ needs.chart.result }}
         run: |
           [ "$CHANGES" = success ] || { echo "The changes job ${CHANGES}." >&2; exit 1; }
           case "$IMAGE" in
             success|skipped) ;;
             *) echo "The image jobs ${IMAGE}." >&2; exit 1 ;;
+          esac
+          case "$CHART" in
+            success|skipped) ;;
+            *) echo "The chart jobs ${CHART}." >&2; exit 1 ;;
           esac
 
       # Every image keeps one pinned tag and digest in each reference, changed or not.
@@ -210,6 +256,13 @@ jobs:
         run: |
           for dir in $(scripts/changed-images.sh --all | jq -r '.[]'); do
             scripts/image.sh "$dir" --check
+          done
+
+      # Every chart keeps one version, one tag, and one digest in each pin, changed or not.
+      - name: Check the chart pins
+        run: |
+          for chart in $(scripts/changed-charts.sh --all | jq -r '.[]'); do
+            scripts/chart.sh "$chart" --check
           done
 
       - name: Login to GitHub Container Registry
@@ -226,6 +279,10 @@ jobs:
         run: |
           for dir in $(scripts/changed-images.sh --all | jq -r '.[]'); do
             ref="$(scripts/image.sh "$dir" --image)@$(scripts/image.sh "$dir" --digest)"
+            skopeo inspect --raw "docker://${ref}" > /dev/null || { echo "::error::${ref} is not in the registry." >&2; exit 1; }
+          done
+          for chart in $(scripts/changed-charts.sh --all | jq -r '.[]'); do
+            ref="$(scripts/chart.sh "$chart" --image)@$(scripts/chart.sh "$chart" --digest)"
             skopeo inspect --raw "docker://${ref}" > /dev/null || { echo "::error::${ref} is not in the registry." >&2; exit 1; }
           done
 

@@ -126,6 +126,13 @@
       "enabled": false
     },
     {
+      "description": "scripts/chart.sh owns the pin of each chart built from charts/; Renovate leaves it alone",
+      "matchPackageNames": [
+        "ghcr.io/windsorcli/home/charts/automation-runner"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Base images and lock files in src/ update together once a week and need a manual merge",
       "matchFileNames": [
         "src/**"

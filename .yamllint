@@ -5,6 +5,7 @@ ignore: |
   release-drafter.yml
   release-drafter-*.yml
   image.yaml
+  chart.yaml
   image-cleanup.yaml
   refresh-base-lock.yaml
   charts/automation-runner/templates/
