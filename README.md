@@ -164,7 +164,7 @@ Some apps need hardware or more settings. When a setting is missing, Windsor sto
 Set up:
 
 - [Install Home on your own machines](docs/install.md): machines, network, and the settings of each app.
-- [Home Assistant](docs/home-assistant.md): the database, access for other apps, custom integrations, config files, secrets, and rooms.
+- [Home Assistant](docs/home-assistant.md): the database, the failover after a node failure, access for other apps, custom integrations, config files, secrets, and rooms.
 - [Zigbee2MQTT](docs/zigbee2mqtt.md): device and group names in Git.
 - [Automations](docs/automations.md): write routines and give them access to MQTT, Home Assistant, and the web.
 - [Immich sign-in](docs/immich.md): sign in with Keycloak or another OIDC provider.

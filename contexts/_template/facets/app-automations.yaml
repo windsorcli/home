@@ -23,6 +23,8 @@ requires:
     message: A routine in home.automations.routines has a weather connection, but home.automations.location is not set. Set home.automations.location.latitude and home.automations.location.longitude.
   - when: "((home.automations.location.latitude ?? '') == '') != ((home.automations.location.longitude ?? '') == '')"
     message: home.automations.location has only one of latitude and longitude. Set both.
+  - when: "any(home.automations.routines ?? [], any(#.secrets ?? [], hasPrefix(#, 'mqtt-user-') || hasPrefix(#, 'home-assistant-user-') || hasPrefix(#, 'automation-') || hasPrefix(#, 'automations-')))"
+    message: A routine in home.automations.routines lists a secret whose name starts with mqtt-user-, home-assistant-user-, automation- or automations-. The chart and core use these names for credentials. Rename the Secret.
   - when: "(home.automations.discovery.enabled ?? false) == true && !('homeassistant' in (mqtt.shared_roots ?? []))"
     message: home.automations.discovery.enabled is true, but homeassistant is not in mqtt.shared_roots. Add homeassistant to mqtt.shared_roots, or set home.automations.discovery.enabled to false.
 

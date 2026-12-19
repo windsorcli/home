@@ -22,6 +22,12 @@
 {{- if and $ha.events (not (hasKey $connections "mqtt")) }}
 {{- fail (printf "Add connections.mqtt to routine %q, or remove its connections.home-assistant.events. A relayed event arrives over MQTT." .name) }}
 {{- end }}
+{{- $routine := .name }}
+{{- range .secrets }}
+{{- if or (hasPrefix "mqtt-user-" .) (hasPrefix "home-assistant-user-" .) (hasPrefix "automation-" .) (hasPrefix "automations-" .) }}
+{{- fail (printf "Rename secret %q of routine %q. The names that start with mqtt-user-, home-assistant-user-, automation- and automations- belong to the chart and core." . $routine) }}
+{{- end }}
+{{- end }}
 {{- $subscribe := include "automation-runner.subscribe" . | fromJsonArray }}
 {{- $http := include "automation-runner.httpHosts" . | fromJsonArray }}
 {{- $httpEnv := list }}
@@ -154,6 +160,11 @@ spec:
               mountPath: /etc/automation/location
               readOnly: true
             {{- end }}
+            {{- range $index, $name := .secrets }}
+            - name: {{ printf "secret-%d" $index }}
+              mountPath: {{ printf "/etc/automation/secrets/%s" $name | quote }}
+              readOnly: true
+            {{- end }}
             - name: rooms
               mountPath: /etc/automation/rooms
               readOnly: true
@@ -204,6 +215,14 @@ spec:
         - name: location
           secret:
             secretName: {{ $location | quote }}
+            defaultMode: 0440
+            optional: true
+        {{- end }}
+        {{- range $index, $name := .secrets }}
+        # Optional, so the pod starts before the consumer makes the Secret.
+        - name: {{ printf "secret-%d" $index }}
+          secret:
+            secretName: {{ $name | quote }}
             defaultMode: 0440
             optional: true
         {{- end }}
