@@ -3,7 +3,7 @@
 [![CI](https://github.com/windsorcli/home/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/windsorcli/home/actions/workflows/ci.yaml)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-blue.svg)](LICENSE)
 
-Home runs the apps of a house on a Kubernetes cluster that you own. You write down which apps you want in one YAML file, and one command builds the cluster and installs them. It runs on a laptop for a try, and on your own machines for real use.
+Home sets up Home Assistant, Zigbee2MQTT, Frigate, Jellyfin, and Immich on a Kubernetes cluster in your house. You pick the apps in one YAML file, and `windsor up` builds the cluster and installs them. You can try it on your laptop in Docker before you put it on real hardware.
 
 Home is early work. It has no release yet, its settings can change, and the name is a working title.
 
