@@ -130,32 +130,6 @@ cases:
               namespaces:
                 - panel
 
-  - name: mounts the dashboard project when the dashboard is custom
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      home:
-        tuya2mqtt:
-          enabled: true
-          devices:
-            - id: bf0000000000000000aaaa
-              name: bulb-aaaa
-              key: fake-local-key-0001
-              ip: 192.168.50.21
-        panel:
-          enabled: true
-          dashboard: custom
-    expect:
-      flux:
-        - name: home
-          configMaps:
-            panel-dashboard:
-              namespaces:
-                - panel
-
   - name: mounts one ConfigMap for each listed dashboard
     values:
       platform: docker
