@@ -39,9 +39,10 @@ Set the keys below `home.panel` in the context values. The facet is
 | `weather.enabled` | `false` | Show the current weather. Needs a location. |
 | `weather.location` | `home.automations.location` | Latitude and longitude. Set both. |
 
-The image tag in `kustomize/home/install/panel/deployment.yaml` MUST be the
-published image. Push a `panel-vX.Y.Z` tag to build it. The release workflow
-signs the image and attaches an SBOM.
+The image reference in `kustomize/home/install/panel/deployment.yaml` MUST
+match `VERSION`. Run `task image -- panel` from a clean checkout to set the
+tag and digest. The image workflow publishes and signs the image when the
+change merges to `main`.
 
 ## Rooms and devices
 
