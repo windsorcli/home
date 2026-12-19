@@ -928,6 +928,54 @@ cases:
               namespaces:
                 - home-assistant
 
+  - name: makes home-assistant-dashboards from the dashboards folder in the project
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        config:
+          path: tests/fixtures/home
+        homeassistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          configMaps:
+            home-assistant-dashboards:
+              namespaces:
+                - home-assistant
+              files:
+                - "${home.config.path ?? 'home'}/home-assistant/dashboards/*.yaml"
+              data:
+                home.yaml: "title: Fixture\nviews: []\n"
+
+  - name: gives an empty dashboards ConfigMap when the folder is missing
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        config:
+          path: absent-folder
+        homeassistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          configMaps:
+            home-assistant-dashboards:
+              namespaces:
+                - home-assistant
+
   - name: makes home-rooms from rooms.yaml in the project
     values:
       platform: docker

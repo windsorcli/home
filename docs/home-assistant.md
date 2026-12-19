@@ -82,7 +82,7 @@ The `home` folder of your project holds the config that Windsor pins for all the
 
 ```text
 home/
-  home-assistant/   configuration.yaml, packages/, automations.yaml, scripts.yaml, scenes.yaml
+  home-assistant/   configuration.yaml, packages/, dashboards/, automations.yaml, scripts.yaml, scenes.yaml
   zigbee2mqtt/      devices.yaml, groups.yaml
   routines/         *.py
   rooms.yaml
@@ -95,6 +95,7 @@ At each `windsor apply`, the files that the project lists replace the same files
 | Project file | ConfigMap | In the pod | Rule |
 | --- | --- | --- | --- |
 | `home/home-assistant/packages/*.yaml` | `home-assistant-packages` | `/config/packages`, read-only | Always the project files |
+| `home/home-assistant/dashboards/*.yaml` | `home-assistant-dashboards` | `/config/dashboards`, read-only | Always the project files |
 | `home/home-assistant/configuration.yaml` | `home-assistant-files` | `/config/configuration.yaml` | Copied at each start when the project has it |
 | `home/home-assistant/automations.yaml` | `home-assistant-files` | `/config/automations.yaml` | Copied only when the volume has none |
 | `home/home-assistant/scripts.yaml` | `home-assistant-files` | `/config/scripts.yaml` | Copied only when the volume has none |
@@ -112,6 +113,23 @@ homeassistant:
 ```
 
 A project `configuration.yaml` that includes `automations.yaml`, `scripts.yaml` or `scenes.yaml` works, because the init container writes a default for each of them. The file MUST also set `recorder` to `db_url: !env_var HOME_ASSISTANT_DB_URL` when `database.postgres.enabled` is `true`.
+
+### Dashboards
+
+Put a YAML dashboard in `home/home-assistant/dashboards/`, such as `home.yaml`. A project with no dashboards deploys with an empty ConfigMap. Register each file under `lovelace: dashboards:` in the project `configuration.yaml`, with a `filename` relative to `/config`:
+
+```yaml
+lovelace:
+  dashboards:
+    dashboard-home:
+      mode: yaml
+      title: Home
+      icon: mdi:home
+      show_in_sidebar: true
+      filename: dashboards/home.yaml
+```
+
+The key of each dashboard MUST contain a hyphen.
 
 ### Copy the UI state into the project
 
