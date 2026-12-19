@@ -45,7 +45,8 @@ async def publish(topic: str, payload: Any, *, retain: bool = False) -> bool:
     """Publish a message at QoS 1.
 
     The runtime sends `bytes` and `str` as they are, and other values as JSON.
-    Returns False when a publish rule refuses or drops the message. Raises
+    Waits for the publish rate limit for up to 10 seconds. Returns False when a publish
+    rule refuses the message, or when the wait is longer and the runtime drops it. Raises
     `PublishError` when the runtime cannot deliver it to the broker.
     """
     publisher = triggers.current.publisher

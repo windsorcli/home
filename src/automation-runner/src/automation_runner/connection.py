@@ -20,8 +20,9 @@ from automation_runner.config import Config, MqttAccess
 from automation_runner.status import Status
 
 SESSION_EXPIRY_SECONDS = 60
-PUBLISH_RATE = 10.0
-PUBLISH_BURST = 50
+PUBLISH_RATE = 50.0
+PUBLISH_BURST = 200
+_RATE_WAIT_SECONDS = 10.0
 _CONNECT_WAIT_SECONDS = 10.0
 _MAX_RETRY_SECONDS = 30.0
 _STABLE_SECONDS = 60.0
@@ -58,6 +59,16 @@ class RateLimiter:
             return False
         self.tokens -= 1
         return True
+
+    def wait_time(self) -> float:
+        """Take one token and return the seconds to wait before the caller may use it."""
+        now = self.clock()
+        self.tokens = min(self.burst, self.tokens + (now - self.updated) * self.rate)
+        self.updated = now
+        self.tokens -= 1
+        if self.tokens >= 0:
+            return 0.0
+        return -self.tokens / self.rate if self.rate > 0 else float("inf")
 
 
 @dataclass(frozen=True)
@@ -158,8 +169,9 @@ class Connection:
     async def publish(self, topic: str, payload: Any, retain: bool) -> bool:
         """Apply the publish rules, then send at QoS 1.
 
-        Returns False when a rule refuses the message. Raises `PublishError` when the
-        connection is missing or lost, the wait times out, or the broker refuses.
+        Waits up to `_RATE_WAIT_SECONDS` for the publish rate limit. Returns False when a rule
+        refuses the message, or when the wait would be longer and the message is dropped. Raises
+        `PublishError` when the connection is missing or lost, or the broker refuses.
         """
         own = topics.covers(self.root, topic)
         if not topics.is_valid_topic(topic) or not (
@@ -183,9 +195,7 @@ class Connection:
         return await self._send(topic, data, retain)
 
     async def _send(self, topic: str, data: bytes, retain: bool) -> bool:
-        if not self.limiter.allow():
-            logger.error("message dropped: over the publish rate limit, topic %r", topic)
-            self.status.failed("RateLimited")
+        if not await self._take_token(topic):
             return False
         try:
             async with asyncio.timeout(_CONNECT_WAIT_SECONDS):
@@ -200,6 +210,27 @@ class Connection:
         except aiomqtt.MqttError as error:
             raise PublishError(f"the broker connection failed: {error}") from error
         return True
+
+    async def _take_token(self, topic: str) -> bool:
+        """Wait up to `_RATE_WAIT_SECONDS` for the rate limit; give back the token on a timeout."""
+        wait = self.limiter.wait_time()
+        if wait <= 0:
+            return True
+        if wait <= _RATE_WAIT_SECONDS:
+            try:
+                await asyncio.sleep(wait)
+            except asyncio.CancelledError:
+                self.limiter.tokens += 1
+                raise
+            return True
+        self.limiter.tokens += 1
+        logger.warning(
+            "message dropped: waited %g seconds for the publish rate limit, topic %r",
+            _RATE_WAIT_SECONDS,
+            topic,
+        )
+        self.status.failed("RateLimited")
+        return False
 
     def ack(self, delivery: Delivery) -> None:
         """Acknowledge a message, if its connection is still the current one."""
