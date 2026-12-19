@@ -202,6 +202,17 @@ The limits of this path:
   the pod and starts a rollout. An edit to a file of a listed dashboard shows
   after Kubernetes syncs the ConfigMap, with no restart.
 
+## Network
+
+The base policy lets the panel reach only DNS and the MQTT broker on port
+1883. Ingress comes only from `client_namespace`.
+
+When `home.panel.weather.enabled` is true, the facet adds one more rule. It
+allows TCP port 443 to any public address, and keeps `10.0.0.0/8`,
+`172.16.0.0/12` and `192.168.0.0/16` blocked. A Kubernetes NetworkPolicy
+cannot name a host, so the rule is wider than the one Open-Meteo call it
+serves. Leave weather off if that is too broad for your network.
+
 ## High availability
 
 When the project sets `topology: ha`, the facet adds the `panel/ha` component.

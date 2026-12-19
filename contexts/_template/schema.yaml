@@ -269,7 +269,7 @@ properties:
               enabled:
                 type: boolean
                 default: false
-                description: Show the current weather from Open-Meteo. The panel then has egress to public addresses on port 443. Needs a location here or in home.automations.location.
+                description: Show the current weather from Open-Meteo. The panel then has egress to any public address on port 443, not only Open-Meteo. Private ranges stay blocked. Needs a location here or in home.automations.location.
               location:
                 type: object
                 properties:
