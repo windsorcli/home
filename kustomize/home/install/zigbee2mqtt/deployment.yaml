@@ -54,7 +54,7 @@ spec:
             - name: ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_ENABLED
               value: "true"
             - name: ZIGBEE2MQTT_CONFIG_ADVANCED_LAST_SEEN
-              value: ${zigbee2mqtt_last_seen:=ISO_8601}
+              value: ISO_8601
             - name: ZIGBEE2MQTT_CONFIG_AVAILABILITY_ENABLED
               value: "${zigbee2mqtt_availability:=true}"
           resources:

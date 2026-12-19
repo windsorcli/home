@@ -127,15 +127,6 @@ properties:
               - single
               - replicated
             description: StorageClass for the Zigbee2MQTT volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
-          last_seen:
-            type: string
-            enum:
-              - disable
-              - ISO_8601
-              - ISO_8601_local
-              - epoch
-            default: ISO_8601
-            description: Format of the last_seen attribute that Zigbee2MQTT adds to each device state. disable adds none.
           availability:
             type: boolean
             default: true

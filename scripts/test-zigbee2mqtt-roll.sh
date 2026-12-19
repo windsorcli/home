@@ -34,8 +34,8 @@ check '.spec.strategy.type' Recreate \
 env='.spec.template.spec.containers[] | select(.name == "zigbee2mqtt").env[]'
 check "[$env | select(.name == \"ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_ENABLED\" and .value == \"true\")] | length" 1 \
   "the zigbee2mqtt Deployment does not enable Home Assistant discovery"
-check "[$env | select(.name == \"ZIGBEE2MQTT_CONFIG_ADVANCED_LAST_SEEN\" and .value == \"\${zigbee2mqtt_last_seen:=ISO_8601}\")] | length" 1 \
-  "the zigbee2mqtt Deployment does not set the last-seen format with a default"
+check "[$env | select(.name == \"ZIGBEE2MQTT_CONFIG_ADVANCED_LAST_SEEN\" and .value == \"ISO_8601\")] | length" 1 \
+  "the zigbee2mqtt Deployment does not set the last-seen format to ISO_8601"
 check "[$env | select(.name == \"ZIGBEE2MQTT_CONFIG_AVAILABILITY_ENABLED\" and .value == \"\${zigbee2mqtt_availability:=true}\")] | length" 1 \
   "the zigbee2mqtt Deployment does not set availability with a default"
 
