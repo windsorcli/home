@@ -11,8 +11,7 @@ spec:
     - zwave/#
   subscribe:
     - zwave/#
-  # One filter per command class and write property, never a class wildcard: a Basic Set
-  # (class 32) can unlock a lock. To add a class, check its write property in Z-Wave JS.
+  # List each class and property; a class wildcard matches Basic, which can unlock locks.
   exports:
     subscribe:
       - zwave/#
