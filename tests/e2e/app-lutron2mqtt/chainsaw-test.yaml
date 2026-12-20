@@ -39,7 +39,7 @@ spec:
               set -eu
               ok=
               for _ in $(seq 1 20); do
-                out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt lutron2mqtt-lutron2mqtt "lutron2mqtt/#")
+                out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "lutron2mqtt/#")
                 if echo "$out" | grep -q "^lutron2mqtt/hub/availability online$" \
                   && echo "$out" | grep -q "^lutron2mqtt/2/power/state " \
                   && echo "$out" | grep -q "^lutron2mqtt/3/power/state "; then
@@ -53,7 +53,7 @@ spec:
             timeout: 1m
             content: |
               set -eu
-              out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt lutron2mqtt-lutron2mqtt "homeassistant/+/lutron2mqtt/#")
+              out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "homeassistant/+/lutron2mqtt/#")
               for id in 2 3; do
                 echo "$out" | grep -q "/${id}_.*/config " || { echo "device $id: no discovery config"; echo "$out"; exit 1; }
               done
@@ -76,7 +76,7 @@ spec:
               set -eu
               ../scripts/sim.sh lutron POST /zones/1/level '{"level": 70}' >/dev/null
               for _ in $(seq 1 20); do
-                out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt lutron2mqtt-lutron2mqtt "lutron2mqtt/2/brightness/state")
+                out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "lutron2mqtt/2/brightness/state")
                 if echo "$out" | grep -q " 70$"; then
                   ../scripts/sim.sh lutron POST /zones/1/level '{"level": 0}' >/dev/null
                   exit 0

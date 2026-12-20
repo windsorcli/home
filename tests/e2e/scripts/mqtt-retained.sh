@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # Prints the retained MQTT messages that match a topic filter, one "topic payload" line each.
-# It runs in a bridge pod, with the MQTT login of the bridge.
-# Usage: mqtt-retained.sh <namespace> <deployment> <mqtt-user> <topic-filter>
+# It reads the broker with the login of the harness check user, from inside a bridge pod.
+# Usage: mqtt-retained.sh <namespace> <deployment> <topic-filter>
 
 set -euo pipefail
 
 namespace="$1"
 deployment="$2"
-user="$3"
-filter="$4"
+filter="$3"
 
-kubectl -n "$namespace" exec -i "deploy/${deployment}" -- python3 - "$user" "$filter" <<'PY'
+password=$(kubectl -n harness get secret mqtt-user-check -o jsonpath='{.data.password}' | base64 -d)
+
+kubectl -n "$namespace" exec "deploy/${deployment}" -- python3 -c '
 import asyncio, sys
 import aiomqtt
 
-user, topic_filter = sys.argv[1:3]
-password = open("/run/secrets/mqtt/password").read().strip()
+user, password, topic_filter = sys.argv[1:4]
 
 
 async def main():
@@ -30,4 +30,4 @@ async def main():
 
 
 asyncio.run(main())
-PY
+' harness-check "$password" "$filter"

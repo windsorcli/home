@@ -40,7 +40,7 @@ spec:
               for id in harness-light-1 harness-light-2 harness-plug harness-switch; do
                 ok=
                 for _ in $(seq 1 20); do
-                  out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt tuya2mqtt-tuya2mqtt "tuya2mqtt/$id/#")
+                  out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt "tuya2mqtt/$id/#")
                   if echo "$out" | grep -q "^tuya2mqtt/$id/availability online$" && echo "$out" | grep -q "/state "; then
                     ok=1
                     break
@@ -53,7 +53,7 @@ spec:
             timeout: 1m
             content: |
               set -eu
-              out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt tuya2mqtt-tuya2mqtt "homeassistant/+/tuya2mqtt/#")
+              out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt "homeassistant/+/tuya2mqtt/#")
               for id in harness-light-1 harness-light-2 harness-plug harness-switch; do
                 echo "$out" | grep -q "/${id}_.*/config " || { echo "$id: no discovery config"; echo "$out"; exit 1; }
               done
@@ -76,7 +76,7 @@ spec:
               set -eu
               ../scripts/sim.sh tuya POST /devices/harness-plug/dps '{"dps": {"1": true}}' >/dev/null
               for _ in $(seq 1 20); do
-                out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt tuya2mqtt-tuya2mqtt "tuya2mqtt/harness-plug/+/state")
+                out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt "tuya2mqtt/harness-plug/+/state")
                 if echo "$out" | grep -q " ON$"; then
                   ../scripts/sim.sh tuya POST /devices/harness-plug/dps '{"dps": {"1": false}}' >/dev/null
                   exit 0
