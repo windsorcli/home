@@ -50,7 +50,7 @@ devices:
     friendly_name: '0x00124b0023b88a5b'
     retain: true
   '0x00158d0001a2b3c4':
-    friendly_name: motion-a2b3c4
+    friendly_name: home/motion-a2b3c4
 groups:
   '7':
     friendly_name: studio

@@ -6,6 +6,10 @@ To keep the Zigbee2MQTT device and group names in Git, put `devices.yaml` and `g
 
 Before each start, an init container merges the two files into `configuration.yaml` on the Zigbee2MQTT volume. For each IEEE address or group ID in your files, each key of your entry replaces the same key on the volume. Devices, groups and keys that only the volume has stay, such as a device that you paired after the last change. The merge does not change other keys, such as the network key, and it fails if a change to one of them would occur. Before it writes, it copies the last file to `configuration.yaml.windsor-backup`. On the first start the volume has no `configuration.yaml` yet, so your names apply from the next start.
 
+Each device name MUST be `home/<name>` or `secure/<name>`, where `<name>` has no `/`. Each group name MUST be `home/<name>`. The zone is the first level of the topic after `zigbee2mqtt/`, and the MQTT broker grants clients access by zone. Routines, the panel, and Home Assistant can write `zigbee2mqtt/home/<name>/set` and `zigbee2mqtt/home/<name>/get`. They cannot write the `secure` zone, a device that has only its IEEE address as a name, or the `zigbee2mqtt/bridge/request/` topics that change the Zigbee network. Put a lock, a garage door opener, an alarm panel, or a keypad in `secure`; put every other device in `home`. If a name in `devices.yaml` or `groups.yaml` breaks these rules, the merge fails and Zigbee2MQTT does not start.
+
+When you upgrade, rename every device and group in `devices.yaml` and `groups.yaml` before you apply, or Zigbee2MQTT does not start. The merge renames only the devices that your files list. A device that exists only on the volume keeps its old name, and routines and the panel cannot control it. List each such device in `devices.yaml` with its IEEE address and a `home/` or `secure/` name.
+
 After you change a file, run `windsor apply`. Windsor updates the ConfigMap and restarts Zigbee2MQTT, so the merge runs again.
 
 ## Zigbee2MQTT global settings

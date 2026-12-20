@@ -1,0 +1,73 @@
+"""No Zigbee2MQTT export or borrower entry reaches the secure zone or a bridge request."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+ZIGBEE = ROOT / "kustomize" / "home" / "install" / "zigbee2mqtt"
+
+# A secure device, an IEEE address, a group ID, and a bridge request.
+FORBIDDEN_TOPICS = (
+    "zigbee2mqtt/secure/lock/set",
+    "zigbee2mqtt/secure/lock/get",
+    "zigbee2mqtt/0x00124b0000000000/set",
+    "zigbee2mqtt/5/set",
+    "zigbee2mqtt/bridge/request/device/rename",
+    "zigbee2mqtt/bridge/request/permit_join",
+)
+# A device in the home zone.
+HOME_TOPIC = "zigbee2mqtt/home/bulb/set"
+
+
+def _matches(topic_filter: str, topic: str) -> bool:
+    filter_parts, topic_parts = topic_filter.split("/"), topic.split("/")
+    for i, part in enumerate(filter_parts):
+        if part == "#":
+            return True
+        if i >= len(topic_parts) or (part != "+" and part != topic_parts[i]):
+            return False
+    return len(filter_parts) == len(topic_parts)
+
+
+def _publish_filters() -> list[tuple[str, str]]:
+    found = []
+    exports = {}
+    for doc in yaml.safe_load_all((ZIGBEE / "mqtt-user.yaml").read_text()):
+        if doc and doc.get("kind") == "MQTTUser":
+            exports = doc["spec"]["exports"]
+    found += [("exports", f) for f in exports.get("publish", [])]
+    found += [("exports", f) for b in exports.get("borrowers", []) for f in b.get("publish", [])]
+    for component in sorted(ZIGBEE.glob("*/kustomization.yaml")):
+        for patch in yaml.safe_load(component.read_text()).get("patches", []):
+            if not isinstance(patch, dict) or "patch" not in patch:
+                continue
+            for op in yaml.safe_load(patch["patch"]):
+                value = op.get("value")
+                if isinstance(value, dict) and "namespace" in value:
+                    where = f"{component.parent.name} borrower {value['namespace']}"
+                    found += [(where, f) for f in value.get("publish", [])]
+    return found
+
+
+def test_the_exports_and_each_borrower_entry_publish_filters() -> None:
+    sources = {source.split(" ")[0] for source, _ in _publish_filters()}
+    assert {"exports", "automations", "panel"} <= sources
+
+
+@pytest.mark.parametrize("topic", FORBIDDEN_TOPICS)
+def test_no_publish_filter_matches_a_secure_or_management_topic(topic: str) -> None:
+    for source, topic_filter in _publish_filters():
+        assert not _matches(topic_filter, topic), f"{source}: {topic_filter} matches {topic}"
+
+
+def test_publish_filters_cover_the_home_zone() -> None:
+    assert any(_matches(f, HOME_TOPIC) for _, f in _publish_filters())
+
+
+def test_no_publish_filter_is_a_wildcard_or_names_a_request() -> None:
+    for source, topic_filter in _publish_filters():
+        assert not topic_filter.endswith("#"), f"{source}: {topic_filter}"
+        assert "/request/" not in topic_filter, f"{source}: {topic_filter}"
+        assert topic_filter.startswith("zigbee2mqtt/home/"), f"{source}: {topic_filter}"
