@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: MQTTUser
+      name: zwave
+    patch: |-
+      - op: add
+        path: /spec/exports/borrowers/-
+        value:
+          namespace: automations
+          subscribe:
+            - zwave/#
+          publish:
+            - zwave/+/38/+/targetValue/set
+            - zwave/+/37/+/targetValue/set
+            - zwave/+/51/+/targetColor/set
+            - zwave/+/51/+/targetColor/+/set
+            - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set

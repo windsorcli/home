@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from automation_runner.resolver import ZIGBEE, Device
+from automation_runner.resolver import ZIGBEE, ZWAVE, Device
 
 logger = logging.getLogger("runtime")
 
@@ -102,6 +102,16 @@ def _color_temp(feature: dict[str, Any], kelvin: float, zigbee: bool) -> int | N
     return round(low + ratio * (high - low))
 
 
+def _zwave_white(feature: dict[str, Any], kelvin: float) -> list[tuple[str, Any]] | None:
+    found = _numbers(feature, "value_max", "kelvin_min", "kelvin_max")
+    cold = feature.get("property_cold")
+    if found is None or found[2] <= found[1] or not isinstance(cold, str):
+        return None
+    top, k_low, k_high = found
+    ratio = (_clamp(kelvin, k_low, k_high) - k_low) / (k_high - k_low)
+    return [(feature["property"], round(top * (1 - ratio))), (cold, round(top * ratio))]
+
+
 def _brightness(feature: dict[str, Any], percent: float, zigbee: bool) -> int:
     low = feature.get("value_min", 0)
     high = feature.get("value_max", 254 if zigbee else 100)
@@ -146,11 +156,18 @@ def plan(device: Device, request: Request) -> list[tuple[str, Any]] | None:
         skip("brightness")
     if request.color_temp is not None:
         temp = features.get("color_temp")
-        value = None if temp is None else _color_temp(temp, request.color_temp, zigbee)
-        if temp is None or value is None:
-            skip("color_temp")
+        if device.bridge == ZWAVE:
+            white = None if temp is None else _zwave_white(temp, request.color_temp)
+            if white is None:
+                skip("color_temp")
+            else:
+                steps.extend(white)
         else:
-            steps.append((temp["property"], value))
+            value = None if temp is None else _color_temp(temp, request.color_temp, zigbee)
+            if temp is None or value is None:
+                skip("color_temp")
+            else:
+                steps.append((temp["property"], value))
     if request.color is not None:
         xy = features.get("color_xy")
         if xy is None:

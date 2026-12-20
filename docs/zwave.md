@@ -7,9 +7,12 @@ Z-Wave JS UI is an opt-in app. Set `home.zwave.enabled` to `true` to run it. It 
 | `home.zwave.enabled` | `false` | Deploys Z-Wave JS UI. |
 | `home.zwave.keys_secret` | `zwave-keys` | Name of the Secret that you make with the network keys. |
 | `home.zwave.admin_password` | generated | Password of the `admin` user for the first start. |
-| `home.zwave.storage_class` | cluster default | `single` or `replicated`. |
 | `home.zwave.secret_ttl_days` | `0` | Days before the generated session secret regenerates. |
 | `home.zwave.secret_rotation` | unset | A new value regenerates the generated session secret. |
+
+The volume uses the `replicated` StorageClass when the cluster has one: `cluster.storage.driver` is `mayastor`, or it is `longhorn` and `topology` is `ha`. Otherwise it uses `single`.
+
+An existing volume keeps its StorageClass, because Kubernetes does not allow a change to `storageClassName` on a claim. If the cluster has a replicated class and the volume was made as `single`, the Flux apply of the `home` layer fails. Before you upgrade, back up the Z-Wave JS UI store (`/usr/src/app/store`) and the Secret that `home.zwave.keys_secret` names. Then delete the `zwave` claim and let Flux make it again as `replicated`, and restore the store.
 
 ## Expose the Z-Wave stick
 
@@ -56,7 +59,7 @@ kubectl -n zwave port-forward svc/zwave 8091:8091
 
 Z-Wave JS UI reads the admin password on the first start only, when it has no users. A later change to the Secret does not change the password. Change the password in the web UI, in Settings, Users. The generated Secrets hold no other credential, and the network keys are not in them.
 
-A seed step runs before each start. It keeps the login on, and it sets the MQTT connection to the broker with the user `zwave`, which has its own topic root `zwave`. If you turn the login off in the web UI, the next start turns it on again. The seed does not change other settings.
+A seed step runs before each start. It keeps the login on, and it sets the MQTT connection to the broker with the user `zwave`, which has its own topic root `zwave`. On a new settings file it also sets the gateway to publish plain values on topics by node ID, such as `zwave/5/38/0/currentValue`. The seed keeps the gateway values of an existing file. For routines, set the value payload to Just value, and turn off node names in topics and the use of locations in topics. If you turn the login off in the web UI, the next start turns it on again. The seed does not change other settings.
 
 ## Include devices
 
@@ -71,6 +74,42 @@ Home Assistant reads Z-Wave devices through the `zwave_js` integration. It does 
 
 The `home.zwave` key does not add the integration, because the Home Assistant facet does not wire other integrations. The WebSocket server on port 3000 has no login. A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach it, and the Service has no Ingress. The pod can reach only DNS and the MQTT broker.
 
+## Control a Z-Wave light from a routine
+
+When `home.automations.enabled` is true, the `automations` namespace can read `zwave/#` and write only the switch and color topics: `targetValue` of command classes 38 and 37, and `targetColor` of command class 51, with or without a color component. A routine MUST list those topics in its own `subscribe` and `publish` lists:
+
+```yaml
+subscribe:
+  - zwave/#
+publish:
+  - zwave/+/38/+/targetValue/set
+  - zwave/+/37/+/targetValue/set
+  - zwave/+/51/+/targetColor/set
+  - zwave/+/51/+/targetColor/+/set
+  - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
+```
+
+The export lists each command class by number. It has no class wildcard, because `zwave/+/+/+/targetValue/set` also matches Basic (32), and many locks and garage openers map a Basic Set to unlock or open. The export MUST NOT include Basic (32), Door Lock (98), Barrier Operator (102), Entry Control, User Code, Security, Configuration (112), or any driver call under `api/` other than `getNodes`. To let routines control another class, add one filter with its class number and its write property to `exports.publish` in `kustomize/home/install/zwave/mqtt-user.yaml`, and to the routine list above. Look up the write property of the class in the pinned Z-Wave JS version, because classes differ: `targetValue` for 37 and 38, `targetColor` for 51.
+
+Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller and each node that has no name.
+
+A rooms file selects a Z-Wave node as `zwave/<node name>`:
+
+```yaml
+devices:
+  - device: zwave/Desk Bulb
+    area_id: office
+    labels: [reading]
+```
+
+A node with no entry uses the location from Z-Wave JS UI as its area. The routine then uses the node like any other light:
+
+```python
+await devices.in_area("office").light(brightness=20, color_temp=3000)
+```
+
+The runner supports these command classes: Multilevel Switch (a dimmer), Binary Switch (an on and off switch), and Color Switch for the warm and cold white channels. It maps a color temperature from 2700 K to 6500 K onto the two white channels for every bulb. A bulb with another range gets skewed levels. `devices.on(ref, "state")` and `devices.on(ref, "brightness")` read the current value of the switch.
+
 ## What a real stick proves
 
 The `local` context runs this app without a stick. A stick on a node is the only way to check these items:
@@ -78,3 +117,5 @@ The `local` context runs this app without a stick. A stick on a node is the only
 - The pod finds `/dev/zwave` and the driver starts with the keys from the Secret.
 - A device includes with S2, and Home Assistant shows it through the WebSocket URL.
 - A reinstall of the app with the same Secret keeps the included devices.
+- The reply to `getNodes` lists the nodes with the fields that the runner reads, and a routine can select a node by area and label.
+- A dimmer, a switch and a bulb with warm and cold white channels take the values that the runner sends, and the runner reads the changes back.

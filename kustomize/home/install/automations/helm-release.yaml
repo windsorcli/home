@@ -20,9 +20,11 @@ spec:
     images:
       python:
         # artifact: type=image name=ghcr.io/windsorcli/automation-runner-python
-        image: ghcr.io/windsorcli/automation-runner-python:0.3.4@sha256:5156bc2b622f3a7dc1e45434dc668513730db5ec99b69eb91a404cd05fccd4b8
+        image: ghcr.io/windsorcli/automation-runner-python:0.3.5@sha256:dd818ec9b16022b77020bb181f6ce431995dc0030054ee78d43236b497a9c493
     mqttUser:
       create: true
+    homeAssistantUser:
+      create: ${automations_home_assistant_user_create:=false}
     timeZone: "${automations_time_zone:=UTC}"
     routines: ${automations_routines}
     location:

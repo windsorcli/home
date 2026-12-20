@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/windsorcli/home/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/windsorcli/home/actions/workflows/ci.yaml)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/windsorcli/home/badge)](https://scorecard.dev/viewer/?uri=github.com/windsorcli/home)
 
 A self-hosted smart home, set up with [Windsor](https://github.com/windsorcli/cli).
 

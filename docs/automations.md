@@ -29,6 +29,7 @@ Each routine has these keys:
 - `runtime` is `python`, the only runtime.
 - `connections.mqtt.subscribe` and `connections.mqtt.publish` list the topic filters that the routine may read and write. The chart makes one `MQTTUser` for each routine from these lists.
 - `connections.mqtt.rotation` sets how often the broker credentials of the routine rotate.
+- `connections.home-assistant.services` lists up to 64 services as `<domain>.<service>`, such as `vacuum.clean_area`, that the routine can call. `connections.home-assistant.entities` lists up to 256 entity IDs that the routine can read and target. A routine with services gets `control` access, and a routine without gets `read` access. A `home-assistant` connection needs `home.homeassistant.enabled`, and the facet fails composition when Home Assistant is off.
 - `connections.home-assistant.events` lists up to 16 Home Assistant event types that the routine can trigger on, such as `tag_scanned`. The routine MUST also have a `connections.mqtt` key.
 - `connections.http` lists up to 8 external hosts that the routine can reach over HTTPS. Each entry has a `host`, a `port` (default `443`) and an optional `header`. Each `host` MUST be unique in the list, a fully qualified DNS name, and not an IP address, a name with a wildcard, or a name that ends in `.local`. The entry `host: "*"` opens HTTPS on port 443 to each public address. It MUST NOT have a `port` or a `header`.
 - `connections.weather` is `{}`. A routine that imports the `weather` module needs it, and needs `home.automations.location`. Open-Meteo gives the data: the free API is for non-commercial use, and the data needs attribution.
@@ -92,9 +93,9 @@ home:
 
 A `header` has a `name` and one source. Set `value`, such as `${secret("example_key")}`, and the facet makes the Secret `automation-<routine>-<host>` in the namespace `automations`. Or set `secretName` (and `secretKey`, default `value`) for a Secret that you make in that namespace. The facet reads this Secret and never changes it. A header with both `value` and `secretName`, or with neither, fails composition. The facet fails composition when a routine lists a host twice, when a routine has `weather` and `home.automations.location` is not set, or when only one of `latitude` and `longitude` is set.
 
-When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt and lutron2mqtt) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
+When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Z-Wave JS UI) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
 
-A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, and for `homeassistant-events/#` when Home Assistant is on. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
+A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, for `homeassistant-events/#` when Home Assistant is on, and for `panel/action/+` when `home.panel.actions` is set. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
 
 ## Home Assistant events
 
@@ -108,4 +109,6 @@ The driver publishes through the `mqtt.publish` service of Home Assistant, so th
 
 ## Home Assistant token for the runner
 
-When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` in the namespace `automations`, which has the label `homeassistant.windsorcli.dev/clients: "true"`. The access driver puts its token in the Secret `home-assistant-user-runner`. The runner has `control` access. To give it `read` access, set `home.automations.home_assistant.access` to `read`. The routines do not read this Secret yet.
+When Home Assistant is on too, the facet adds the `HomeAssistantUser` `runner` in the namespace `automations`, which has the label `homeassistant.windsorcli.dev/clients: "true"`. The access driver puts its token in the Secret `home-assistant-user-runner`. The runner has `control` access. To give it `read` access, set `home.automations.home_assistant.access` to `read`.
+
+A routine with a `home-assistant` connection gets its own `HomeAssistantUser` of the same name, so it does not use the `runner` user. When `home.homeassistant.enabled` is `true`, the facet sets the chart key `homeAssistantUser.create` to `true`. The chart then makes the `HomeAssistantUser` for each routine and allows egress to the Home Assistant pods on port `8123`. The access driver writes the Secret `home-assistant-user-<routine>`, and the pod mounts it at `/etc/automation/home-assistant`. The access of a routine follows its `services`, so the facet fails composition when `home.automations.home_assistant.access` is `read` and a routine lists services.

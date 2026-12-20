@@ -302,7 +302,13 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
       home:
+        homeassistant:
+          enabled: true
         automations:
           enabled: true
           routines:
@@ -326,7 +332,13 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
       home:
+        homeassistant:
+          enabled: true
         automations:
           enabled: true
           routines:
@@ -342,7 +354,13 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
       home:
+        homeassistant:
+          enabled: true
         automations:
           enabled: true
           routines:
@@ -359,7 +377,13 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
       home:
+        homeassistant:
+          enabled: true
         automations:
           enabled: true
           routines:
@@ -376,7 +400,13 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
       home:
+        homeassistant:
+          enabled: true
         automations:
           enabled: true
           routines:
@@ -393,7 +423,13 @@ cases:
       platform: docker
       mqtt:
         enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
       home:
+        homeassistant:
+          enabled: true
         automations:
           enabled: true
           routines:
@@ -1067,3 +1103,94 @@ cases:
           install:
             substitutions:
               automations_time_zone: UTC
+
+  - name: makes a Home Assistant user for each routine when Home Assistant is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          routines:
+            - name: room-clean
+              connections:
+                home-assistant:
+                  services:
+                    - vacuum.clean_area
+                  entities:
+                    - vacuum.roborock
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_home_assistant_user_create: "true"
+              automations_routines: "[  {    \"connections\": {      \"home-assistant\": {        \"entities\": [          \"vacuum.roborock\"        ],        \"services\": [          \"vacuum.clean_area\"        ]      }    },    \"name\": \"room-clean\"  }]"
+
+  - name: leaves the Home Assistant user off when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: pico-dimmer
+              connections:
+                mqtt:
+                  publish:
+                    - zigbee2mqtt/hall_light/set
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              automations_home_assistant_user_create: "false"
+
+  - name: rejects a home-assistant connection when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: room-clean
+              connections:
+                home-assistant:
+                  services:
+                    - vacuum.clean_area
+    expectError: true
+
+  - name: rejects read access with a routine that lists services
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          home_assistant:
+            access: read
+          routines:
+            - name: room-clean
+              connections:
+                home-assistant:
+                  services:
+                    - vacuum.clean_area
+    expectError: true

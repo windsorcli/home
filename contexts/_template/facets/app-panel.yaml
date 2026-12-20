@@ -39,6 +39,8 @@ flux:
       components:
         - panel
         - "${(home.panel.weather.enabled ?? false) == true ? 'panel/weather' : ''}"
+        - "${len(home.panel.actions ?? []) > 0 ? 'panel/actions' : ''}"
+        - "${len(home.panel.actions ?? []) > 0 && (home.automations.enabled ?? false) == true ? 'panel/automations' : ''}"
         - "${(topology ?? 'single-node') == 'ha' ? 'panel/ha' : ''}"
       timeout: 10m
       interval: 5m
@@ -49,6 +51,7 @@ flux:
         panel_dashboard_2: "${len(home.panel.dashboards ?? []) > 1 ? home.panel.dashboards[1] : 'unused-2'}"
         panel_dashboard_3: "${len(home.panel.dashboards ?? []) > 2 ? home.panel.dashboards[2] : 'unused-3'}"
         panel_dashboard_4: "${len(home.panel.dashboards ?? []) > 3 ? home.panel.dashboards[3] : 'unused-4'}"
+        panel_actions: "${join(home.panel.actions ?? [], ',')}"
         panel_units: ${home.panel.units ?? 'imperial'}
         panel_air_device: "${home.panel.air_device ?? ''}"
         panel_weather_enabled: "${(home.panel.weather.enabled ?? false) == true}"

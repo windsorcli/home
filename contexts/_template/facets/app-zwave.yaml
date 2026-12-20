@@ -9,8 +9,6 @@ when: home.zwave.enabled == true
 requires:
   - when: mqtt.enabled != true
     message: home.zwave.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home.zwave.enabled to false.
-  - when: (home.zwave.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
-    message: home.zwave.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.zwave.storage_class.
   - when: "hasPrefix(home.zwave.keys_secret ?? '', 'mqtt-user-') || (home.zwave.keys_secret ?? '') in ['zwave-admin', 'zwave-session']"
     message: home.zwave.keys_secret names a Secret that home or core uses for credentials. Use another name, such as zwave-keys.
 
@@ -46,8 +44,8 @@ flux:
       components:
         - zwave
         - "${(devices.enabled ?? false) == true ? 'zwave/device' : ''}"
-        - "${home.zwave.storage_class == 'single' ? 'zwave/storage/single' : ''}"
-        - "${home.zwave.storage_class == 'replicated' ? 'zwave/storage/replicated' : ''}"
+        - "${(home.automations.enabled ?? false) == true ? 'zwave/automations' : ''}"
+        - "${((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha')) ? 'zwave/storage/replicated' : 'zwave/storage/single'}"
       timeout: 10m
       interval: 5m
       substitutions:

@@ -120,7 +120,7 @@ routines:
         entities: ["light.porch"]
 ```
 
-With `homeAssistantUser.create`, the chart makes a `HomeAssistantUser` for each routine. Its access is `control` when `services` has items, and `read` otherwise. Core writes the Secret `home-assistant-user-<routine>` with the keys `type`, `url` and `token`, and the pod mounts it at `/etc/automation/home-assistant`. Without `create`, set `secretName` to a Secret that has the same keys.
+With `homeAssistantUser.create`, the chart makes a `HomeAssistantUser` for each routine. Its access is `control` when `services` has items, and `read` otherwise. The claim holds `access` and `events` only. The runner enforces `services` and `entities` in the routine process, from `AUTOMATION_HOME_ASSISTANT`. Home Assistant does not: a `control` user can call each service on each entity. Core writes the Secret `home-assistant-user-<routine>` with the keys `type`, `url` and `token`, and the pod mounts it at `/etc/automation/home-assistant`. Without `create`, set `secretName` to a Secret that has the same keys.
 
 Egress goes to the pods with the label `app.kubernetes.io/name: home-assistant` in the namespace `home-assistant`, on port `8123`. Set `homeAssistant.egress.to` to other NetworkPolicy peers, and `homeAssistant.egress.port` to another port. Without `create`, `homeAssistant.egress.to` is required.
 
