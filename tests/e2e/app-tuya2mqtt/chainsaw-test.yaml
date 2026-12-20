@@ -34,12 +34,12 @@ spec:
     - name: devices-published
       try:
         - script:
-            timeout: 2m
+            timeout: 5m
             content: |
               set -eu
               for id in harness-light-1 harness-light-2 harness-plug harness-switch; do
                 ok=
-                for _ in $(seq 1 20); do
+                for _ in $(seq 1 10); do
                   out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt "tuya2mqtt/$id/#")
                   if echo "$out" | grep -q "^tuya2mqtt/$id/availability online$" && echo "$out" | grep -q "/state "; then
                     ok=1
@@ -71,19 +71,18 @@ spec:
     - name: simulator-push-reaches-mqtt
       try:
         - script:
-            timeout: 1m
+            timeout: 3m
             content: |
               set -eu
+              trap '../scripts/sim.sh tuya POST /devices/harness-plug/dps "{\"dps\": {\"1\": false}}" >/dev/null' EXIT
               ../scripts/sim.sh tuya POST /devices/harness-plug/dps '{"dps": {"1": true}}' >/dev/null
-              for _ in $(seq 1 20); do
+              for _ in $(seq 1 10); do
                 out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt "tuya2mqtt/harness-plug/+/state")
                 if echo "$out" | grep -q " ON$"; then
-                  ../scripts/sim.sh tuya POST /devices/harness-plug/dps '{"dps": {"1": false}}' >/dev/null
                   exit 0
                 fi
                 sleep 2
               done
-              ../scripts/sim.sh tuya POST /devices/harness-plug/dps '{"dps": {"1": false}}' >/dev/null
               echo "the plug state did not turn ON on MQTT"
               echo "$out"
               exit 1

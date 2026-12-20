@@ -34,11 +34,11 @@ spec:
     - name: hub-published
       try:
         - script:
-            timeout: 2m
+            timeout: 3m
             content: |
               set -eu
               ok=
-              for _ in $(seq 1 20); do
+              for _ in $(seq 1 10); do
                 out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "lutron2mqtt/#")
                 if echo "$out" | grep -q "^lutron2mqtt/hub/availability online$" \
                   && echo "$out" | grep -q "^lutron2mqtt/2/power/state " \
@@ -71,19 +71,18 @@ spec:
     - name: zone-event-reaches-mqtt
       try:
         - script:
-            timeout: 1m
+            timeout: 3m
             content: |
               set -eu
+              trap '../scripts/sim.sh lutron POST /zones/1/level "{\"level\": 0}" >/dev/null' EXIT
               ../scripts/sim.sh lutron POST /zones/1/level '{"level": 70}' >/dev/null
-              for _ in $(seq 1 20); do
+              for _ in $(seq 1 10); do
                 out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "lutron2mqtt/2/brightness/state")
                 if echo "$out" | grep -q " 70$"; then
-                  ../scripts/sim.sh lutron POST /zones/1/level '{"level": 0}' >/dev/null
                   exit 0
                 fi
                 sleep 2
               done
-              ../scripts/sim.sh lutron POST /zones/1/level '{"level": 0}' >/dev/null
               echo "the dimmer brightness did not reach 70 on MQTT"
               echo "$out"
               exit 1
