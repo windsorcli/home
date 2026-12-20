@@ -90,6 +90,41 @@ cases:
               - panel/actions
             substitutions:
               panel_actions: clean,dock
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel/automations
+
+  - name: lets the runner subscribe panel/action/+ when actions and the runner are on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        automations:
+          enabled: true
+        panel:
+          enabled: true
+          actions:
+            - clean
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel/actions
+              - panel/automations
 
   - name: adds the weather policy and the location when weather is on
     values:

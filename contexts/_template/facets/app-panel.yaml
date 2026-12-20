@@ -40,6 +40,7 @@ flux:
         - panel
         - "${(home.panel.weather.enabled ?? false) == true ? 'panel/weather' : ''}"
         - "${len(home.panel.actions ?? []) > 0 ? 'panel/actions' : ''}"
+        - "${len(home.panel.actions ?? []) > 0 && (home.automations.enabled ?? false) == true ? 'panel/automations' : ''}"
         - "${(topology ?? 'single-node') == 'ha' ? 'panel/ha' : ''}"
       timeout: 10m
       interval: 5m
