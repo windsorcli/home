@@ -162,12 +162,6 @@ properties:
             type: string
             sensitive: true
             description: Password of the admin user for the Z-Wave JS UI login, stored in the zwave-admin Secret. Generated when unset. Z-Wave JS UI reads it on the first start only, so change the password in the web UI afterwards.
-          storage_class:
-            type: string
-            enum:
-              - single
-              - replicated
-            description: StorageClass for the Z-Wave JS UI volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
           secret_ttl_days:
             type: integer
             minimum: 0

@@ -7,9 +7,10 @@ Z-Wave JS UI is an opt-in app. Set `home.zwave.enabled` to `true` to run it. It 
 | `home.zwave.enabled` | `false` | Deploys Z-Wave JS UI. |
 | `home.zwave.keys_secret` | `zwave-keys` | Name of the Secret that you make with the network keys. |
 | `home.zwave.admin_password` | generated | Password of the `admin` user for the first start. |
-| `home.zwave.storage_class` | cluster default | `single` or `replicated`. |
 | `home.zwave.secret_ttl_days` | `0` | Days before the generated session secret regenerates. |
 | `home.zwave.secret_rotation` | unset | A new value regenerates the generated session secret. |
+
+The volume uses the `replicated` StorageClass when the cluster has one: `cluster.storage.driver` is `mayastor`, or it is `longhorn` and `topology` is `ha`. Otherwise it uses `single`.
 
 ## Expose the Z-Wave stick
 
