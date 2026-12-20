@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes the settings that the Z-Wave JS UI hardening needs into settings.json
-// on the store volume before the app starts: login on and the MQTT broker with
-// its own user. A new file also gets the topic layout that routines use. Other keys stay as the user set them in the web UI.
+// on the store volume before the app starts: login on, the topic layout that
+// routines use, and the MQTT broker with its own user. Other keys stay as the user set them in the web UI.
 //
 // Usage: seed.cjs <settings.json>
 // Environment: MQTT_HOST, MQTT_PORT, MQTT_USERNAME, MQTT_PASSWORD
@@ -13,14 +13,14 @@ const path = require("node:path");
 function seed(settings, env) {
   const out = { ...settings };
   out.gateway = {
-    type: 1,
     hassDiscovery: false,
-    // Raw value payloads on topics by node ID, which the automation runner reads.
-    payloadType: 1,
-    nodeNames: false,
-    ignoreLoc: true,
     ...(settings.gateway ?? {}),
     authEnabled: true,
+    // Topics zwave/<nodeId>/<cc>/<endpoint>/<property> with raw values, as the automation runner reads.
+    type: 0,
+    payloadType: 2,
+    nodeNames: false,
+    ignoreLoc: true,
   };
   out.mqtt = {
     reconnectPeriod: 3000,
