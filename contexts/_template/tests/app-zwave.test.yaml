@@ -125,7 +125,7 @@ cases:
       terraform:
         - name: zwave-admin-password
 
-  - name: uses the single storage class
+  - name: uses the single storage class on the default driver
     values:
       platform: docker
       mqtt:
@@ -133,8 +133,86 @@ cases:
       home:
         zwave:
           enabled: true
-          storage_class: single
     expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/single
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/replicated
+
+  - name: uses the single storage class on longhorn without ha
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      cluster:
+        storage:
+          driver: longhorn
+      home:
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/single
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/replicated
+
+  - name: uses the replicated storage class on longhorn with ha
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      topology: ha
+      cluster:
+        storage:
+          driver: longhorn
+      home:
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/replicated
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/single
+
+  - name: uses the replicated storage class on mayastor
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      cluster:
+        storage:
+          driver: mayastor
+      home:
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/replicated
+    exclude:
       flux:
         - name: home
           install:
@@ -171,7 +249,7 @@ cases:
           keys_secret: zwave-admin
     expectError: true
 
-  - name: fails composition for replicated storage on a cluster without it
+  - name: rejects the removed home.zwave.storage_class key
     values:
       platform: docker
       mqtt:
@@ -179,5 +257,5 @@ cases:
       home:
         zwave:
           enabled: true
-          storage_class: replicated
+          storage_class: single
     expectError: true
