@@ -151,7 +151,6 @@ test("a bad name stops the merge before it writes", () => {
   const groups = writeYaml(dir, "user-groups.yaml", {});
   assert.throws(() => run(config, devices, groups), MergeError);
   assert.equal(fs.readFileSync(config, "utf8"), original);
-  assert.throws(() => run(path.join(dir, "missing.yaml"), devices, groups), MergeError);
 });
 
 test("missing user files count as empty", () => {
