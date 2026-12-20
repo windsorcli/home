@@ -3,5 +3,7 @@ kind: Configuration
 metadata:
   name: configuration
 spec:
+  execution:
+    parallel: 1
   timeouts:
     assert: 5m

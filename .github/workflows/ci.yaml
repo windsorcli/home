@@ -10,8 +10,8 @@
 #   image:       builds, scans, and pushes each listed image (image.yaml)
 #   chart:       tests, packages, pushes, and signs each listed chart (chart.yaml)
 #   Images:      waits for the image and chart jobs and checks their pins; the required check
-#   integration: brings up the local context and runs task harness:check; runs on
-#                same-repo PRs that change src, kustomize, or contexts, and on pushes to main
+#   integration: brings up the local context and runs the Chainsaw tests of its facets; runs on
+#                same-repo PRs that change src, kustomize, contexts, or tests/e2e, and on pushes to main
 #   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
 #                after tests and images succeed; a v*.*.* tag already in the registry fails the job
 #
@@ -195,7 +195,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: |
-          if [ "$EVENT" = pull_request ] && git diff --quiet "$BASE" HEAD -- src charts kustomize contexts windsor.yaml; then
+          if [ "$EVENT" = pull_request ] && git diff --quiet "$BASE" HEAD -- src charts kustomize contexts tests/e2e scripts/harness-check.sh windsor.yaml; then
             echo "integration=false" >> "$GITHUB_OUTPUT"
           else
             echo "integration=true" >> "$GITHUB_OUTPUT"
@@ -335,8 +335,16 @@ jobs:
         timeout-minutes: 25
         run: windsor up --verbose
 
-      - name: Run the harness checks
-        run: task harness:check
+      - name: Install Chainsaw
+        uses: kyverno/action-install-chainsaw@1223ef75bedeb59c4e7b5455463d4316e76dff01 # v0.2.15
+        with:
+          release: v0.2.15 # renovate: depName=kyverno/chainsaw
+
+      # test-harness runs scripts/harness-check.sh, so this step makes every harness check.
+      - name: Run the e2e tests
+        run: >-
+          windsor exec -- task test:e2e
+          SELECTOR='facet in (app-tuya2mqtt, app-lutron2mqtt, app-automations, test-harness)'
 
       - name: Collect diagnostics
         if: failure()
