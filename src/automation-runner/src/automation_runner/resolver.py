@@ -49,7 +49,7 @@ class Device:
 
     @property
     def topic_prefix(self) -> str:
-        """The topic path of the device below its bridge: `zwave/<zone>/<id>`, else `<bridge>/<id>`."""
+        """Return `zwave/<zone>/<id>` for a Z-Wave node, else `<bridge>/<id>`."""
         if self.bridge == ZWAVE and self.zone is not None:
             return f"{ZWAVE}/{self.zone}/{self.id}"
         return f"{self.bridge}/{self.id}"
