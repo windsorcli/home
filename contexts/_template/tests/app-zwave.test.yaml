@@ -20,6 +20,7 @@ cases:
             interval: 5m
             components:
               - zwave
+              - zwave/websocket
             substitutions:
               zwave_keys_secret: zwave-keys
       terraform:
@@ -34,6 +35,29 @@ cases:
             components:
               - zwave/device
               - home-assistant
+
+  - name: closes port 3000 when the websocket is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          websocket:
+            enabled: false
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/websocket
 
   - name: deploys nothing when zwave is disabled
     values:

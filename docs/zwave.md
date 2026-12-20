@@ -7,6 +7,7 @@ Z-Wave JS UI is an opt-in app. Set `home.zwave.enabled` to `true` to run it. It 
 | `home.zwave.enabled` | `false` | Deploys Z-Wave JS UI. |
 | `home.zwave.keys_secret` | `zwave-keys` | Name of the Secret that you make with the network keys. |
 | `home.zwave.admin_password` | generated | Password of the `admin` user for the first start. |
+| `home.zwave.websocket.enabled` | `true` | Lets the Home Assistant pod reach the WebSocket server on port 3000. |
 | `home.zwave.secret_ttl_days` | `0` | Days before the generated session secret regenerates. |
 | `home.zwave.secret_rotation` | unset | A new value regenerates the generated session secret. |
 
@@ -59,7 +60,7 @@ kubectl -n zwave port-forward svc/zwave 8091:8091
 
 Z-Wave JS UI reads the admin password on the first start only, when it has no users. A later change to the Secret does not change the password. Change the password in the web UI, in Settings, Users. The generated Secrets hold no other credential, and the network keys are not in them.
 
-A seed step runs before each start. It keeps the login on, and it sets the MQTT connection to the broker with the user `zwave`, which has its own topic root `zwave`. On a new settings file it also sets the gateway to publish plain values on topics by node ID, such as `zwave/5/38/0/currentValue`. The seed keeps the gateway values of an existing file. For routines, set the value payload to Just value, and turn off node names in topics and the use of locations in topics. If you turn the login off in the web UI, the next start turns it on again. The seed does not change other settings.
+A seed step runs before each start. It keeps the login on, and it sets the MQTT connection to the broker with the user `zwave`, which has its own topic root `zwave`. On a new settings file it also sets the gateway to publish plain values on topics by node ID below the node location, such as `zwave/home/5/38/0/currentValue`. The seed keeps the gateway values of an existing file. For routines, set the value payload to Just value, and turn off node names in topics. Locations stay in topics, because they carry the zone. If you turn the login off in the web UI, the next start turns it on again. The seed does not change other settings.
 
 ## Include devices
 
@@ -72,24 +73,25 @@ Home Assistant reads Z-Wave devices through the `zwave_js` integration. It does 
 1. In Home Assistant, go to Settings, Devices and services, Add integration, and choose Z-Wave.
 2. Clear the option to use the Z-Wave JS add-on, and enter the URL `ws://zwave.zwave.svc:3000`.
 
-The `home.zwave` key does not add the integration, because the Home Assistant facet does not wire other integrations. The WebSocket server on port 3000 has no login. A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach it, and the Service has no Ingress. The pod can reach only DNS and the MQTT broker.
+The `home.zwave` key does not add the integration, because the Home Assistant facet does not wire other integrations. The WebSocket server on port 3000 has no login, and it skips the broker ACL. Home Assistant can write each value of each node through it, also the locks and garage openers in the `secure` zone. A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach it, and the Service has no Ingress. The pod can reach only DNS and the MQTT broker. To close the port, set `home.zwave.websocket.enabled` to `false`; Home Assistant then has no Z-Wave integration.
 
 ## Control a Z-Wave light from a routine
 
-When `home.automations.enabled` is true, the `automations` namespace can read `zwave/#` and write only the switch and color topics: `targetValue` of command classes 38 and 37, and `targetColor` of command class 51, with or without a color component. A routine MUST list those topics in its own `subscribe` and `publish` lists:
+When `home.automations.enabled` is true, the `automations` namespace can read `zwave/#` and write the `targetValue` and `targetColor` topics of nodes in the `home` zone. A routine MUST list those topics in its own `subscribe` and `publish` lists:
 
 ```yaml
 subscribe:
   - zwave/#
 publish:
-  - zwave/+/38/+/targetValue/set
-  - zwave/+/37/+/targetValue/set
-  - zwave/+/51/+/targetColor/set
-  - zwave/+/51/+/targetColor/+/set
+  - zwave/home/+/+/+/targetValue/set
+  - zwave/home/+/+/+/targetColor/set
+  - zwave/home/+/+/+/targetColor/+/set
   - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
 ```
 
-The export lists each command class by number. It has no class wildcard, because `zwave/+/+/+/targetValue/set` also matches Basic (32), and many locks and garage openers map a Basic Set to unlock or open. The export MUST NOT include Basic (32), Door Lock (98), Barrier Operator (102), Entry Control, User Code, Security, Configuration (112), or any driver call under `api/` other than `getNodes`. To let routines control another class, add one filter with its class number and its write property to `exports.publish` in `kustomize/home/install/zwave/mqtt-user.yaml`, and to the routine list above. Look up the write property of the class in the pinned Z-Wave JS version, because classes differ: `targetValue` for 37 and 38, `targetColor` for 51.
+The zone is the node location in Z-Wave JS UI. Set each node location to `home` or `secure`. The seed turns on locations in topics, so a node with location `home` has the topics `zwave/home/<node>/<class>/<endpoint>/<property>`. A node with no location, or with another location, matches no write grant. Routines and Home Assistant cannot write it until you set its location. The export has no filter for `zwave/secure/`, for `broadcast/` or `multicast/` driver calls, or for a driver call under `api/` other than `getNodes`. The class level is a wildcard, so a new class that uses `targetValue` or `targetColor` needs no change in `home`. Door Lock (98) and Barrier Operator (102) use other properties, so a routine cannot write them on a `home` node.
+
+The seed also turns on gateway events, which Z-Wave JS UI sends on `zwave/_EVENTS/`.
 
 Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller and each node that has no name.
 

@@ -39,6 +39,7 @@ tasks:
       - task: test:images
       - task: test:zigbee2mqtt-merge
       - task: test:zwave-seed
+      - task: test:zwave-grants
       - task: test:prometheus-rules
       - task: test:home-assistant-access
       - task: test:home-assistant-project-files
@@ -163,6 +164,12 @@ tasks:
         image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
         docker run --rm --entrypoint node -e NODE_PATH=/app/node_modules \
           -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/merge.test.cjs
+
+  test:zwave-grants:
+    desc: Check the zwave exports and borrower entries stay in the home zone
+    silent: true
+    cmds:
+      - scripts/test-zwave-grants.sh
 
   test:zwave-seed:
     desc: Run the Z-Wave JS UI seed script tests in the Z-Wave JS UI image

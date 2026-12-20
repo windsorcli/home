@@ -162,6 +162,14 @@ properties:
             type: string
             sensitive: true
             description: Password of the admin user for the Z-Wave JS UI login, stored in the zwave-admin Secret. Generated when unset. Z-Wave JS UI reads it on the first start only, so change the password in the web UI afterwards.
+          websocket:
+            type: object
+            properties:
+              enabled:
+                type: boolean
+                default: true
+                description: Let the Home Assistant pod reach the Z-Wave JS UI WebSocket server on port 3000. The server has no login and skips the broker ACL, so Home Assistant can write each Z-Wave node. Set false to close the port; Home Assistant then has no Z-Wave integration.
+            additionalProperties: false
           secret_ttl_days:
             type: integer
             minimum: 0

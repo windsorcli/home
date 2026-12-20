@@ -11,14 +11,12 @@ spec:
     - zwave/#
   subscribe:
     - zwave/#
-  # List each class and property; a class wildcard matches Basic, which can unlock locks.
+  # Writes are open only in the home zone, the node location. Nodes outside it match no filter.
   exports:
     subscribe:
       - zwave/#
     publish:
-      - zwave/+/38/+/targetValue/set
-      - zwave/+/37/+/targetValue/set
-      - zwave/+/51/+/targetColor/set
-      - zwave/+/51/+/targetColor/+/set
+      - zwave/home/+/+/+/+/set
+      - zwave/home/+/+/+/+/+/set
       - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
     borrowers: []

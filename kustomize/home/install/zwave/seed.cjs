@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes the settings that the Z-Wave JS UI hardening needs into settings.json
 // on the store volume before the app starts: login on, the topic layout that
-// routines use (type, payloadType, nodeNames, ignoreLoc), and the MQTT broker with its own user.
+// routines use (type, payloadType, nodeNames, ignoreLoc, sendEvents), and the MQTT broker with its own user.
 // The web UI cannot change those keys; other keys stay as the user set them.
 //
 // Usage: seed.cjs <settings.json>
@@ -17,11 +17,12 @@ function seed(settings, env) {
     hassDiscovery: false,
     ...(settings.gateway ?? {}),
     authEnabled: true,
-    // Forced: the automation runner reads raw values on node ID topics.
+    // Forced: the broker ACL reads the zone from the node location in each topic.
     type: 0,
     payloadType: 2,
     nodeNames: false,
-    ignoreLoc: true,
+    ignoreLoc: false,
+    sendEvents: true,
   };
   out.mqtt = {
     reconnectPeriod: 3000,

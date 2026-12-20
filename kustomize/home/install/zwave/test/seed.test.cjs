@@ -29,7 +29,8 @@ test("creates settings.json with login on and the broker set", () => {
   assert.equal(out.gateway.type, 0);
   assert.equal(out.gateway.payloadType, 2);
   assert.equal(out.gateway.nodeNames, false);
-  assert.equal(out.gateway.ignoreLoc, true);
+  assert.equal(out.gateway.ignoreLoc, false);
+  assert.equal(out.gateway.sendEvents, true);
   assert.equal(out.mqtt.host, "broker.system-mqtt.svc");
   assert.equal(out.mqtt.port, 1883);
   assert.equal(out.mqtt.username, "zwave");
@@ -41,7 +42,7 @@ test("forces login on and the topic layout, and keeps the other keys the user se
   const out = seed(
     {
       zwave: { port: "/dev/zwave" },
-      gateway: { type: 1, authEnabled: false, hassDiscovery: true, payloadType: 0, nodeNames: true, ignoreLoc: false },
+      gateway: { type: 1, authEnabled: false, hassDiscovery: true, payloadType: 0, nodeNames: true, ignoreLoc: true, sendEvents: false },
       mqtt: { qos: 0, host: "other" },
     },
     env,
@@ -50,7 +51,8 @@ test("forces login on and the topic layout, and keeps the other keys the user se
   assert.equal(out.gateway.type, 0);
   assert.equal(out.gateway.payloadType, 2);
   assert.equal(out.gateway.nodeNames, false);
-  assert.equal(out.gateway.ignoreLoc, true);
+  assert.equal(out.gateway.ignoreLoc, false);
+  assert.equal(out.gateway.sendEvents, true);
   assert.equal(out.gateway.hassDiscovery, true);
   assert.equal(out.mqtt.qos, 0);
   assert.equal(out.mqtt.host, "broker.system-mqtt.svc");
