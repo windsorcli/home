@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/windsorcli/home/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/windsorcli/home/actions/workflows/ci.yaml)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/windsorcli/home/badge)](https://scorecard.dev/viewer/?uri=github.com/windsorcli/home)
 
 Home is a [Windsor](https://github.com/windsorcli/cli) blueprint for the apps that a household runs. It uses [Core](https://github.com/windsorcli/core) as a source: Core brings up the Kubernetes platform, and Home adds one opt-in facet for each app.
 
