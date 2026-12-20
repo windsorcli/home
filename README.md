@@ -46,11 +46,13 @@ windsor up
 windsor configure network
 ```
 
-Then run the checks. They press a button on the simulated Lutron Pico remote, and expect the runner to switch on a simulated Tuya light through MQTT:
+Then run the Chainsaw e2e tests of the facets that the local context deploys. They include the harness checks, which press a button on the simulated Lutron Pico remote and expect the runner to switch on a simulated Tuya light through MQTT:
 
 ```bash
-task harness:check
+windsor exec -- task test:e2e SELECTOR='facet in (app-tuya2mqtt, app-lutron2mqtt, app-automations, test-harness)'
 ```
+
+`task harness:check` runs the harness checks alone.
 
 `windsor down --destroy` removes the cluster. [`src/harness`](src/harness/README.md) describes the simulators and the fake devices.
 

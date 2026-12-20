@@ -1,0 +1,89 @@
+# Asserts that lutron2mqtt is ready, publishes discovery and state for the simulated hub, and follows the simulator.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-lutron2mqtt
+  labels:
+    facet: app-lutron2mqtt
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: lutron2mqtt
+                namespace: lutron2mqtt
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                namespace: lutron2mqtt
+                labels:
+                  app.kubernetes.io/name: lutron2mqtt
+              status:
+                phase: Running
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+    - name: hub-published
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              ok=
+              for _ in $(seq 1 10); do
+                out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "lutron2mqtt/#")
+                if echo "$out" | grep -q "^lutron2mqtt/hub/availability online$" \
+                  && echo "$out" | grep -q "^lutron2mqtt/2/power/state " \
+                  && echo "$out" | grep -q "^lutron2mqtt/3/power/state "; then
+                  ok=1
+                  break
+                fi
+                sleep 3
+              done
+              [ -n "$ok" ] || { echo "the hub is not online with retained state for the dimmer and the switch"; echo "$out"; exit 1; }
+        - script:
+            timeout: 1m
+            content: |
+              set -eu
+              out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "homeassistant/+/lutron2mqtt/#")
+              for id in 2 3; do
+                echo "$out" | grep -q "/${id}_.*/config " || { echo "device $id: no discovery config"; echo "$out"; exit 1; }
+              done
+      catch: &catch
+        - events:
+            namespace: lutron2mqtt
+        - podLogs:
+            namespace: lutron2mqtt
+            selector: app.kubernetes.io/name=lutron2mqtt
+            tail: 100
+        - podLogs:
+            namespace: harness
+            selector: app.kubernetes.io/name=lutron-simulator
+            tail: 100
+    - name: zone-event-reaches-mqtt
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              trap '../scripts/sim.sh lutron POST /zones/1/level "{\"level\": 0}" >/dev/null' EXIT
+              ../scripts/sim.sh lutron POST /zones/1/level '{"level": 70}' >/dev/null
+              for _ in $(seq 1 10); do
+                out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "lutron2mqtt/2/brightness/state")
+                if echo "$out" | grep -q " 70$"; then
+                  exit 0
+                fi
+                sleep 2
+              done
+              echo "the dimmer brightness did not reach 70 on MQTT"
+              echo "$out"
+              exit 1
+      catch: *catch
