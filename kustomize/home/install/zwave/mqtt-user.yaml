@@ -11,12 +11,14 @@ spec:
     - zwave/#
   subscribe:
     - zwave/#
+  # List each class and property; a class wildcard matches Basic, which can unlock locks.
   exports:
     subscribe:
       - zwave/#
     publish:
       - zwave/+/38/+/targetValue/set
       - zwave/+/37/+/targetValue/set
+      - zwave/+/51/+/targetColor/set
       - zwave/+/51/+/targetColor/+/set
       - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
     borrowers: []
