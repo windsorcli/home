@@ -3,7 +3,7 @@
 # =============================================================================
 # Runs on push-to-main, tagged releases, PRs against main, and manual dispatch.
 # Draft PRs skip every job except the image and chart jobs until marked ready.
-#   code-checks: yamllint and shellcheck
+#   code-checks: yamllint, shellcheck, and chainsaw lint of tests/e2e
 #   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
 #   changes:     lists the src/<dir> images and the charts/<chart> charts that the change affects
@@ -71,6 +71,14 @@ jobs:
           else
             echo "No shell scripts found to check"
           fi
+
+      - name: Install Chainsaw
+        uses: kyverno/action-install-chainsaw@1223ef75bedeb59c4e7b5455463d4316e76dff01 # v0.2.15
+
+      - name: Lint the Chainsaw tests
+        run: |
+          chainsaw lint configuration -f tests/e2e/.chainsaw.yaml
+          find tests/e2e -name chainsaw-test.yaml -print0 | xargs -0 -n1 chainsaw lint test -f
 
   checkov:
     name: checkov

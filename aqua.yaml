@@ -22,4 +22,5 @@ packages:
   - name: evilmartians/lefthook@v2.1.14
   - name: mikefarah/yq@v4.53.6
   - name: prometheus/prometheus@v3.16.0
+  - name: kyverno/chainsaw@v0.2.15
 

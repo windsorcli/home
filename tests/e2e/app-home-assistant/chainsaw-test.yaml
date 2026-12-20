@@ -1,0 +1,28 @@
+# Asserts the Home Assistant workload that the app-home-assistant facet deployed.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-home-assistant
+  labels:
+    facet: app-home-assistant
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: home-assistant
+                namespace: home-assistant
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+      catch:
+        - events:
+            namespace: home-assistant
+        - podLogs:
+            namespace: home-assistant
+            selector: app.kubernetes.io/name=home-assistant
+            tail: 100
