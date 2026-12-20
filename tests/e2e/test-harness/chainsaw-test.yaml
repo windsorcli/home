@@ -1,0 +1,51 @@
+# Asserts the harness simulators and runs the harness-check job, which makes every check of `harness check`.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: test-harness
+  labels:
+    facet: test-harness
+spec:
+  steps:
+    - name: simulators-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: tuya-simulator
+                namespace: harness
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: lutron-simulator
+                namespace: harness
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: batch/v1
+              kind: CronJob
+              metadata:
+                name: harness-check
+                namespace: harness
+              spec:
+                suspend: true
+    - name: harness-check
+      try:
+        - script:
+            timeout: 6m
+            content: ../../../scripts/harness-check.sh
+      catch:
+        - events:
+            namespace: harness
+        - podLogs:
+            namespace: harness
+            tail: 100

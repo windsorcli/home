@@ -48,13 +48,13 @@ windsor up
 
 As in the README, the first `windsor up` stops and asks you to run `windsor configure network`, which needs your password. Run it, then `windsor up` again.
 
-Once it's up, run the check:
+Once it's up, run the Chainsaw e2e tests for the facets that the `local` context deploys:
 
 ```bash
-task harness:check
+windsor exec -- task test:e2e SELECTOR='facet in (app-tuya2mqtt, app-lutron2mqtt, app-automations, test-harness)'
 ```
 
-It presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.
+They include the harness check, which presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. To run only the harness check, use `task harness:check`. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.
 
 To tear it down:
 
