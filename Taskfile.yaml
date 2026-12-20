@@ -47,6 +47,12 @@ tasks:
       - task: test:zigbee2mqtt-roll
       - task: test:panel
 
+  test:e2e:
+    desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e SELECTOR=facet=<facet>)
+    silent: true
+    cmds:
+      - chainsaw test --config tests/e2e/.chainsaw.yaml --test-dir tests/e2e {{if .SELECTOR}}--selector {{.SELECTOR}}{{end}}
+
   test:blueprint:
     desc: Run Windsor blueprint tests
     silent: true
