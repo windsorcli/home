@@ -75,11 +75,18 @@ others:
 | Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/+`, `zigbee2mqtt/bridge/devices` |
 | Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/+/set`, and `panel/action/+` when `actions` is not empty |
 
-The panel borrows these filters from the tuya2mqtt and zigbee2mqtt bridges.
+The panel borrows the bridge filters from the tuya2mqtt and zigbee2mqtt bridges.
 The facet adds the `panel` namespace to `exports.borrowers` of each bridge
 user through the `tuya2mqtt/panel` and `zigbee2mqtt/panel` components. The
-broker listeners do not change. The `panel/actions` component adds
-`panel/action/+` to the user when `actions` is not empty.
+broker listeners do not change.
+
+The panel owns `panel/action/+`. When `actions` is not empty, the
+`panel/actions` component sets `topicRoots: [panel]` on the user, so the
+broker accepts the publish filter without a bridge export. The component also
+exports `panel/action/+` for subscribe. When `home.automations.enabled` is
+`true`, the `panel/automations` component lists the namespace `automations`
+under `exports.borrowers`, so a routine can set `mqtt.subscribe:
+[panel/action/+]`.
 
 The panel cannot publish to a `get` topic, a bridge request topic, or the
 Home Assistant discovery root. A compromised page or a compromised panel

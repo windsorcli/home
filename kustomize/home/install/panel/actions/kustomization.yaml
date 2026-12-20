@@ -6,5 +6,15 @@ patches:
       name: panel
     patch: |-
       - op: add
+        path: /spec/topicRoots
+        value:
+          - panel
+      - op: add
         path: /spec/publish/-
         value: panel/action/+
+      - op: add
+        path: /spec/exports
+        value:
+          subscribe:
+            - panel/action/+
+          borrowers: []

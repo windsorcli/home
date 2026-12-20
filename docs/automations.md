@@ -95,7 +95,7 @@ A `header` has a `name` and one source. Set `value`, such as `${secret("example_
 
 When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Z-Wave JS UI) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
 
-A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, and for `homeassistant-events/#` when Home Assistant is on. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
+A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, for `homeassistant-events/#` when Home Assistant is on, and for `panel/action/+` when `home.panel.actions` is set. For any other source app, add the grant to its `MQTTUser` yourself. A reader of the status topic of a routine needs `consumer: true` on its own `MQTTUser`.
 
 ## Home Assistant events
 

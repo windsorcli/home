@@ -2,6 +2,7 @@
 # The panel reads state and writes only the /set topics of the bridges. Each filter is
 # borrowed from a bridge, so the broker grants it only when that bridge exports it to
 # the panel namespace (see the panel components of the tuya2mqtt and zigbee2mqtt installs).
+# The panel/actions component adds panel/action/+ under the root of the panel itself.
 apiVersion: mqtt.windsorcli.dev/v1alpha1
 kind: MQTTUser
 metadata:
