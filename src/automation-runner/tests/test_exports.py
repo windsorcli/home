@@ -50,3 +50,24 @@ def test_zwave_routine_contract_matches_exports() -> None:
     contract = yaml.safe_load(block.group(1))
     assert set(contract["publish"]) <= set(exports["publish"])
     assert set(contract["subscribe"]) <= set(exports["subscribe"])
+
+
+FORBIDDEN_ZWAVE_CLASSES = {"32", "98", "99", "102", "111", "112", "152", "159"}
+ZWAVE_API_PREFIX = "zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/"
+ZWAVE_ALLOWED_API = ZWAVE_API_PREFIX + "getNodes/set"
+
+
+def test_zwave_publish_exports_name_each_class() -> None:
+    exports = _exports(INSTALL / "zwave")
+    assert exports is not None
+    for topic in exports["publish"]:
+        if topic.startswith(ZWAVE_API_PREFIX):
+            assert topic == ZWAVE_ALLOWED_API, f"driver call exported: {topic}"
+            continue
+        parts = topic.split("/")
+        assert parts[0] == "zwave" and parts[1] == "+", topic
+        assert parts[2].isdigit(), f"class is not a number: {topic}"
+        assert parts[2] not in FORBIDDEN_ZWAVE_CLASSES, f"forbidden class exported: {topic}"
+        assert parts[3] == "+" and parts[-1] == "set", topic
+        assert re.fullmatch(r"target[A-Za-z]+", parts[4]), f"not a write property: {topic}"
+        assert "#" not in parts, topic

@@ -76,7 +76,7 @@ The `home.zwave` key does not add the integration, because the Home Assistant fa
 
 ## Control a Z-Wave light from a routine
 
-When `home.automations.enabled` is true, the `automations` namespace can read `zwave/#` and write only the switch and color topics: `targetValue` of command classes 38 and 37, and `targetColor` of command class 51. A routine MUST list those topics in its own `subscribe` and `publish` lists:
+When `home.automations.enabled` is true, the `automations` namespace can read `zwave/#` and write only the switch and color topics: `targetValue` of command classes 38 and 37, and `targetColor` of command class 51, with or without a color component. A routine MUST list those topics in its own `subscribe` and `publish` lists:
 
 ```yaml
 subscribe:
@@ -84,9 +84,12 @@ subscribe:
 publish:
   - zwave/+/38/+/targetValue/set
   - zwave/+/37/+/targetValue/set
+  - zwave/+/51/+/targetColor/set
   - zwave/+/51/+/targetColor/+/set
   - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
 ```
+
+The export lists each command class by number. It has no class wildcard, because `zwave/+/+/+/targetValue/set` also matches Basic (32), and many locks and garage openers map a Basic Set to unlock or open. The export MUST NOT include Basic (32), Door Lock (98), Barrier Operator (102), Entry Control, User Code, Security, Configuration (112), or any driver call under `api/` other than `getNodes`. To let routines control another class, add one filter with its class number and its write property to `exports.publish` in `kustomize/home/install/zwave/mqtt-user.yaml`, and to the routine list above. Look up the write property of the class in the pinned Z-Wave JS version, because classes differ: `targetValue` for 37 and 38, `targetColor` for 51.
 
 Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller and each node that has no name.
 
