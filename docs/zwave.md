@@ -12,6 +12,8 @@ Z-Wave JS UI is an opt-in app. Set `home.zwave.enabled` to `true` to run it. It 
 
 The volume uses the `replicated` StorageClass when the cluster has one: `cluster.storage.driver` is `mayastor`, or it is `longhorn` and `topology` is `ha`. Otherwise it uses `single`.
 
+An existing volume keeps its StorageClass, because Kubernetes does not allow a change to `storageClassName` on a claim. If the cluster has a replicated class and the volume was made as `single`, the Flux apply of the `home` layer fails. Before you upgrade, back up the Z-Wave JS UI store (`/usr/src/app/store`) and the Secret that `home.zwave.keys_secret` names. Then delete the `zwave` claim and let Flux make it again as `replicated`, and restore the store.
+
 ## Expose the Z-Wave stick
 
 `home` does not discover hardware. `core` does, through `devices` (ADR 0032). In your `core` values, set `devices.enabled` to `true` and add the key `devices.serial.zwave` for the stick. When `devices.enabled` is `true`, the Deployment requests the resource `devices.windsorcli.dev/zwave` and sets `ZWAVE_PORT` to `/dev/zwave`, so Z-Wave JS UI opens the stick without a setting in the web UI. The pod runs on the node that has the stick.
