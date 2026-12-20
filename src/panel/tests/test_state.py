@@ -33,10 +33,20 @@ def test_zigbee_state_by_friendly_name(state):
     feed(
         state,
         "zigbee2mqtt/bridge/devices",
-        json.dumps([{"ieee_address": "0xabc", "friendly_name": "neon"}]),
+        json.dumps([{"ieee_address": "0xabc", "friendly_name": "home/neon"}]),
     )
-    feed(state, "zigbee2mqtt/neon", json.dumps({"state": "ON"}))
+    feed(state, "zigbee2mqtt/home/neon", json.dumps({"state": "ON"}))
     assert state.snapshot()["devices"]["zigbee2mqtt/0xabc"]["on"] is True
+
+
+def test_zigbee_state_outside_the_home_zone_is_ignored(state):
+    feed(
+        state,
+        "zigbee2mqtt/bridge/devices",
+        json.dumps([{"ieee_address": "0xabc", "friendly_name": "secure/neon"}]),
+    )
+    feed(state, "zigbee2mqtt/secure/neon", json.dumps({"state": "ON"}))
+    assert state.snapshot()["devices"]["zigbee2mqtt/0xabc"]["on"] is None
 
 
 def test_air_converts_temperature_to_fahrenheit(state):
@@ -50,7 +60,7 @@ def test_air_converts_temperature_to_fahrenheit(state):
 
 
 def test_bad_messages_are_ignored(state):
-    feed(state, "zigbee2mqtt/neon", "not json")
+    feed(state, "zigbee2mqtt/home/neon", "not json")
     feed(state, "tuya2mqtt/id4/temperature/state", "n/a")
     feed(state, "other/topic", "x")
     assert state.snapshot()["air"]["temperature"] is None

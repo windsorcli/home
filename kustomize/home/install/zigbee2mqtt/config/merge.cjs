@@ -3,6 +3,10 @@
 // keys of Zigbee2MQTT's configuration.yaml on the data volume. The init
 // container runs it before Zigbee2MQTT starts.
 //
+// A device friendly_name is `home/<name>` or `secure/<name>`, and a group
+// friendly_name is `home/<name>`, where <name> has no "/". A user file with
+// another name fails the script, so Zigbee2MQTT does not start.
+//
 // Usage: merge.cjs <configuration.yaml> <devices.yaml> <groups.yaml>
 //
 // For each IEEE address (or group ID) in the user files, each key in the user
@@ -40,7 +44,7 @@ function loadMapping(file, what, missingOk = false) {
   return doc;
 }
 
-function checkName(file, key, entry) {
+function checkName(file, key, entry, zones) {
   if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
     throw new MergeError(`${file}: entry ${key} must be a mapping`);
   }
@@ -51,6 +55,11 @@ function checkName(file, key, entry) {
   if (/[+#]/.test(name) || name.endsWith("/") || /^[0-9]+$/.test(name)) {
     throw new MergeError(`${file}: friendly_name ${name} is not a valid MQTT topic name`);
   }
+  const parts = name.split("/");
+  if (parts.length !== 2 || parts[1] === "" || !zones.includes(parts[0])) {
+    const want = zones.map((zone) => `${zone}/<name>`).join(" or ");
+    throw new MergeError(`${file}: friendly_name ${name} must be ${want}, where <name> has no "/"`);
+  }
 }
 
 // Validates the user files. Throws MergeError on the first problem.
@@ -59,13 +68,13 @@ function validateUser(devices, groups, files = { devices: "devices.yaml", groups
     if (!IEEE.test(key)) {
       throw new MergeError(`${files.devices}: ${key} is not a lowercase IEEE address like 0x00124b0023b88a5b`);
     }
-    checkName(files.devices, key, entry);
+    checkName(files.devices, key, entry, ["home", "secure"]);
   }
   for (const [key, entry] of Object.entries(groups)) {
     if (!GROUP_ID.test(key)) {
       throw new MergeError(`${files.groups}: ${key} is not a group ID; use a positive integer`);
     }
-    checkName(files.groups, key, entry);
+    checkName(files.groups, key, entry, ["home"]);
   }
 }
 

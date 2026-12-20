@@ -54,7 +54,8 @@ ConfigMap of the panel namespace.
 
 - `areas` gives the rooms: id, name, and icon.
 - `devices` maps a device key to a room and a label. The key is
-  `tuya2mqtt/<name>` or `zigbee2mqtt/<ieee address>`.
+  `tuya2mqtt/<name>` or `zigbee2mqtt/<ieee address>`. The panel sends a Zigbee command to
+  `zigbee2mqtt/<friendly name>/set`, and the friendly name MUST start with `home/`.
 - The label `light`, `strip`, or `plug` sets the kind. A device with another
   label or another bridge is ignored.
 
@@ -72,8 +73,8 @@ others:
 
 | Direction | Filters |
 | --- | --- |
-| Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/+`, `zigbee2mqtt/bridge/devices` |
-| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/+/set`, and `panel/action/+` when `actions` is not empty |
+| Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/home/+`, `zigbee2mqtt/bridge/devices` |
+| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/home/+/set`, and `panel/action/+` when `actions` is not empty |
 
 The panel borrows the bridge filters from the tuya2mqtt and zigbee2mqtt bridges.
 The facet adds the `panel` namespace to `exports.borrowers` of each bridge
