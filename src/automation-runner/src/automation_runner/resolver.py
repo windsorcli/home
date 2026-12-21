@@ -254,8 +254,8 @@ def _parse_zwave(items: list[Any]) -> list[_BridgeDevice]:
         name = item.get("name")
         if not name:
             continue
-        zone = str(item.get("loc") or "").strip()
-        if not zone or any(c in zone for c in "/+#\0"):
+        zone = str(item.get("loc") or "")
+        if not zone or zone != zone.strip() or any(c in zone for c in "/+#\0"):
             logger.debug("skipping Z-Wave node %s: its location is not one topic level", item["id"])
             continue
         found.append(_BridgeDevice(str(item["id"]), str(name), None, _zwave_light(item), zone))

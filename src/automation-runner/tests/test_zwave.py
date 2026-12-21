@@ -112,8 +112,9 @@ def test_a_node_with_no_location_has_no_device(registry: triggers.Registry) -> N
         devices.ref("zwave/Unplaced Bulb").resolve()
 
 
-def test_a_location_with_a_wildcard_or_slash_has_no_device() -> None:
+def test_a_location_with_a_wildcard_slash_or_space_has_no_device() -> None:
     nodes = [{"id": 2, "name": "A", "loc": "a/b"}, {"id": 3, "name": "B", "loc": "+"}]
+    nodes.append({"id": 4, "name": "C", "loc": " home"})
     assert resolver.parse_bridge_devices(json.dumps(nodes).encode(), "zwave") == []
 
 
