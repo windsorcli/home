@@ -65,6 +65,20 @@ A seed step runs before each start. It keeps the login on, and it sets the MQTT 
 
 Include each device with S2 when it supports S2. Use S0 only for a device that has no S2. S0 has a weaker key exchange, and its messages are larger and slower. Use the Authenticated class for a device with a DSK, such as a lock, and the Unauthenticated class for a device without one.
 
+## Place nodes in zones
+
+A placement check runs in the `placement` container of the `zwave` pod. It uses the `zwave` MQTT user. It asks Z-Wave JS UI for the node list when it starts, every 5 minutes, and after a node is added or interviewed. Z-Wave JS UI sends those events only when `sendEvents` is on.
+
+The check skips the controller and each node that is not ready. It sets the location of each other node with `setNodeLocation`:
+
+- A node with a Door Lock (98), User Code (99), Barrier Operator (102), Entry Control (111), or Lock (118) value goes to `secure`. A node that you list in `home.zwave.secure_nodes` by ID or name also goes to `secure`.
+- A node with no location and no such value goes to `home`.
+- A node in `secure` MUST NOT move to `home`. Move it with the Z-Wave JS UI.
+
+A node with no location matches no grant, so a new lock is closed until the check places it. A lock that is already in `home` is open, because Basic (32) `targetValue` is writable on every `home` node. The check moves such a lock to `secure` and logs an ERROR. The old topics stay writable until you restart Z-Wave JS UI, so restart it when the log asks.
+
+Each move is a WARN line with the node ID, the old and new location, and the cause.
+
 ## Connect Home Assistant
 
 Home Assistant reads Z-Wave devices through the `zwave_js` integration. It does not use MQTT discovery, so the seed turns Home Assistant discovery off in Z-Wave JS UI.
@@ -92,7 +106,7 @@ The zone is the node location in Z-Wave JS UI. Set each node location to `home` 
 
 The seed also turns on gateway events, which Z-Wave JS UI sends on `zwave/_EVENTS/`.
 
-Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller and each node that has no name.
+Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller, each node that has no name, and each node that has no location. It sends and reads each value of a node on `zwave/<location>/<node>/<class>/<endpoint>/<property>`, so the zone of the node is in each topic.
 
 A rooms file selects a Z-Wave node as `zwave/<node name>`:
 
@@ -103,7 +117,7 @@ devices:
     labels: [reading]
 ```
 
-A node with no entry uses the location from Z-Wave JS UI as its area. The routine then uses the node like any other light:
+The runner does not use the location as an area. A node has an area only when the rooms file gives it one with `area_id`. The routine then uses the node like any other light:
 
 ```python
 await devices.in_area("office").light(brightness=20, color_temp=3000)

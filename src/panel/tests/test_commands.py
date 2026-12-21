@@ -4,10 +4,14 @@ from panel import commands
 
 
 def test_room_off_reaches_each_device_through_its_bridge(state):
+    state.on_message(
+        "zigbee2mqtt/bridge/devices",
+        b'[{"ieee_address": "0xabc", "friendly_name": "home/neon"}]',
+    )
     messages = commands.plan(state, {"type": "room", "room": "living_room", "on": False})
     assert ("tuya2mqtt/id1/light_switch/set", "OFF") in messages
     assert ("tuya2mqtt/id2/light_switch/set", "OFF") in messages
-    assert ("zigbee2mqtt/0xabc/set", '{"state": "OFF"}') in messages
+    assert ("zigbee2mqtt/home/neon/set", '{"state": "OFF"}') in messages
 
 
 def test_brightness_scales_and_switches_on(state):

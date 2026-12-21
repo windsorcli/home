@@ -144,6 +144,11 @@ properties:
           secret_rotation:
             type: string
             description: Any new value regenerates the generated token at the next apply.
+          secure_models:
+            type: array
+            items:
+              type: string
+            description: Device models that the placement check puts in the secure zone, such as garage openers and alarm panels. A device with a lock or pin_code expose is secure without a listing.
         additionalProperties: false
 
       zwave:
@@ -170,6 +175,11 @@ properties:
           secret_rotation:
             type: string
             description: Any new value regenerates the generated session secret at the next apply.
+          secure_nodes:
+            type: array
+            items:
+              type: string
+            description: Node IDs or names that the placement check puts in the secure zone, such as a garage opener on a generic class. A node with a lock, user code, barrier, entry control or door lock class is secure without a listing.
         additionalProperties: false
 
       tuya2mqtt:

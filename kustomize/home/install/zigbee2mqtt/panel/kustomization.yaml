@@ -10,7 +10,7 @@ patches:
         value:
           namespace: panel
           subscribe:
-            - zigbee2mqtt/+
+            - zigbee2mqtt/home/+
             - zigbee2mqtt/bridge/devices
           publish:
-            - zigbee2mqtt/+/set
+            - zigbee2mqtt/home/+/set

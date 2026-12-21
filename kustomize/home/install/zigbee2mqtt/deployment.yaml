@@ -75,7 +75,55 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
+        - name: placement
+          # artifact: type=image name=ghcr.io/koenkk/zigbee2mqtt
+          image: ghcr.io/koenkk/zigbee2mqtt:2.14.3@sha256:fb4a6b0f6868ad1cd6a9996479802b2420e599c3463b62bbff8c8cd9a908f43a
+          command:
+            - node
+            - /placement/placement.cjs
+          env:
+            - name: NODE_PATH
+              value: /app/node_modules
+            - name: MQTT_HOST
+              value: broker.system-mqtt.svc
+            - name: MQTT_PORT
+              value: "1883"
+            - name: MQTT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-zigbee2mqtt
+                  key: username
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-zigbee2mqtt
+                  key: password
+            - name: SECURE_MODELS
+              value: "${zigbee2mqtt_secure_models:=}"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            exec:
+              command:
+                - "true"
+          volumeMounts:
+            - name: placement
+              mountPath: /placement
+              readOnly: true
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: zigbee2mqtt
+        - name: placement
+          configMap:
+            name: zigbee2mqtt-placement

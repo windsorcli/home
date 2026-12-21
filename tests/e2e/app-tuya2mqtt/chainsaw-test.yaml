@@ -1,0 +1,89 @@
+# Asserts that tuya2mqtt is ready, publishes discovery and state for the four harness devices, and follows the simulator.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-tuya2mqtt
+  labels:
+    facet: app-tuya2mqtt
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: tuya2mqtt
+                namespace: tuya2mqtt
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                namespace: tuya2mqtt
+                labels:
+                  app.kubernetes.io/name: tuya2mqtt
+              status:
+                phase: Running
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+    - name: devices-published
+      try:
+        - script:
+            timeout: 5m
+            content: |
+              set -eu
+              for id in harness-light-1 harness-light-2 harness-plug harness-switch; do
+                ok=
+                for _ in $(seq 1 10); do
+                  out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt "tuya2mqtt/$id/#")
+                  if echo "$out" | grep -q "^tuya2mqtt/$id/availability online$" && echo "$out" | grep -q "/state "; then
+                    ok=1
+                    break
+                  fi
+                  sleep 3
+                done
+                [ -n "$ok" ] || { echo "$id: not online with retained state"; echo "$out"; exit 1; }
+              done
+        - script:
+            timeout: 1m
+            content: |
+              set -eu
+              out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt "homeassistant/+/tuya2mqtt/#")
+              for id in harness-light-1 harness-light-2 harness-plug harness-switch; do
+                echo "$out" | grep -q "/${id}_.*/config " || { echo "$id: no discovery config"; echo "$out"; exit 1; }
+              done
+      catch: &catch
+        - events:
+            namespace: tuya2mqtt
+        - podLogs:
+            namespace: tuya2mqtt
+            selector: app.kubernetes.io/name=tuya2mqtt
+            tail: 100
+        - podLogs:
+            namespace: harness
+            selector: app.kubernetes.io/name=tuya-simulator
+            tail: 100
+    - name: simulator-push-reaches-mqtt
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              trap '../scripts/sim.sh tuya POST /devices/harness-plug/dps "{\"dps\": {\"1\": false}}" >/dev/null' EXIT
+              ../scripts/sim.sh tuya POST /devices/harness-plug/dps '{"dps": {"1": true}}' >/dev/null
+              for _ in $(seq 1 10); do
+                out=$(../scripts/mqtt-retained.sh tuya2mqtt tuya2mqtt "tuya2mqtt/harness-plug/+/state")
+                if echo "$out" | grep -q " ON$"; then
+                  exit 0
+                fi
+                sleep 2
+              done
+              echo "the plug state did not turn ON on MQTT"
+              echo "$out"
+              exit 1
+      catch: *catch
