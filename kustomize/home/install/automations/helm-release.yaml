@@ -20,7 +20,7 @@ spec:
     images:
       python:
         # artifact: type=image name=ghcr.io/windsorcli/automation-runner-python
-        image: ghcr.io/windsorcli/automation-runner-python:0.3.7@sha256:2779e35e91f4130a46a62b697cb3c94e7c4be3442bd5a49b9bd096d375ed5b9e
+        image: ghcr.io/windsorcli/automation-runner-python:0.3.7@sha256:26b41027bece51aa873c6a0d289e4662df85e2413910cfa12c011b289cd95988
     mqttUser:
       create: true
     homeAssistantUser:
