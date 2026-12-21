@@ -1,0 +1,56 @@
+# Runs the placement check next to Z-Wave JS UI, with the zwave MQTT user.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zwave
+  namespace: zwave
+spec:
+  template:
+    spec:
+      containers:
+        - name: placement
+          # artifact: type=image name=ghcr.io/zwave-js/zwave-js-ui
+          image: ghcr.io/zwave-js/zwave-js-ui:11.28.1@sha256:3cb6d586b87213e376a91705ad0ad1bbf22e30189e2e26c63e3aadfce79b2f5e
+          command:
+            - node
+            - /placement/placement.cjs
+          env:
+            - name: NODE_PATH
+              value: /usr/src/app/node_modules
+            - name: MQTT_HOST
+              value: broker.system-mqtt.svc
+            - name: MQTT_PORT
+              value: "1883"
+            - name: MQTT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-zwave
+                  key: username
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mqtt-user-zwave
+                  key: password
+            - name: SECURE_NODES
+              value: "${zwave_secure_nodes:=}"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: placement
+              mountPath: /placement
+              readOnly: true
+      volumes:
+        - name: placement
+          configMap:
+            name: zwave-placement

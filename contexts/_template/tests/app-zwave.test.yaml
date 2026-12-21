@@ -35,6 +35,27 @@ cases:
               - zwave/device
               - home-assistant
 
+  - name: runs the placement check with the secure node list
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          secure_nodes:
+            - "12"
+            - garage
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+              - zwave/placement
+            substitutions:
+              zwave_secure_nodes: 12,garage
+
   - name: deploys nothing when zwave is disabled
     values:
       platform: docker
