@@ -21,6 +21,7 @@ SECURE_WRITES = [
     "zwave/secure/5/98/0/targetMode/set",
     "zwave/secure/5/102/0/targetState/set",
     "zwave/secure/5/37/0/targetValue/set",
+    "zwave/5/37/0/targetValue/set",
     "zwave/5/98/0/targetMode/set",
     ZWAVE_API + "setNodeLocation/set",
     ZWAVE_API + "driverFunction/set",
