@@ -169,6 +169,10 @@ spec:
             capabilities:
               drop:
                 - ALL
+          readinessProbe:
+            exec:
+              command:
+                - "true"
           volumeMounts:
             - name: placement
               mountPath: /placement
