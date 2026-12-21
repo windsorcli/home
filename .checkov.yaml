@@ -8,8 +8,6 @@ skip-path:
   - kustomize/home/install/home-assistant/.+/deployment\.yaml
   - kustomize/home/install/zigbee2mqtt/config/deployment\.yaml
   - kustomize/home/install/zwave/device/deployment\.yaml
-  - kustomize/home/install/zwave/placement/deployment\.yaml
-  - kustomize/home/install/zigbee2mqtt/placement/deployment\.yaml
 # Each skipped check applies to workloads that do not meet it today.
 skip-check:
   # Memory limits cap each pod; CPU limits would only throttle it.

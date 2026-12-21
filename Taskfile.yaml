@@ -175,7 +175,7 @@ tasks:
       - |
         image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
         docker run --rm --entrypoint node \
-          -v "$PWD/{{.DIR}}/placement:/src:ro" -w /src "$image" --test test/placement.test.cjs
+          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/placement.test.cjs
 
   test:zwave-placement:
     desc: Run the Z-Wave placement check tests in the Z-Wave JS UI image
@@ -186,7 +186,7 @@ tasks:
       - |
         image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
         docker run --rm --entrypoint node \
-          -v "$PWD/{{.DIR}}/placement:/src:ro" -w /src "$image" --test test/placement.test.cjs
+          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/placement.test.cjs
 
   test:zwave-seed:
     desc: Run the Z-Wave JS UI seed script tests in the Z-Wave JS UI image

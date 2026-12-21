@@ -1,5 +1,5 @@
 // Tests for placement.cjs. Run with:
-//   node --test kustomize/home/install/zigbee2mqtt/placement/test/placement.test.cjs
+//   node --test kustomize/home/install/zigbee2mqtt/test/placement.test.cjs
 "use strict";
 
 const assert = require("node:assert/strict");

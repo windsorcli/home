@@ -52,7 +52,6 @@ cases:
           install:
             components:
               - zwave
-              - zwave/placement
             substitutions:
               zwave_secure_nodes: 12,garage
 

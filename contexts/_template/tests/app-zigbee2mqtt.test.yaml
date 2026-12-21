@@ -58,7 +58,6 @@ cases:
           install:
             components:
               - zigbee2mqtt
-              - zigbee2mqtt/placement
             substitutions:
               zigbee2mqtt_secure_models: GD00Z-4,ZB-ALARM
 
