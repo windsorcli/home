@@ -49,7 +49,9 @@ class Device:
 
     @property
     def topic_prefix(self) -> str:
-        """Return `zwave/<zone>/<id>` for a Z-Wave node, else `<bridge>/<id>`."""
+        """Return `zigbee2mqtt/<name>`, `zwave/<zone>/<id>` when zoned, else `<bridge>/<id>`."""
+        if self.bridge == ZIGBEE:
+            return f"{ZIGBEE}/{self.name}"
         if self.bridge == ZWAVE and self.zone is not None:
             return f"{ZWAVE}/{self.zone}/{self.id}"
         return f"{self.bridge}/{self.id}"

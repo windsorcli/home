@@ -405,7 +405,7 @@ devices.
 | Call | Result |
 |---|---|
 | `ref.resolve()` | The `Device`, with `bridge`, `id`, `name`, `key`, `name_by_user`, `area_id`, `floor_id` and `labels`. |
-| `ref.topic(key, suffix="set")` | `<bridge>/<id>/<key>/<suffix>`. For a Zigbee device: `zigbee2mqtt/<ieee_address>/<suffix>`. |
+| `ref.topic(key, suffix="set")` | `<bridge>/<id>/<key>/<suffix>`. A Zigbee device has `zigbee2mqtt/<friendly_name>/<suffix>`; the name includes the zone, such as `home/plug-b88a5b`. |
 | `await ref.publish(key, payload)` | Sends `payload` to `ref.topic(key)` with `mqtt.publish`. For a Zigbee device, it sends `{key: payload}`. |
 | `await ref.light(state=, brightness=, color_temp=, color=)` | Sets a light or switch from the `exposes` of the device; see [Lights](#lights). Returns `False` when a message was refused or dropped. |
 | `devices.find(area=, floor=, label=, bridge=)` | Each device that matches all of the filters that you give. |
@@ -464,8 +464,10 @@ async def changed(event):
         await neon.publish("brightness", 254)
 ```
 
-A command goes to `zigbee2mqtt/<ieee_address>/set` as the JSON object
-`{key: payload}`, so a rename does not misroute it. `group.publish` sends one
+A command goes to `zigbee2mqtt/<friendly_name>/set` as the JSON object
+`{key: payload}`. The runner reads the name at each command, so the next
+command after a rename goes to the new name. The grants allow
+`zigbee2mqtt/home/+/set`, so a device in the `secure` zone gets no command. `group.publish` sends one
 message for each Zigbee member. To send several keys in one message, use
 `mqtt.publish(ref.topic("state"), {...})`.
 
@@ -571,7 +573,7 @@ the range of the device:
   value is a linear map of the Kelvin value into `value_min` to `value_max`.
 - `color` becomes CIE x/y for a `color_xy` feature.
 
-A Zigbee2MQTT device gets one JSON object on `zigbee2mqtt/<ieee_address>/set`.
+A Zigbee2MQTT device gets one JSON object on `zigbee2mqtt/<friendly_name>/set`.
 Tuya and Lutron devices get one message for each property, in the order
 state, brightness, color_temp. The runtime skips a value that the device has no
 feature for and logs it at debug level. A device with no `light` or
