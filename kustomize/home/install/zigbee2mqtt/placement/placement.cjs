@@ -45,15 +45,21 @@ function plan(devices, groups = [], secureModels = new Set()) {
     const zone = zoneOf(device.friendly_name);
     const cause = secureCause(device, secureModels);
     const to = cause ? "secure" : zone === "" ? "home" : zone;
-    if (to === zone) continue;
-    const suffix = baseName(device, zone).replace(/\//g, "-");
     const memberOf = groups
       .filter((g) => (g.members ?? []).some((m) => m.ieee_address === device.ieee_address))
       .map((g) => g.id);
+    if (to === zone) {
+      if (zone === "secure" && memberOf.length > 0) {
+        moves.push({ id: device.ieee_address, from: device.friendly_name, to: device.friendly_name, rename: false, secure: true, cause: "secure device in a group", groups: memberOf });
+      }
+      continue;
+    }
+    const suffix = baseName(device, zone).replace(/\//g, "-");
     moves.push({
       id: device.ieee_address,
       from: device.friendly_name,
       to: `${to}/${suffix}`,
+      rename: true,
       secure: to === "secure",
       cause: cause ?? "no secure capability",
       groups: to === "secure" ? memberOf : [],
@@ -77,14 +83,17 @@ function run(env, mqtt, log = console) {
     reconnectPeriod: 3000,
   });
   const send = (path, body) => client.publish(`${base}/bridge/request/${path}`, JSON.stringify(body));
-  let devices = [];
-  let groups = [];
+  let devices = null;
+  let groups = null;
   const reconcile = () => {
+    if (devices === null || groups === null) return;
     for (const move of plan(devices, groups, secureModels)) {
-      send("device/rename", { from: move.id, to: move.to, homeassistant_rename: false });
-      log.warn(`WARN ${describe(move)}`);
+      if (move.rename) {
+        send("device/rename", { from: move.id, to: move.to, homeassistant_rename: false });
+        log.warn(`WARN ${describe(move)}`);
+      }
       if (move.secure) {
-        send("device/options", { id: move.id, options: { homeassistant: null } });
+        if (move.rename) send("device/options", { id: move.id, options: { homeassistant: null } });
         for (const group of move.groups) {
           send("group/members/remove", { group, device: move.id });
           log.warn(`WARN device ${move.id} removed from group ${group}: secure device`);
@@ -105,6 +114,7 @@ function run(env, mqtt, log = console) {
       reconcile();
     } else if (topic === `${base}/bridge/groups`) {
       groups = body;
+      reconcile();
     } else if (body.status === "error") {
       log.error(`ERROR ${topic}: ${body.error}`);
     }

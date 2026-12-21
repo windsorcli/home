@@ -50,6 +50,6 @@ test("uses the secure node list by ID or name", () => {
   assert.equal(plan([{ ...bulb, loc: "home" }], new Set(["lamp"]))[0].to, "secure");
 });
 
-test("moves a node with an unknown location to home", () => {
-  assert.equal(plan([{ ...bulb, loc: "kitchen" }])[0].to, "home");
+test("leaves a node with another location alone", () => {
+  assert.deepEqual(plan([{ ...bulb, loc: "kitchen" }]), []);
 });

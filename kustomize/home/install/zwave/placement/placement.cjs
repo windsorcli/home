@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Puts each Z-Wave node in the home or secure zone by setting its location through
 // the Z-Wave JS UI MQTT API. A node with a secure command class goes to secure; any
-// other node with no location goes to home. A node never moves from secure to home.
+// other node with no location goes to home. A node with another location stays put. A node never moves from secure to home.
 //
 // Environment: MQTT_HOST, MQTT_PORT, MQTT_USERNAME, MQTT_PASSWORD,
 // SECURE_NODES (comma list of node IDs or names), INTERVAL_SECONDS (default 300)
@@ -41,7 +41,7 @@ function plan(nodes, secureNodes = new Set()) {
     const cause = secureCause(node, secureNodes);
     if (cause) {
       if (from !== "secure") moves.push({ id: node.id, from, to: "secure", cause, restart: from === "home" });
-    } else if (from !== "home" && from !== "secure") {
+    } else if (from === "") {
       moves.push({ id: node.id, from, to: "home", cause: "no secure command class", restart: false });
     }
   }

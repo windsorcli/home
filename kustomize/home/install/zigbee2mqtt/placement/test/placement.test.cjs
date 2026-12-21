@@ -65,3 +65,10 @@ test("replaces a slash in a bare name", () => {
   const [move] = plan([device({ friendly_name: "a/b" })]);
   assert.equal(move.to, "home/a-b");
 });
+
+test("removes a device already in secure from its groups without a rename", () => {
+  const groups = [{ id: 3, members: [{ ieee_address: "0x1" }] }];
+  const [move] = plan([device({ friendly_name: "secure/front", definition: lock })], groups);
+  assert.equal(move.rename, false);
+  assert.deepEqual(move.groups, [3]);
+});
