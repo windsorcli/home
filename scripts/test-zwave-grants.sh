@@ -12,10 +12,8 @@ render() {
   kubectl kustomize "$work"
 }
 
-render zwave zwave/websocket zwave/automations | yq -o=json -I0 | python3 -I "$root/scripts/test-zwave-grants.py"
+render zwave zwave/automations | yq -o=json -I0 | python3 -I "$root/scripts/test-zwave-grants.py"
 
-open=$(render zwave zwave/websocket | yq 'select(.kind == "NetworkPolicy").spec.ingress[].ports[].port')
-closed=$(render zwave | yq 'select(.kind == "NetworkPolicy").spec.ingress | length')
-[ "$open" = 3000 ] || { echo "FAIL: the websocket component does not open port 3000" >&2; exit 1; }
-[ "$closed" = 0 ] || { echo "FAIL: the zwave component opens ingress without the websocket component" >&2; exit 1; }
-echo "zwave port 3000 rules hold"
+open=$(render zwave | yq 'select(.kind == "NetworkPolicy").spec.ingress[].ports[].port')
+[ "$open" = 3000 ] || { echo "FAIL: the zwave NetworkPolicy does not open port 3000 to Home Assistant" >&2; exit 1; }
+echo "zwave port 3000 rule holds"

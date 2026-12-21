@@ -7,7 +7,6 @@ Z-Wave JS UI is an opt-in app. Set `home.zwave.enabled` to `true` to run it. It 
 | `home.zwave.enabled` | `false` | Deploys Z-Wave JS UI. |
 | `home.zwave.keys_secret` | `zwave-keys` | Name of the Secret that you make with the network keys. |
 | `home.zwave.admin_password` | generated | Password of the `admin` user for the first start. |
-| `home.zwave.websocket.enabled` | `true` | Lets the Home Assistant pod reach the WebSocket server on port 3000. |
 | `home.zwave.secret_ttl_days` | `0` | Days before the generated session secret regenerates. |
 | `home.zwave.secret_rotation` | unset | A new value regenerates the generated session secret. |
 
@@ -73,7 +72,7 @@ Home Assistant reads Z-Wave devices through the `zwave_js` integration. It does 
 1. In Home Assistant, go to Settings, Devices and services, Add integration, and choose Z-Wave.
 2. Clear the option to use the Z-Wave JS add-on, and enter the URL `ws://zwave.zwave.svc:3000`.
 
-The `home.zwave` key does not add the integration, because the Home Assistant facet does not wire other integrations. The WebSocket server on port 3000 has no login, and it skips the broker ACL. Home Assistant can write each value of each node through it, also the locks and garage openers in the `secure` zone. A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach it, and the Service has no Ingress. The pod can reach only DNS and the MQTT broker. To close the port, set `home.zwave.websocket.enabled` to `false`; Home Assistant then has no Z-Wave integration.
+The `home.zwave` key does not add the integration, because the Home Assistant facet does not wire other integrations. The WebSocket server on port 3000 has no login, and it skips the broker ACL. Home Assistant can write each value of each node through it, also the locks and garage openers in the `secure` zone. A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach it, and the Service has no Ingress. The pod can reach only DNS and the MQTT broker. The port stays open until the secure gate replaces the integration.
 
 ## Control a Z-Wave light from a routine
 

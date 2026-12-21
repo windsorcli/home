@@ -11,8 +11,18 @@ spec:
   policyTypes:
     - Ingress
     - Egress
-  # The websocket component adds the one ingress rule, for the WebSocket server.
-  ingress: []
+  ingress:
+    # Only Home Assistant reaches the WebSocket server.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: home-assistant
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: home-assistant
+      ports:
+        - protocol: TCP
+          port: 3000
   egress:
     - to:
         - namespaceSelector:
