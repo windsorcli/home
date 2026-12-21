@@ -32,14 +32,14 @@ def _key(value: str, bridge: str | None = ZWAVE) -> str:
 def _send(device: Device, key: str, payload: Any) -> tuple[str, Any]:
     """Return the topic and the payload that set `key` of the device."""
     if device.bridge == ZIGBEE:
-        return f"{ZIGBEE}/{device.id}/set", {key: payload}
+        return f"{device.topic_prefix}/set", {key: payload}
     return f"{device.topic_prefix}/{key}/set", payload
 
 
 def _messages(device: Device, steps: list[tuple[str, Any]]) -> list[tuple[str, Any]]:
     """Return the messages for `(property, value)` steps: one JSON object for Zigbee2MQTT."""
     if device.bridge == ZIGBEE:
-        return [(f"{ZIGBEE}/{device.id}/set", dict(steps))] if steps else []
+        return [(f"{device.topic_prefix}/set", dict(steps))] if steps else []
     return [(f"{device.topic_prefix}/{key}/set", value) for key, value in steps]
 
 
@@ -69,12 +69,12 @@ class DeviceRef:
         return triggers.current.resolver.resolve(self.name, self.area)
 
     def topic(self, key: str, suffix: str = "set") -> str:
-        """Return `<base>/<id>/<key>/<suffix>`; a Zigbee device has `<base>/<id>/<suffix>`."""
+        """Return `<prefix>/<key>/<suffix>`; a Zigbee device has `<prefix>/<suffix>`."""
         device = self.resolve()
         _key(key, device.bridge)
         _level(suffix, "suffix")
         if device.bridge == ZIGBEE:
-            return f"{ZIGBEE}/{device.id}/{suffix}"
+            return f"{device.topic_prefix}/{suffix}"
         if device.bridge == ZWAVE:
             return f"{device.topic_prefix}/{key}" + ("/set" if suffix == "set" else "")
         return f"{device.topic_prefix}/{key}/{suffix}"
@@ -82,7 +82,7 @@ class DeviceRef:
     async def publish(self, key: str, payload: Any) -> bool:
         """Send `payload` to the `set` topic of `key` with `mqtt.publish`.
 
-        A Zigbee device gets the JSON object `{key: payload}` on `<base>/<id>/set`.
+        A Zigbee device gets the JSON object `{key: payload}` on `zigbee2mqtt/<friendly_name>/set`.
         """
         device = self.resolve()
         _key(key, device.bridge)

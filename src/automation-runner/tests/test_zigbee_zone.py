@@ -1,9 +1,13 @@
 """No Zigbee2MQTT export or borrower entry reaches the secure zone or a bridge request."""
 
+import asyncio
+import json
 from pathlib import Path
 
 import pytest
 import yaml
+
+from automation_runner import devices, triggers
 
 ROOT = Path(__file__).resolve().parents[3]
 ZIGBEE = ROOT / "kustomize" / "home" / "install" / "zigbee2mqtt"
@@ -71,3 +75,28 @@ def test_no_publish_filter_is_a_wildcard_or_names_a_request() -> None:
         assert not topic_filter.endswith("#"), f"{source}: {topic_filter}"
         assert "/request/" not in topic_filter, f"{source}: {topic_filter}"
         assert topic_filter.startswith("zigbee2mqtt/home/"), f"{source}: {topic_filter}"
+
+
+IEEE = "0x00124b0023b88a5b"
+
+
+def test_the_runner_sends_zigbee_commands_to_topics_that_the_grants_allow() -> None:
+    sent: list[str] = []
+
+    async def publisher(topic: str, payload: object, retain: bool) -> bool:
+        sent.append(topic)
+        return True
+
+    triggers.current = triggers.Registry(("zigbee2mqtt/#",), None)
+    triggers.current.publisher = publisher
+    listing = [{"ieee_address": IEEE, "friendly_name": "home/plug-b88a5b", "type": "Router"}]
+    triggers.current.resolver.update("zigbee2mqtt", json.dumps(listing).encode())
+    for name in (f"zigbee2mqtt/{IEEE}", "zigbee2mqtt/home/plug-b88a5b"):
+        ref = devices.ref(name)
+        sent += [ref.topic("state"), ref.topic("state", "get")]
+        assert asyncio.run(ref.publish("state", "ON"))
+        assert asyncio.run(devices.select(bridge="zigbee2mqtt").publish("state", "ON")) == []
+    assert len(sent) == 8
+    assert not any(IEEE in topic for topic in sent)
+    for topic in sent:
+        assert any(_matches(f, topic) for _, f in _publish_filters()), topic

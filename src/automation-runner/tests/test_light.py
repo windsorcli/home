@@ -214,7 +214,7 @@ def test_zigbee_gets_one_json_object_with_mireds_and_xy(sent: list[tuple[str, ob
     light("Studio Strip", brightness=50, color_temp=4000, color="#FF0000")
     assert len(sent) == 1
     topic, payload = sent[0]
-    assert topic == "zigbee2mqtt/0x01/set"
+    assert topic == "zigbee2mqtt/Studio Strip/set"
     assert isinstance(payload, dict)
     assert list(payload) == ["brightness", "color_temp", "color"]
     assert payload["brightness"] == 127
@@ -227,15 +227,15 @@ def test_zigbee_color_temp_is_mireds_held_to_the_range(
     sent: list[tuple[str, object]], kelvin: int, mireds: int
 ) -> None:
     light("Studio Strip", color_temp=kelvin)
-    assert sent == [("zigbee2mqtt/0x01/set", {"color_temp": mireds})]
+    assert sent == [("zigbee2mqtt/Studio Strip/set", {"color_temp": mireds})]
 
 
 def test_zigbee_state_and_switch(sent: list[tuple[str, object]]) -> None:
     light("Studio Strip", state="OFF")
     light("Studio Neon", state="ON")
     assert sent == [
-        ("zigbee2mqtt/0x01/set", {"state": "OFF"}),
-        ("zigbee2mqtt/0x02/set", {"state": "ON"}),
+        ("zigbee2mqtt/Studio Strip/set", {"state": "OFF"}),
+        ("zigbee2mqtt/Studio Neon/set", {"state": "ON"}),
     ]
 
 
@@ -311,8 +311,8 @@ def test_a_group_sets_a_mixed_room_and_skips_devices_with_no_expose(
         ("lutron2mqtt/7/brightness/set", 50),
         ("tuya2mqtt/b1/light_brightness/set", 500),
         ("tuya2mqtt/p1/switch_1/set", "ON"),
-        ("zigbee2mqtt/0x01/set", {"brightness": 127}),
-        ("zigbee2mqtt/0x02/set", {"state": "ON"}),
+        ("zigbee2mqtt/Studio Neon/set", {"state": "ON"}),
+        ("zigbee2mqtt/Studio Strip/set", {"brightness": 127}),
     ]
     assert "lutron2mqtt/Studio Pico has no light or switch expose" in caplog.text
 
