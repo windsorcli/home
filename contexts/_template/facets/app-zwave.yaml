@@ -50,6 +50,7 @@ flux:
       interval: 5m
       substitutions:
         zwave_keys_secret: ${home.zwave.keys_secret ?? 'zwave-keys'}
+        zwave_secure_nodes: "${join(home.zwave.secure_nodes ?? [], ',')}"
 
   # Admin password for the first start, from the user's value or the generated one.
   - name: home
