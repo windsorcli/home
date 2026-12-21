@@ -424,12 +424,17 @@ The resolver reads the answer to `getNodes` on
 `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` when a `subscribe` filter
 covers it, for example `zwave/#`. While a `publish` rule allows the request
 topic `.../getNodes/set`, the worker sends the request at start and every
-5 minutes. The resolver skips the controller and nodes with no id or name,
-and uses the `loc` of a node as its area. A rooms entry names a node as
-`zwave/<name>`. The routine sees the node as a light when it has a Multilevel
+5 minutes. The resolver skips the controller and nodes with no id, name, or
+`loc`. The `loc` is the zone of the node, `Device.zone`, and it is not the
+area: only the rooms file gives a Z-Wave node an area. A rooms entry names a
+node as `zwave/<name>`. The routine sees the node as a light when it has a Multilevel
 Switch, a Binary Switch or Color Switch values. The state, brightness and
 color-temperature keys map to value topics such as
-`zwave/<id>/38/0/targetValue/set`.
+`zwave/<zone>/<id>/38/0/targetValue/set`. A trigger filter for a Z-Wave key is
+`zwave/+/+/<key>`, for example `zwave/+/+/38/0/currentValue`, and the handler
+runs only for the zone and the id of the node. A `publish` rule for a
+routine that controls lights in the `home` zone is
+`zwave/home/+/+/+/targetValue/set`.
 
 #### Zigbee2MQTT devices
 

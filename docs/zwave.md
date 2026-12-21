@@ -91,7 +91,7 @@ publish:
 
 The export lists each command class by number. It has no class wildcard, because `zwave/+/+/+/targetValue/set` also matches Basic (32), and many locks and garage openers map a Basic Set to unlock or open. The export MUST NOT include Basic (32), Door Lock (98), Barrier Operator (102), Entry Control, User Code, Security, Configuration (112), or any driver call under `api/` other than `getNodes`. To let routines control another class, add one filter with its class number and its write property to `exports.publish` in `kustomize/home/install/zwave/mqtt-user.yaml`, and to the routine list above. Look up the write property of the class in the pinned Z-Wave JS version, because classes differ: `targetValue` for 37 and 38, `targetColor` for 51.
 
-Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller and each node that has no name.
+Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller, each node that has no name, and each node that has no location. It sends and reads each value of a node on `zwave/<location>/<node>/<class>/<endpoint>/<property>`, so the zone of the node is in each topic.
 
 A rooms file selects a Z-Wave node as `zwave/<node name>`:
 
@@ -102,7 +102,7 @@ devices:
     labels: [reading]
 ```
 
-A node with no entry uses the location from Z-Wave JS UI as its area. The routine then uses the node like any other light:
+The runner does not use the location as an area. A node has an area only when the rooms file gives it one with `area_id`. The routine then uses the node like any other light:
 
 ```python
 await devices.in_area("office").light(brightness=20, color_temp=3000)
