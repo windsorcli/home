@@ -12,6 +12,18 @@ When you upgrade, rename every device and group in `devices.yaml` and `groups.ya
 
 After you change a file, run `windsor apply`. Windsor updates the ConfigMap and restarts Zigbee2MQTT, so the merge runs again.
 
+## Place devices in zones
+
+A placement check runs in the `placement` container of the `zigbee2mqtt` pod. It uses the `zigbee2mqtt` MQTT user. It reads `zigbee2mqtt/bridge/devices` each time Zigbee2MQTT publishes it, which happens after a join, an interview, and a rename.
+
+The check skips the coordinator, each device with an unfinished interview, and each device that Zigbee2MQTT has no definition for, because the check cannot read its capabilities. It renames each other device with `homeassistant_rename` off:
+
+- A device with a `lock` expose or a `pin_code` expose goes to `secure/<name>`, even when its name starts with `home/`. A device with a model that you list in `home.zigbee2mqtt.secure_models` also goes to `secure`.
+- A device that has no zone and no such expose goes to `home/<name>`. A device with no name yet gets its IEEE address as the name.
+- A device in `secure` MUST NOT move to `home`. Rename it in the Zigbee2MQTT web UI.
+
+A device that moves to `secure` also leaves each group, and Zigbee2MQTT stops its Home Assistant discovery. Each move is a WARN line with the device, the old and new name, and the cause.
+
 ## Zigbee2MQTT global settings
 
 The Deployment sets the global settings that Home Assistant discovery needs as `ZIGBEE2MQTT_CONFIG_*` environment variables, which take precedence over `configuration.yaml`. It always sets `homeassistant.enabled` to `true` and `advanced.last_seen` to `ISO_8601`, so each device appears in Home Assistant with a timestamp it can read. The channel, PAN ID and network key stay in `configuration.yaml` on the volume.
