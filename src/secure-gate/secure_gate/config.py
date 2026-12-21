@@ -52,6 +52,7 @@ class Config:
     unlock: dict[str, frozenset[str]] = field(default_factory=dict)
     zigbee: bool = False
     zwave: bool = False
+    discovery: bool = True
     log_level: str = "info"
 
 
@@ -205,7 +206,7 @@ def _unlock(value: object) -> dict[str, frozenset[str]]:
 
 
 def _build(doc: dict[str, object]) -> Config:
-    _only(doc, ("mqtt", "unlock", "zigbee", "zwave", "log_level"), "")
+    _only(doc, ("mqtt", "unlock", "zigbee", "zwave", "discovery", "log_level"), "")
     if "mqtt" not in doc:
         raise ConfigError("mqtt.host is required")
     level = doc.get("log_level", "info")
@@ -216,5 +217,6 @@ def _build(doc: dict[str, object]) -> Config:
         unlock=_unlock(doc.get("unlock", {})),
         zigbee=_bool(doc.get("zigbee", False), "zigbee"),
         zwave=_bool(doc.get("zwave", False), "zwave"),
+        discovery=_bool(doc.get("discovery", True), "discovery"),
         log_level=level,
     )

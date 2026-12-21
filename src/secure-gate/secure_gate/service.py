@@ -178,10 +178,10 @@ class Service:
         outs: list[Out] = []
         for name, device in self._known.items():
             if name not in current or current[name] != device:
-                outs += _cleared(device)
+                outs += _cleared(device) if self._cfg.discovery else []
         for name, device in current.items():
             if self._known.get(name) != device:
-                outs += discovery(device)
+                outs += discovery(device) if self._cfg.discovery else []
         self._known = current
         self._sent.clear()
         for topic in list(self._raw):

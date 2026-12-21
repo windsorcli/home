@@ -89,3 +89,8 @@ def test_an_error_does_not_repeat_a_secret() -> None:
 def test_a_missing_file(tmp_path: Path) -> None:
     with pytest.raises(config.ConfigError):
         config.load(tmp_path / "none.yaml")
+
+
+def test_discovery_defaults_on() -> None:
+    assert config.load_text(BASE).discovery is True
+    assert config.load_text(BASE + "discovery: false").discovery is False

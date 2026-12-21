@@ -227,6 +227,21 @@ properties:
             description: Device profiles, each the YAML content of one profile file. They go to the tuya2mqtt-profiles Secret as profile-1.yaml to profile-8.yaml and mount at /run/profiles.
         additionalProperties: false
 
+      secure_gate:
+        type: object
+        properties:
+          unlock:
+            type: object
+            additionalProperties:
+              type: array
+              items:
+                type: string
+                pattern: ^(home-assistant|panel|automations/[A-Za-z0-9_-]{1,64})$
+              uniqueItems: true
+            default: {}
+            description: Unlock grants. Each key is a secure device name, such as front-door; each value lists the clients that can unlock or open it, from home-assistant, panel, and automations/<routine>. There is no wildcard. The default is empty, so no client can unlock or open. Any client can lock and close.
+        additionalProperties: false
+
       lutron2mqtt:
         type: object
         properties:

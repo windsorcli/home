@@ -137,3 +137,10 @@ def test_a_disabled_bridge_is_ignored() -> None:
     assert svc.handle("secure-gate/panel/front-door/set", b"LOCK", False)[0].payload.startswith(
         b"refused"
     )
+
+
+def test_discovery_can_be_turned_off() -> None:
+    svc = Service(make_config(zigbee=True, discovery=False))
+    outs = svc.handle(ZIGBEE_DEVICES_TOPIC, zigbee_payload(), True)
+    assert outs == []
+    assert svc.handle("secure-gate/panel/front-door/set", b"LOCK", False)[0].payload == b"ok"
