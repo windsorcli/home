@@ -101,6 +101,7 @@
       "matchPackageNames": [
         "ghcr.io/windsorcli/tuya2mqtt",
         "ghcr.io/windsorcli/lutron2mqtt",
+        "ghcr.io/windsorcli/secure-gate",
         "ghcr.io/windsorcli/home-harness",
         "ghcr.io/windsorcli/automation-runner-python",
         "ghcr.io/windsorcli/panel"

@@ -1,0 +1,60 @@
+[project]
+name = "secure-gate"
+version = "0.0.0"
+description = "Gate for the secure zone of the MQTT device bridges"
+requires-python = ">=3.13,<3.14"
+license = "MPL-2.0"
+dependencies = [
+    "aiomqtt",
+    "pyyaml>=6.0.4",
+]
+
+[project.scripts]
+secure-gate = "secure_gate.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+dev = [
+    "mypy",
+    "pip-audit",
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = [".", "tests"]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["B", "D", "E", "F", "I", "S", "UP", "W"]
+ignore = ["D203", "D212", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "S101"]
+"secure_gate/__init__.py" = ["D104"]
+"secure_gate/__main__.py" = ["D103"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+strict = true
+mypy_path = "."
+files = ["secure_gate", "tests"]
+warn_unreachable = true
