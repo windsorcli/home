@@ -653,6 +653,48 @@ properties:
         description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
     additionalProperties: false
 
+  arm:
+    type: object
+    properties:
+      enabled:
+        type: boolean
+        default: false
+        description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, an optical drive passed through to one node, and arm.node_selector. It runs a privileged container, so the namespace turns off Pod Security enforcement.
+      node_selector:
+        type: object
+        additionalProperties:
+          type: string
+        description: Node labels of the node that has the optical drive, such as kubernetes.io/hostname=worker-1. ARM and Jellyfin both use this selector, because they share the ReadWriteOnce jellyfin-media volume.
+      device:
+        type: string
+        pattern: ^/dev/[A-Za-z0-9._/-]+$
+        description: Block device path of the optical drive on the node. Unset uses /dev/sr0. The pod stays in ContainerCreating until the node has it.
+      scratch_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size limit of each scratch directory for raw and transcoded files, which live on the node disk. Unset uses 50Gi. A Blu-ray disc needs about that much.
+      data_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size of the volume that holds the ARM settings, database, and logs. Unset uses 5Gi.
+      hostname:
+        type: string
+        pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
+        description: Hostname of the ARM web UI route. It must end in dns.private_domain. Unset uses arm.<dns.private_domain>.
+      makemkv_key:
+        type: string
+        sensitive: true
+        description: MakeMKV license key. Unset leaves the key empty in arm.yaml. Set it from a secret, such as a sops reference.
+      omdb_api_key:
+        type: string
+        sensitive: true
+        description: OMDb API key that ARM uses to name rips. Unset leaves the key empty in arm.yaml.
+      tmdb_api_key:
+        type: string
+        sensitive: true
+        description: TMDB API key that ARM uses to name rips. Unset leaves the key empty in arm.yaml.
+    additionalProperties: false
+
   immich:
     type: object
     properties:

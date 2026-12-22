@@ -1,0 +1,215 @@
+# app-arm.yaml facet tests
+# The facet adds the ripper to the jellyfin layer, with its drive, node, route, and keys.
+
+cases:
+  - name: adds the ripper to the jellyfin install
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expect:
+      flux:
+        - name: jellyfin
+          path: jellyfin
+          install:
+            components:
+              - jellyfin
+              - arm
+            substitutions:
+              arm_node_selector: '{  "kubernetes.io/hostname": "worker-1"}'
+              arm_device: /dev/sr0
+              arm_scratch_size: 50Gi
+              arm_data_size: 5Gi
+
+  - name: sets the drive and the sizes
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+        device: /dev/sr1
+        scratch_size: 120Gi
+        data_size: 10Gi
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            substitutions:
+              arm_device: /dev/sr1
+              arm_scratch_size: 120Gi
+              arm_data_size: 10Gi
+
+  - name: publishes the route under the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expect:
+      flux:
+        - name: jellyfin
+          resources:
+            - name: routes
+              components:
+                - gateway
+                - arm-gateway
+              substitutions:
+                jellyfin_domain: home.example.com
+                arm_hostname: arm.home.example.com
+
+  - name: publishes the route under arm.hostname
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        hostname: rip.home.example.com
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expect:
+      flux:
+        - name: jellyfin
+          resources:
+            - name: routes
+              substitutions:
+                arm_hostname: rip.home.example.com
+
+  - name: follows the jellyfin storage class
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - arm
+              - storage/single
+
+  - name: writes the keys to the arm-keys secret when one is set
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+        makemkv_key: T-key
+        omdb_api_key: omdb-key
+        tmdb_api_key: tmdb-key
+    expect:
+      flux:
+        - name: jellyfin
+          secrets:
+            arm-keys:
+              namespaces: [jellyfin]
+              data:
+                makemkv-key: "${arm.makemkv_key ?? ''}"
+                omdb-api-key: "${arm.omdb_api_key ?? ''}"
+                tmdb-api-key: "${arm.tmdb_api_key ?? ''}"
+
+  - name: deploys nothing when arm is disabled
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: false
+    exclude:
+      flux:
+        - name: arm
+
+  - name: fails composition without jellyfin
+    values:
+      dns:
+        private_domain: home.example.com
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expectError: true
+
+  - name: fails composition without arm.node_selector
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+    expectError: true
+
+  - name: fails composition without dns.private_domain
+    values:
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expectError: true
+
+  - name: fails composition when arm.hostname is outside the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        hostname: rip.example.org
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expectError: true
+
+  - name: rejects a device outside /dev
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        device: /etc/passwd
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expectError: true
+
+  - name: rejects an unknown arm key
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        privileged: false
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expectError: true
