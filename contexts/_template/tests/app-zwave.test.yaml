@@ -20,6 +20,7 @@ cases:
             interval: 5m
             components:
               - zwave
+              - zwave/secure-gate
             substitutions:
               zwave_keys_secret: zwave-keys
       terraform:
