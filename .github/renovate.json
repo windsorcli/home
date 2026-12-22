@@ -1,10 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    "docker:pinDigests",
     "github>aquaproj/aqua-renovate-config#2.13.0",
-    ":dependencyDashboard"
+    "github>windsorcli/.github//renovate/default#v1.0.2",
+    "docker:pinDigests"
+  ],
+  "baseBranchPatterns": [
+    "main"
   ],
   "packageRules": [
     {
@@ -13,15 +15,11 @@
         "github-actions"
       ],
       "pinDigests": true,
-      "enabled": true,
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash",
       "matchPackageNames": [
         "/.*/"
-      ],
-      "labels": [
-        "dependencies"
       ]
     },
     {
@@ -30,13 +28,9 @@
         "minor",
         "patch"
       ],
-      "enabled": true,
       "automerge": true,
       "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "labels": [
-        "dependencies"
-      ]
+      "automergeStrategy": "squash"
     },
     {
       "description": "Pin Docker image digests in Helm release values",
@@ -44,13 +38,9 @@
         "docker"
       ],
       "pinDigests": true,
-      "enabled": true,
       "automerge": true,
       "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "labels": [
-        "dependencies"
-      ]
+      "automergeStrategy": "squash"
     },
     {
       "description": "kustomize tags releases as kustomize/vX.Y.Z; strip the prefix so versions compare",
@@ -58,13 +48,6 @@
         "kubernetes-sigs/kustomize"
       ],
       "extractVersion": "^kustomize/(?<version>.+)$"
-    },
-    {
-      "description": "Hold new GitHub Actions releases for 7 days",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Hold new aqua package releases for 7 days",
@@ -124,10 +107,7 @@
       "schedule": [
         "before 6am on monday"
       ],
-      "automerge": false,
-      "labels": [
-        "dependencies"
-      ]
+      "automerge": false
     },
     {
       "description": "Hold the Python builder image on 3.13 to match the distroless runtime",
@@ -175,6 +155,18 @@
         ".github/buildkit.yaml"
       ],
       "automerge": false
+    },
+    {
+      "description": "A patch line builds no image and no chart, so Renovate opens no PR for their files",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchFileNames": [
+        "src/**",
+        "charts/**",
+        ".github/buildkit.yaml"
+      ],
+      "enabled": false
     }
   ],
   "lockFileMaintenance": {
@@ -329,12 +321,5 @@
       ],
       "datasourceTemplate": "docker"
     }
-  ],
-  "platformAutomerge": true,
-  "addLabels": [
-    "dependencies"
-  ],
-  "labels": [
-    "dependencies"
   ]
 }

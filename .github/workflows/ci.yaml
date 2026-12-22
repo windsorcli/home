@@ -1,17 +1,20 @@
 # =============================================================================
 # CI workflow
 # =============================================================================
-# Runs on push-to-main, tagged releases, PRs against main, and manual dispatch.
+# Runs on pushes to main and release/** lines, tagged releases, PRs against them, and manual dispatch.
+# A release/vX.Y.x line builds no image and no chart; it pins those that main released.
 # Draft PRs skip every job except the image and chart jobs until marked ready.
 #   code-checks: yamllint, shellcheck, and chainsaw lint of tests/e2e
 #   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
-#   changes:     lists the src/<dir> images and the charts/<chart> charts that the change affects
+#   changes:     lists the src/<dir> images and the charts/<chart> charts that the change affects;
+#                none on a release line
 #   image:       builds, scans, and pushes each listed image (image.yaml)
 #   chart:       tests, packages, pushes, and signs each listed chart (chart.yaml)
-#   Images:      waits for the image and chart jobs and checks their pins; the required check
+#   Images:      waits for the image and chart jobs and checks their pins; the required check;
+#                on pushes and release line PRs, also checks each pinned digest is in the registry
 #   integration: brings up the local context and runs the Chainsaw tests of its facets; runs on
-#                same-repo PRs that change src, kustomize, contexts, or tests/e2e, and on pushes to main
+#                same-repo PRs that change src, kustomize, contexts, or tests/e2e, and on each push to a branch
 #   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
 #                after tests and images succeed; a v*.*.* tag already in the registry fails the job
 #
@@ -24,12 +27,14 @@ on:
   push:
     branches:
       - main
+      - 'release/**'
     tags:
       - 'v*.*.*'
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
     branches:
       - main
+      - 'release/**'
   workflow_dispatch:
 
 permissions:
@@ -144,13 +149,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      # A tag push builds no image; workflow_dispatch builds every image.
+      # A tag push or a release line builds no image; workflow_dispatch builds every image.
       - name: List the changed images
         id: images
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          LINE: ${{ startsWith(github.base_ref, 'release/') || startsWith(github.ref, 'refs/heads/release/') }}
         run: |
+          if [ "$LINE" = true ]; then
+            echo "images=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           case "$EVENT" in
             workflow_dispatch) images=$(scripts/changed-images.sh --all) ;;
             pull_request) images=$(scripts/changed-images.sh "$BASE" HEAD) ;;
@@ -166,13 +176,18 @@ jobs:
           esac
           echo "images=${images}" >> "$GITHUB_OUTPUT"
 
-      # A tag push packages no chart; workflow_dispatch packages every chart.
+      # A tag push or a release line packages no chart; workflow_dispatch packages every chart.
       - name: List the changed charts
         id: charts
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          LINE: ${{ startsWith(github.base_ref, 'release/') || startsWith(github.ref, 'refs/heads/release/') }}
         run: |
+          if [ "$LINE" = true ]; then
+            echo "charts=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           case "$EVENT" in
             workflow_dispatch) charts=$(scripts/changed-charts.sh --all) ;;
             pull_request) charts=$(scripts/changed-charts.sh "$BASE" HEAD) ;;
@@ -278,16 +293,16 @@ jobs:
           done
 
       - name: Login to GitHub Container Registry
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || startsWith(github.base_ref, 'release/')
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The blueprint on main and on a tag MUST NOT reference a digest that the registry lacks.
+      # The blueprint on main, a release line, or a tag MUST NOT pin a digest the registry lacks.
       - name: Check the pinned digests are in the registry
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || startsWith(github.base_ref, 'release/')
         run: |
           for dir in $(scripts/changed-images.sh --all | jq -r '.[]'); do
             ref="$(scripts/image.sh "$dir" --image)@$(scripts/image.sh "$dir" --digest)"
