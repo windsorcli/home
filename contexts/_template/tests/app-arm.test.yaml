@@ -20,8 +20,10 @@ cases:
             components:
               - jellyfin
               - arm
+              - arm-colocate
             substitutions:
               arm_node_selector: '{  "kubernetes.io/hostname": "worker-1"}'
+              arm_tolerations: '[]'
               arm_device: /dev/sr0
               arm_scratch_size: 50Gi
               arm_data_size: 5Gi
@@ -107,6 +109,7 @@ cases:
             components:
               - jellyfin
               - arm
+              - arm-colocate
               - storage/single
 
   - name: writes the keys to the arm-keys secret when one is set
@@ -132,6 +135,59 @@ cases:
                 makemkv-key: "${arm.makemkv_key ?? ''}"
                 omdb-api-key: "${arm.omdb_api_key ?? ''}"
                 tmdb-api-key: "${arm.tmdb_api_key ?? ''}"
+
+  - name: keeps Jellyfin on the drive node with a ReadWriteOnce volume
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_access_mode: ReadWriteOnce
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - arm-colocate
+
+  - name: leaves Jellyfin where it is with a ReadWriteMany volume
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_access_mode: ReadWriteMany
+        media_storage_class: nfs
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: rpi-1
+        tolerations:
+          - key: node-role.kubernetes.io/edge
+            operator: Exists
+            effect: NoSchedule
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - arm
+              - storage/media-shared
+            substitutions:
+              arm_node_selector: '{  "kubernetes.io/hostname": "rpi-1"}'
+              arm_tolerations: '[  {    "effect": "NoSchedule",    "key": "node-role.kubernetes.io/edge",    "operator": "Exists"  }]'
+              jellyfin_media_storage_class: nfs
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - arm-colocate
 
   - name: deploys nothing when arm is disabled
     values:
@@ -225,4 +281,18 @@ cases:
         privileged: false
         node_selector:
           kubernetes.io/hostname: worker-1
+    expectError: true
+
+  - name: fails composition when arm.tolerations has an unknown field
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+        tolerations:
+          - taint: edge
     expectError: true

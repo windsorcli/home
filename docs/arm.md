@@ -6,9 +6,20 @@
 
 **Namespace and volume.** ARM runs in the `jellyfin` namespace, because a PersistentVolumeClaim cannot leave its namespace. It mounts `jellyfin-media` at `/home/arm/media/completed`. Jellyfin mounts the same volume at `/media`.
 
-**Same node.** `jellyfin-media` is ReadWriteOnce, so only pods on one node can mount it. `arm.node_selector` selects the node that has the drive. The ARM component also adds that selector to the Jellyfin Deployment, so both pods run on the drive node. The node needs the Intel GPU that Jellyfin requests. If you cannot use that node for Jellyfin, ARM needs another way to reach the library, such as a network share, which this app does not provide.
+**Where ARM runs.** `arm.node_selector` selects the node that has the drive. What Jellyfin does depends on the access mode of the `jellyfin-media` volume, which `jellyfin.media_access_mode` sets.
+
+- `ReadWriteOnce` (the default) lets only pods on one node mount the volume. The ARM component adds `arm.node_selector` to the Jellyfin Deployment, so both pods run on the drive node. That node needs the Intel GPU that Jellyfin requests.
+- `ReadWriteMany` lets pods on different nodes mount the volume. The component does not touch the Jellyfin Deployment, so Jellyfin stays on a GPU worker and ARM runs on the node with the drive, such as a Raspberry Pi. The volume needs a StorageClass that supports `ReadWriteMany`, which `jellyfin.media_storage_class` names. Core has no such class yet, so you supply one, such as an NFS class from the NFS CSI driver. Do not use the Core SMB share for this: it serves clients on the LAN and gives a pod no mount.
+
+A bound claim keeps its access mode and class. To switch an existing library from `ReadWriteOnce` to `ReadWriteMany`, create the new claim, copy the media, and delete the old claim. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes).
+
+**Files on a shared volume.** An NFS volume ignores `fsGroup`. ARM writes as user and group 1000, the same as Jellyfin, so the NFS export MUST keep that ownership and MUST NOT squash it to another user. Check that Jellyfin reads the first rip.
 
 **Privilege.** The pod runs one privileged container. A container that is not privileged cannot open a block device, because the device cgroup blocks it, and a capability does not change that. Core exposes a device through its device plugin, but that plugin only lists USB serial devices. The `jellyfin` namespace therefore enforces Pod Security `privileged` while ARM is on, so every pod in it can run privileged. The audit and warn levels stay at `baseline`, so a violation by another pod stays visible in the audit log. A `hostPath` volume of type `BlockDevice` at `arm.device` keeps the pod in `ContainerCreating` until the node has the drive. The init container and Jellyfin keep their restricted settings.
+
+The namespace setting does not depend on the node, so a drive node on the edge changes nothing there. The privileged container sees every device of the node it runs on. On a shared drive node, such as a Raspberry Pi that runs other pods, ARM has root-equivalent access to that node. Keep the drive node for ARM, and add a taint with `arm.tolerations` if other pods MUST NOT run there. A node that has no drive keeps the pod in `ContainerCreating`.
+
+**Architecture.** The pinned ARM image is a multi-architecture index with `amd64`, `arm64`, and `arm` entries, so an arm64 node pulls a matching image. The init container uses the same image. The Pi MUST have the NFS client that the storage class needs. Windsor checks none of this, and the repository has no test on a Raspberry Pi. Nothing in this app has run on arm64 hardware yet.
 
 **Scratch space.** Raw and transcoded files go to two `emptyDir` volumes on the node disk, each limited to `arm.scratch_size`. They never fill the library volume. Kubernetes evicts the pod when a scratch volume passes its limit.
 
@@ -40,8 +51,28 @@ Use your own secret references for the keys. Do not put a key in the repository.
 
 The USB id is the `vendor:product` pair that `lsusb` prints for the drive. It depends on the drive model, so this app cannot name it.
 
+To run ARM on a node other than the Jellyfin node, such as a Raspberry Pi, share the media volume. The class name is an example. Add `arm.tolerations` when the Pi has a taint.
+
+```yaml
+jellyfin:
+  enabled: true
+  media_access_mode: ReadWriteMany
+  media_storage_class: nfs
+arm:
+  enabled: true
+  node_selector:
+    kubernetes.io/hostname: rpi-1
+  tolerations:
+    - key: node-role.kubernetes.io/edge
+      operator: Exists
+      effect: NoSchedule
+```
+
+A bare-metal Pi needs no USB passthrough. Set `arm.device` to the name of the drive on that node, which is `/dev/sr0` for the first drive.
+
 ## Limits
 
 - ARM finds a disc through udev. This app does not test that detection inside the pod. If ARM does not start on a disc, start the rip from the web UI.
 - A MakeMKV rip needs the SCSI generic device of the drive, such as `/dev/sg0`. The privileged container sees every device of the node.
-- The `jellyfin-media` volume has no second writer, so do not run a second ARM pod.
+- Do not run a second ARM pod. The volume has one ARM writer.
+- With `ReadWriteMany`, the throughput of a rip to the library depends on the network between the Pi and the storage server.

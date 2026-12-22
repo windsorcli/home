@@ -12,6 +12,10 @@ requires:
     message: Jellyfin publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
   - when: (jellyfin.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: jellyfin.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove jellyfin.storage_class.
+  - when: (jellyfin.media_access_mode ?? 'ReadWriteOnce') == 'ReadWriteMany' && (jellyfin.media_storage_class ?? '') == ''
+    message: jellyfin.media_access_mode is ReadWriteMany, but jellyfin.media_storage_class is unset. The single and replicated classes are ReadWriteOnce. Set jellyfin.media_storage_class to a class that supports ReadWriteMany, or remove jellyfin.media_access_mode.
+  - when: (jellyfin.media_access_mode ?? 'ReadWriteOnce') == 'ReadWriteOnce' && (jellyfin.media_storage_class ?? '') != ''
+    message: jellyfin.media_storage_class applies only when jellyfin.media_access_mode is ReadWriteMany. Set the access mode, or remove jellyfin.media_storage_class.
   - when: (jellyfin.gateway ?? 'internal') == 'external' || (jellyfin.gateway ?? 'internal') == 'both'
     message: jellyfin.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set jellyfin.gateway to internal, or remove it.
 
@@ -31,8 +35,11 @@ flux:
         - jellyfin
         - "${jellyfin.storage_class == 'single' ? 'storage/single' : ''}"
         - "${jellyfin.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        - "${(jellyfin.media_access_mode ?? 'ReadWriteOnce') == 'ReadWriteMany' ? 'storage/media-shared' : ''}"
       timeout: 10m
       interval: 5m
+      substitutions:
+        jellyfin_media_storage_class: ${jellyfin.media_storage_class ?? ''}
     resources:
       - name: routes
         components:

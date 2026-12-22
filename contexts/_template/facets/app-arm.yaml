@@ -11,7 +11,7 @@ requires:
     message: arm.enabled is true, but jellyfin is off. ARM writes into the jellyfin-media volume. Set jellyfin.enabled to true, or set arm.enabled to false.
   - paths:
       - arm.node_selector
-    message: ARM must run on the node that has the optical drive, and Jellyfin follows it because both mount one ReadWriteOnce volume. Set arm.node_selector to a label of that node, such as kubernetes.io/hostname.
+    message: ARM must run on the node that has the optical drive. Set arm.node_selector to a label of that node, such as kubernetes.io/hostname. With a ReadWriteOnce media volume, Jellyfin runs there too.
   - paths:
       - dns.private_domain
     message: ARM publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
@@ -28,10 +28,12 @@ flux:
     install:
       components:
         - arm
+        - "${(jellyfin.media_access_mode ?? 'ReadWriteOnce') == 'ReadWriteOnce' ? 'arm-colocate' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
         arm_node_selector: '${replace(toJSON(arm.node_selector ?? {}), "\n", "")}'
+        arm_tolerations: '${replace(toJSON(arm.tolerations ?? []), "\n", "")}'
         arm_device: ${arm.device ?? '/dev/sr0'}
         arm_scratch_size: ${arm.scratch_size ?? '50Gi'}
         arm_data_size: ${arm.data_size ?? '5Gi'}

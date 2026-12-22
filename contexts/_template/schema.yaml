@@ -650,7 +650,18 @@ properties:
         enum:
           - single
           - replicated
-        description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+        description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor. The media volume can use another class; see media_storage_class.
+      media_access_mode:
+        type: string
+        enum:
+          - ReadWriteOnce
+          - ReadWriteMany
+        description: Access mode of the jellyfin-media volume. Unset uses ReadWriteOnce, which limits Jellyfin and ARM to one node. ReadWriteMany lets them run on different nodes and needs media_storage_class. A bound claim keeps its mode, so changing it means a new claim and a copy of the media.
+      media_storage_class:
+        type: string
+        maxLength: 253
+        pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
+        description: Name of the StorageClass of the jellyfin-media volume. Set it only with media_access_mode ReadWriteMany, to a class that supports it, such as an NFS class. It replaces storage_class for this one volume.
     additionalProperties: false
 
   arm:
@@ -659,12 +670,34 @@ properties:
       enabled:
         type: boolean
         default: false
-        description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, an optical drive passed through to one node, and arm.node_selector. It runs a privileged container, so the namespace turns off Pod Security enforcement.
+        description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, an optical drive on one node, and arm.node_selector. It runs on another node than Jellyfin only with jellyfin.media_access_mode ReadWriteMany. It runs a privileged container, so the namespace turns off Pod Security enforcement.
       node_selector:
         type: object
         additionalProperties:
           type: string
-        description: Node labels of the node that has the optical drive, such as kubernetes.io/hostname=worker-1. ARM and Jellyfin both use this selector, because they share the ReadWriteOnce jellyfin-media volume.
+        description: Node labels of the node that has the optical drive, such as kubernetes.io/hostname=worker-1. With a ReadWriteOnce jellyfin-media volume, Jellyfin uses this selector too. With jellyfin.media_access_mode ReadWriteMany, only ARM does.
+      tolerations:
+        type: array
+        items:
+          type: object
+          properties:
+            key:
+              type: string
+            operator:
+              type: string
+              enum:
+                - Equal
+                - Exists
+            value:
+              type: string
+            effect:
+              type: string
+              enum:
+                - NoSchedule
+                - PreferNoSchedule
+                - NoExecute
+          additionalProperties: false
+        description: Tolerations of the ARM pod, for a drive node that has a taint, such as an edge node. Unset adds none.
       device:
         type: string
         pattern: ^/dev/[A-Za-z0-9._/-]+$

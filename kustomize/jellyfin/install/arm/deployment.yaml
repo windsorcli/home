@@ -17,6 +17,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       nodeSelector: ${arm_node_selector}
+      tolerations: ${arm_tolerations:=[]}
       securityContext:
         fsGroup: 1000
         seccompProfile:

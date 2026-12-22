@@ -231,3 +231,41 @@ cases:
         enabled: true
         storage_class: replicated
     expectError: true
+
+  - name: shares the media volume with ReadWriteMany
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+        media_access_mode: ReadWriteMany
+        media_storage_class: nfs
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - storage/single
+              - storage/media-shared
+            substitutions:
+              jellyfin_media_storage_class: nfs
+
+  - name: fails composition for ReadWriteMany without a media storage class
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_access_mode: ReadWriteMany
+    expectError: true
+
+  - name: fails composition for a media storage class without ReadWriteMany
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_storage_class: nfs
+    expectError: true

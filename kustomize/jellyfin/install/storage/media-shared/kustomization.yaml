@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: PersistentVolumeClaim
+      name: jellyfin-media
+    patch: |-
+      - op: replace
+        path: /spec/accessModes
+        value:
+          - ReadWriteMany
+      - op: add
+        path: /spec/storageClassName
+        value: ${jellyfin_media_storage_class}
