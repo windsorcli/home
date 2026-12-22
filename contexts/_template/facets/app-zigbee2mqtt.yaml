@@ -46,6 +46,7 @@ flux:
     install:
       components:
         - zigbee2mqtt
+        - zigbee2mqtt/secure-gate
         - "${(home.automations.enabled ?? false) == true ? 'zigbee2mqtt/automations' : ''}"
         - "${(home.panel.enabled ?? false) == true ? 'zigbee2mqtt/panel' : ''}"
         - "${(telemetry.metrics.enabled ?? true) == true ? 'zigbee2mqtt/prometheus' : ''}"

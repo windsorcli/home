@@ -1,6 +1,6 @@
 ---
-# The gate borrows the secure-zone filters of each bridge (see the zigbee2mqtt and zwave
-# components of this install). Each client namespace may write only its own command topic.
+# The gate borrows the secure-zone filters of each bridge (see zigbee2mqtt/secure-gate and
+# zwave/secure-gate in this install). Each client namespace may write only its own command topic.
 apiVersion: mqtt.windsorcli.dev/v1alpha1
 kind: MQTTUser
 metadata:
