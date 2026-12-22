@@ -24,6 +24,7 @@ cases:
             interval: 5m
             components:
               - zigbee2mqtt
+              - zigbee2mqtt/secure-gate
               - zigbee2mqtt/prometheus
           resources:
             - components:

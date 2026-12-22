@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fails when a rendered MQTTUser other than the secure gate can write the secure zone.
 
-Usage: kubectl kustomize <dir> | yq -o=json -I0 | test-secure-gate-grants.py
+Usage: kubectl kustomize <dir> | yq -o=json -I0 | test-secure-gate-grants.py <bridge>...
+Each argument names a bridge that the render deploys: zigbee2mqtt or zwave.
 """
 
 import json
@@ -78,15 +79,31 @@ def any_match(filters: list[str], topic: str) -> str | None:
 
 
 def main() -> int:
+    enabled = sys.argv[1:]
+    if not enabled or any(b not in BRIDGES for b in enabled):
+        print(f"usage: test-secure-gate-grants.py <bridge>..., where each bridge is one of {BRIDGES}", file=sys.stderr)
+        return 2
     docs = [json.loads(line) for line in sys.stdin if line.strip()]
     users = {d["metadata"]["name"]: d for d in docs if d.get("kind") == "MQTTUser"}
     errors: list[str] = []
 
-    for name in (*BRIDGES, GATE):
+    for name in (*enabled, GATE):
         if name not in users:
             errors.append(f"the {name} MQTTUser is missing")
+    for name in BRIDGES:
+        if name not in enabled and name in users:
+            errors.append(f"the {name} MQTTUser is present, but {name} is not on")
     if errors:
         return report(errors)
+
+    # The gate user has no filter below the root of a bridge that is not on.
+    gate_spec = users[GATE]["spec"]
+    for bridge in BRIDGES:
+        if bridge in enabled:
+            continue
+        for f in gate_spec.get("subscribe", []) + gate_spec.get("publish", []):
+            if f.split("/")[0] == bridge:
+                errors.append(f"the gate user has the filter {f}, but {bridge} is not on")
 
     # No filter of an export, a borrower entry, or a client user matches a secure write.
     for name, user in users.items():
@@ -107,7 +124,7 @@ def main() -> int:
                     errors.append(f"{name} {owner} filter {hit} matches {topic}")
 
     # The bridges give the gate, and no one else, the secure writes.
-    for bridge in BRIDGES:
+    for bridge in enabled:
         entries = [
             b
             for b in users[bridge]["spec"].get("exports", {}).get("borrowers", [])
@@ -127,11 +144,16 @@ def main() -> int:
             errors.append("zigbee2mqtt gate entry does not subscribe zigbee2mqtt/#")
         if "zwave/#" not in entries[0].get("subscribe", []) and bridge == "zwave":
             errors.append("zwave gate entry does not subscribe zwave/#")
+        # The broker rejects the gate user when one of its filters is not in the export of the bridge.
+        for kind in ("subscribe", "publish"):
+            for f in gate_spec.get(kind, []):
+                if f.split("/")[0] == bridge and f not in entries[0].get(kind, []):
+                    errors.append(f"the gate user {kind} filter {f} is not in the {bridge} gate entry")
 
     # The gate user lists the same writes as borrowed filters, and no other.
     gate_publish = users[GATE]["spec"].get("publish", [])
     for topic in GATE_BRIDGE_WRITES:
-        if not any_match(gate_publish, topic):
+        if topic.split("/")[0] in enabled and not any_match(gate_publish, topic):
             errors.append(f"the gate user does not publish {topic}")
     for topic in GATE_MUST_NOT_WRITE:
         if any_match(gate_publish, topic):

@@ -43,6 +43,7 @@ flux:
     install:
       components:
         - zwave
+        - zwave/secure-gate
         - "${(devices.enabled ?? false) == true ? 'zwave/device' : ''}"
         - "${(home.automations.enabled ?? false) == true ? 'zwave/automations' : ''}"
         - "${((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha')) ? 'zwave/storage/replicated' : 'zwave/storage/single'}"
