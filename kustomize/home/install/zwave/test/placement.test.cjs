@@ -4,7 +4,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { commandClasses, plan } = require("../placement.cjs");
+const { commandClasses, describe, plan } = require("../placement.cjs");
 
 const lock = { id: 5, name: "front", loc: "", ready: true, values: { "98-0-targetMode": {}, "32-0-targetValue": {} } };
 const bulb = { id: 6, name: "lamp", loc: "", ready: true, values: { "38-0-targetValue": {} } };
@@ -50,6 +50,19 @@ test("uses the secure node list by ID or name", () => {
   assert.equal(plan([{ ...bulb, loc: "home" }], new Set(["lamp"]))[0].to, "secure");
 });
 
-test("leaves a node with another location alone", () => {
-  assert.deepEqual(plan([{ ...bulb, loc: "kitchen" }]), []);
+test("puts a plain node with a room location in home without a restart", () => {
+  assert.deepEqual(plan([{ ...bulb, loc: "Garden Room" }]), [
+    { id: 6, from: "Garden Room", to: "home", cause: "no secure command class", restart: false },
+  ]);
+});
+
+test("puts a lock with a room location in secure without a restart", () => {
+  assert.deepEqual(plan([{ ...lock, loc: "Garden Room" }]), [
+    { id: 5, from: "Garden Room", to: "secure", cause: "command class 98", restart: false },
+  ]);
+});
+
+test("describes a move from a room location with the old location", () => {
+  const [move] = plan([{ ...bulb, loc: "Garden Room" }]);
+  assert.equal(describe(move), 'node 6 moved from "Garden Room" to home: no secure command class');
 });
