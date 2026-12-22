@@ -296,3 +296,34 @@ cases:
         tolerations:
           - taint: edge
     expectError: true
+
+  - name: fails composition for tolerations with a ReadWriteOnce volume
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: worker-1
+        tolerations:
+          - key: node-role.kubernetes.io/edge
+            operator: Exists
+    expectError: true
+
+  - name: fails composition for a toleration without a key
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_access_mode: ReadWriteMany
+        media_storage_class: nfs
+      arm:
+        enabled: true
+        node_selector:
+          kubernetes.io/hostname: rpi-1
+        tolerations:
+          - operator: Exists
+    expectError: true

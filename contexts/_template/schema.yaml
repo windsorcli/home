@@ -680,6 +680,8 @@ properties:
         type: array
         items:
           type: object
+          required:
+            - key
           properties:
             key:
               type: string
@@ -697,7 +699,7 @@ properties:
                 - PreferNoSchedule
                 - NoExecute
           additionalProperties: false
-        description: Tolerations of the ARM pod, for a drive node that has a taint, such as an edge node. Unset adds none.
+        description: Tolerations of the ARM pod, for a drive node that has a taint, such as an edge node. Each entry MUST have a key, so no entry tolerates every taint. Needs jellyfin.media_access_mode ReadWriteMany, because Jellyfin does not get them. Unset adds none.
       device:
         type: string
         pattern: ^/dev/[A-Za-z0-9._/-]+$

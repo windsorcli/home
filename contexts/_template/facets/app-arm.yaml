@@ -12,6 +12,8 @@ requires:
   - paths:
       - arm.node_selector
     message: ARM must run on the node that has the optical drive. Set arm.node_selector to a label of that node, such as kubernetes.io/hostname. With a ReadWriteOnce media volume, Jellyfin runs there too.
+  - when: len(arm.tolerations ?? []) > 0 && (jellyfin.media_access_mode ?? 'ReadWriteOnce') != 'ReadWriteMany'
+    message: arm.tolerations is set, but Jellyfin runs on the drive node with a ReadWriteOnce volume and does not get the tolerations, so it would stay Pending. Set jellyfin.media_access_mode to ReadWriteMany, or remove arm.tolerations.
   - paths:
       - dns.private_domain
     message: ARM publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
