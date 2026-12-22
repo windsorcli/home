@@ -1,0 +1,15 @@
+# Stops Zigbee2MQTT from publishing the online or offline state of each device.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zigbee2mqtt
+  namespace: zigbee2mqtt
+spec:
+  template:
+    spec:
+      containers:
+        - name: zigbee2mqtt
+          env:
+            - name: ZIGBEE2MQTT_CONFIG_AVAILABILITY_ENABLED
+              value: "false"

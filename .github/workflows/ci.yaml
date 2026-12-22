@@ -123,7 +123,7 @@ jobs:
       - name: Setup tools
         uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
         with:
-          tools: terraform,task,yq,promtool
+          tools: terraform,task,yq,promtool,flux
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 

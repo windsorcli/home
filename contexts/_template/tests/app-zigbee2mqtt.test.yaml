@@ -476,7 +476,7 @@ cases:
           node_selector: {}
     expectError: true
 
-  - name: passes the default availability
+  - name: keeps availability on by default
     values:
       platform: docker
       mqtt:
@@ -488,14 +488,34 @@ cases:
       home:
         zigbee2mqtt:
           enabled: true
-    expect:
+    exclude:
       flux:
         - name: home
           install:
-            substitutions:
-              zigbee2mqtt_availability: true
+            components:
+              - zigbee2mqtt/availability-off
 
-  - name: passes a set availability
+  - name: keeps availability on when set to true
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+          availability: true
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt/availability-off
+
+  - name: turns availability off when set to false
     values:
       platform: docker
       mqtt:
@@ -512,5 +532,6 @@ cases:
       flux:
         - name: home
           install:
-            substitutions:
-              zigbee2mqtt_availability: false
+            components:
+              - zigbee2mqtt
+              - zigbee2mqtt/availability-off
