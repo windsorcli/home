@@ -40,10 +40,11 @@ printf 'kind: Blueprint\napiVersion: blueprints.windsorcli.dev/v1alpha1\nmetadat
 
 status=0
 for bridges in zigbee2mqtt zwave "zigbee2mqtt zwave"; do
+  read -ra enabled <<< "$bridges"
   echo "bridges: $bridges"
   {
     printf 'platform: docker\nmqtt:\n  enabled: true\n  shared_roots:\n    - homeassistant\ndns:\n  private_domain: home.test\nhome:%s\n' "$clients"
-    for b in $bridges; do
+    for b in "${enabled[@]}"; do
       printf '  %s:\n    enabled: true\n' "$b"
     done
   } > "$root/contexts/$ctx/values.yaml"
@@ -53,6 +54,6 @@ for bridges in zigbee2mqtt zwave "zigbee2mqtt zwave"; do
   yq '.flux[] | select(.name == "home") | .install.components[] | "  - ../home/install/" + .' "$work/blueprint.yaml" \
     >> "$work/kustomization.yaml"
 
-  kubectl kustomize "$work" | yq -o=json -I0 | python3 -I "$root/scripts/test-secure-gate-grants.py" $bridges || status=1
+  kubectl kustomize "$work" | yq -o=json -I0 | python3 -I "$root/scripts/test-secure-gate-grants.py" "${enabled[@]}" || status=1
 done
 exit "$status"
