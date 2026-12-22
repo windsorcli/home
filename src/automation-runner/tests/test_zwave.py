@@ -112,10 +112,40 @@ def test_a_node_with_no_location_has_no_device(registry: triggers.Registry) -> N
         devices.ref("zwave/Unplaced Bulb").resolve()
 
 
-def test_a_location_with_a_wildcard_slash_or_space_has_no_device() -> None:
+@pytest.fixture(autouse=True)
+def _fresh_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(resolver, "_warned_zwave", set())
+
+
+def test_a_location_other_than_home_or_secure_has_no_device() -> None:
     nodes = [{"id": 2, "name": "A", "loc": "a/b"}, {"id": 3, "name": "B", "loc": "+"}]
-    nodes.append({"id": 4, "name": "C", "loc": " home"})
+    nodes += [{"id": 4, "name": "C", "loc": " home"}, {"id": 5, "name": "D", "loc": "Garden Room"}]
+    nodes += [{"id": 6, "name": "E", "loc": "kitchen"}, {"id": 7, "name": "F", "loc": "Home"}]
     assert resolver.parse_bridge_devices(json.dumps(nodes).encode(), "zwave") == []
+
+
+def test_a_node_outside_both_zones_gets_one_warning_for_each_location(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    raw = json.dumps([{"id": 9, "name": "Lamp", "loc": "Garden Room"}]).encode()
+    with caplog.at_level("WARNING", logger="runtime"):
+        resolver.parse_bridge_devices(raw, "zwave")
+        resolver.parse_bridge_devices(raw, "zwave")
+    assert len(caplog.records) == 1
+    message = caplog.records[0].getMessage()
+    assert "node 9" in message and "'Garden Room'" in message
+    assert "set the location to home or secure" in message
+    moved = json.dumps([{"id": 9, "name": "Lamp", "loc": "Hall"}]).encode()
+    with caplog.at_level("WARNING", logger="runtime"):
+        resolver.parse_bridge_devices(moved, "zwave")
+    assert len(caplog.records) == 2
+
+
+def test_a_node_in_a_zone_gets_no_warning(caplog: pytest.LogCaptureFixture) -> None:
+    raw = json.dumps([{"id": 9, "name": "Lamp", "loc": "home"}]).encode()
+    with caplog.at_level("WARNING", logger="runtime"):
+        found = resolver.parse_bridge_devices(raw, "zwave")
+    assert [d.zone for d in found] == ["home"] and not caplog.records
 
 
 def test_a_secure_node_publishes_below_its_zone(registry: triggers.Registry) -> None:

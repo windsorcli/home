@@ -424,8 +424,10 @@ The resolver reads the answer to `getNodes` on
 `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` when a `subscribe` filter
 covers it, for example `zwave/#`. While a `publish` rule allows the request
 topic `.../getNodes/set`, the worker sends the request at start and every
-5 minutes. The resolver skips the controller and nodes with no id, name, or
-`loc`. The `loc` is the zone of the node, `Device.zone`, and it is not the
+5 minutes. The resolver skips the controller and nodes with no id or name. It
+gives a `Device` only to a node whose `loc` is `home` or `secure`. For any other
+node, such as one with no `loc` or a room name, it logs one warning for each node
+and `loc`. The `loc` is the zone of the node, `Device.zone`, and it is not the
 area: only the rooms file gives a Z-Wave node an area. A rooms entry names a
 node as `zwave/<name>`. The routine sees the node as a light when it has a Multilevel
 Switch, a Binary Switch or Color Switch values. The state, brightness and
