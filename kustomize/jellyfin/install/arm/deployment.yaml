@@ -3,9 +3,6 @@ kind: Deployment
 metadata:
   name: arm
   namespace: jellyfin
-  annotations:
-    checkov.io/skip1: CKV_K8S_16=ARM reads the optical drive through the node device files.
-    checkov.io/skip2: CKV_K8S_20=A privileged container always allows privilege escalation.
 spec:
   replicas: 1
   strategy:
@@ -26,7 +23,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: seed-config
-          # artifact: type=image name=docker.io/automaticrippingmachine/automatic-ripping-machine
+          # renovate: datasource=docker depName=docker.io/automaticrippingmachine/automatic-ripping-machine
           image: docker.io/automaticrippingmachine/automatic-ripping-machine:2.24.4@sha256:4c8fc93f05e29fede199bb14c96eb27c549bd4520af439fe4b07c6a55a5abe1f
           command:
             - /bin/sh
@@ -35,7 +32,9 @@ spec:
               set -eu
               cfg=/etc/arm/config/arm.yaml
               [ -f "$cfg" ] || cp /opt/arm/setup/arm.yaml "$cfg"
-              set_key() { [ -z "$2" ] || sed -i "s|^$1:.*|$1: \"$2\"|" "$cfg"; }
+              set_key() {
+                [ -z "$2" ] || K="$1" V="$2" awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; gsub(/\047/, "\047\047", v) } index($0, k ":") == 1 { print k ": \047" v "\047"; next } { print }' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
+              }
               set_key MAKEMKV_PERMA_KEY "$MAKEMKV_PERMA_KEY"
               set_key OMDB_API_KEY "$OMDB_API_KEY"
               set_key TMDB_API_KEY "$TMDB_API_KEY"

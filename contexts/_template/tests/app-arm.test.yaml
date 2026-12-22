@@ -141,9 +141,22 @@ cases:
         enabled: true
       arm:
         enabled: false
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
     exclude:
       flux:
-        - name: arm
+        - name: jellyfin
+          install:
+            components:
+              - arm
+          resources:
+            - name: routes
+              components:
+                - arm-gateway
 
   - name: fails composition without jellyfin
     values:

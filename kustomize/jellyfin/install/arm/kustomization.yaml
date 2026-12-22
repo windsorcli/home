@@ -12,12 +12,6 @@ patches:
       - op: replace
         path: /metadata/labels/pod-security.kubernetes.io~1enforce
         value: privileged
-      - op: replace
-        path: /metadata/labels/pod-security.kubernetes.io~1audit
-        value: privileged
-      - op: replace
-        path: /metadata/labels/pod-security.kubernetes.io~1warn
-        value: privileged
   - target:
       kind: Deployment
       name: jellyfin
