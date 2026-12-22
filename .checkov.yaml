@@ -6,6 +6,7 @@ framework:
 # base Deployment, so container-level checks cannot pass on the fragment alone.
 skip-path:
   - kustomize/home/install/home-assistant/.+/deployment\.yaml
+  - kustomize/home/install/zigbee2mqtt/availability-off/deployment\.yaml
   - kustomize/home/install/zigbee2mqtt/config/deployment\.yaml
   - kustomize/home/install/zwave/device/deployment\.yaml
 # Each skipped check applies to workloads that do not meet it today.

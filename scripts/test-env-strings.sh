@@ -54,7 +54,7 @@ check() {
   } > "$work/kustomization.yaml"
 
   local rendered bad
-  if ! rendered=$(flux build kustomization home-install --path "$work" \
+  if ! rendered=$(flux build kustomization home-install --namespace flux-system --path "$work" \
     --kustomization-file "$work/flux-kustomization.yaml" --dry-run 2>&1); then
     echo "FAIL: flux build of $name: $rendered" >&2
     fail=1
@@ -77,18 +77,26 @@ for app in */; do
 done
 
 # A component that its parent lists in components: is in the render already.
-components=()
+# A facet picks one storage variant per app, so each variant renders in its own pass.
+single=()
+replicated=()
 for kustomization in $(find "${apps[@]}" -mindepth 2 -name kustomization.yaml | sort); do
   component=$(dirname "$kustomization")
-  if ! yq -e ".components // [] | contains([\"$(basename "$component")\"])" \
+  if yq -e ".components // [] | contains([\"$(basename "$component")\"])" \
     "$(dirname "$component")/kustomization.yaml" >/dev/null 2>&1; then
-    components+=("$component")
+    continue
   fi
+  case "$component" in
+    */storage/replicated) replicated+=("$component") ;;
+    */storage/single) single+=("$component") ;;
+    *) single+=("$component") replicated+=("$component") ;;
+  esac
 done
 
 # The apps alone give the default env values; each component that a facet adds can patch env.
 check "the apps" "${apps[@]}"
-check "the apps with all components" "${apps[@]}" "${components[@]}"
+check "the apps with single storage" "${apps[@]}" ${single[@]+"${single[@]}"}
+check "the apps with replicated storage" "${apps[@]}" ${replicated[@]+"${replicated[@]}"}
 
 [ "$fail" -eq 0 ] && echo "home install env values are strings"
 exit "$fail"
