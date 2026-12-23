@@ -662,72 +662,71 @@ properties:
         maxLength: 253
         pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
         description: Name of the StorageClass of the jellyfin-media volume. Set it only with media_access_mode ReadWriteMany, to a class that supports it, such as an NFS class. It replaces storage_class for this one volume.
-    additionalProperties: false
-
-  arm:
-    type: object
-    properties:
-      enabled:
-        type: boolean
-        default: false
-        description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, an optical drive on one node, and arm.node_selector. It runs on another node than Jellyfin only with jellyfin.media_access_mode ReadWriteMany. It runs a privileged container, so the namespace turns off Pod Security enforcement.
-      node_selector:
+      arm:
         type: object
-        additionalProperties:
-          type: string
-        description: Node labels of the node that has the optical drive, such as kubernetes.io/hostname=worker-1. With a ReadWriteOnce jellyfin-media volume, Jellyfin uses this selector too. With jellyfin.media_access_mode ReadWriteMany, only ARM does.
-      tolerations:
-        type: array
-        items:
-          type: object
-          required:
-            - key
-          properties:
-            key:
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, an optical drive on one node, and jellyfin.arm.node_selector. It runs on another node than Jellyfin only with jellyfin.media_access_mode ReadWriteMany. It runs a privileged container, so the namespace turns off Pod Security enforcement.
+          node_selector:
+            type: object
+            additionalProperties:
               type: string
-            operator:
-              type: string
-              enum:
-                - Equal
-                - Exists
-            value:
-              type: string
-            effect:
-              type: string
-              enum:
-                - NoSchedule
-                - PreferNoSchedule
-                - NoExecute
-          additionalProperties: false
-        description: Tolerations of the ARM pod, for a drive node that has a taint, such as an edge node. Each entry MUST have a key, so no entry tolerates every taint. Needs jellyfin.media_access_mode ReadWriteMany, because Jellyfin does not get them. Unset adds none.
-      device:
-        type: string
-        pattern: ^/dev/[A-Za-z0-9._/-]+$
-        description: Block device path of the optical drive on the node. Unset uses /dev/sr0. The pod stays in ContainerCreating until the node has it.
-      scratch_size:
-        type: string
-        pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size limit of each scratch directory for raw and transcoded files, which live on the node disk. Unset uses 50Gi. A Blu-ray disc needs about that much.
-      data_size:
-        type: string
-        pattern: ^[0-9]+(Mi|Gi|Ti)$
-        description: Size of the volume that holds the ARM settings, database, and logs. Unset uses 5Gi.
-      hostname:
-        type: string
-        pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
-        description: Hostname of the ARM web UI route. It must end in dns.private_domain. Unset uses arm.<dns.private_domain>.
-      makemkv_key:
-        type: string
-        sensitive: true
-        description: MakeMKV license key. Unset leaves the key empty in arm.yaml. Set it from a secret, such as a sops reference.
-      omdb_api_key:
-        type: string
-        sensitive: true
-        description: OMDb API key that ARM uses to name rips. Unset leaves the key empty in arm.yaml.
-      tmdb_api_key:
-        type: string
-        sensitive: true
-        description: TMDB API key that ARM uses to name rips. Unset leaves the key empty in arm.yaml.
+            description: Node labels of the node that has the optical drive, such as kubernetes.io/hostname=worker-1. With a ReadWriteOnce jellyfin-media volume, Jellyfin uses this selector too. With jellyfin.media_access_mode ReadWriteMany, only ARM does.
+          tolerations:
+            type: array
+            items:
+              type: object
+              required:
+                - key
+              properties:
+                key:
+                  type: string
+                operator:
+                  type: string
+                  enum:
+                    - Equal
+                    - Exists
+                value:
+                  type: string
+                effect:
+                  type: string
+                  enum:
+                    - NoSchedule
+                    - PreferNoSchedule
+                    - NoExecute
+              additionalProperties: false
+            description: Tolerations of the ARM pod, for a drive node that has a taint, such as an edge node. Each entry MUST have a key, so no entry tolerates every taint. Needs jellyfin.media_access_mode ReadWriteMany, because Jellyfin does not get them. Unset adds none.
+          device:
+            type: string
+            pattern: ^/dev/[A-Za-z0-9._/-]+$
+            description: Block device path of the optical drive on the node. Unset uses /dev/sr0. The pod stays in ContainerCreating until the node has it.
+          scratch_size:
+            type: string
+            pattern: ^[0-9]+(Mi|Gi|Ti)$
+            description: Size limit of each scratch directory for raw and transcoded files, which live on the node disk. Unset uses 50Gi. A Blu-ray disc needs about that much.
+          data_size:
+            type: string
+            pattern: ^[0-9]+(Mi|Gi|Ti)$
+            description: Size of the volume that holds the ARM settings, database, and logs. Unset uses 5Gi.
+          hostname:
+            type: string
+            pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
+            description: Hostname of the ARM web UI route. It must end in dns.private_domain. Unset uses arm.<dns.private_domain>.
+          makemkv_key:
+            type: string
+            sensitive: true
+            description: MakeMKV license key. Unset leaves the key empty in arm.yaml. Set it from a secret, such as a sops reference.
+          omdb_api_key:
+            type: string
+            sensitive: true
+            description: OMDb API key that ARM uses to name rips. Unset leaves the key empty in arm.yaml.
+          tmdb_api_key:
+            type: string
+            sensitive: true
+            description: TMDB API key that ARM uses to name rips. Unset leaves the key empty in arm.yaml.
+        additionalProperties: false
     additionalProperties: false
 
   immich:
