@@ -9,15 +9,15 @@ Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage
 | Jellyfin | `jellyfin` | `jellyfin-config` | `/config` | Users, libraries, and watch history | No |
 | Jellyfin | `jellyfin` | `jellyfin-cache` | `/cache` | Transcodes and images | Yes |
 | Jellyfin | `jellyfin` | `jellyfin-media` | `/media` | Media files. `jellyfin.media_storage_class` makes it `ReadWriteMany` with that class. | Only from your own copy |
-| ARM | `jellyfin` | `arm-data` | `/home/arm`, `/etc/arm/config` | ARM database, settings, and logs | No |
-| ARM | `jellyfin` | `jellyfin-media` | `/home/arm/media/completed` | Finished rips, in the Jellyfin library | Only from your own copy |
+| Ripper | `jellyfin` | `ripper-data` | `/home/arm`, `/etc/arm/config` | The ripper database, settings, and logs | No |
+| Ripper | `jellyfin` | `jellyfin-media` | `/home/arm/media/completed` | Finished rips, in the Jellyfin library | Only from your own copy |
 | Immich | `app-immich` | `immich-library` | `/data` | Photos and videos | No |
 | Immich | `app-immich` | `immich-db-1` | | Albums, people, and photo metadata, in the `immich-db` PostgreSQL cluster | No |
 | Immich | `app-immich` | `immich-model-cache` | `/cache` | Machine learning models | Yes. Immich downloads them again. |
 | Frigate | `frigate` | `frigate-config` | `/config` | Event database | No |
 | Frigate | `frigate` | `frigate-media` | `/media/frigate` | Recordings, clips, and snapshots | No |
 
-Flux does not delete the Home Assistant and Zigbee2MQTT claims when you turn those two apps off. The Jellyfin, ARM, Immich and Frigate claims have no such protection. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes) for how to delete them.
+Flux does not delete the Home Assistant and Zigbee2MQTT claims when you turn those two apps off. The Jellyfin, ripper, Immich and Frigate claims have no such protection. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes) for how to delete them.
 
 tuya2mqtt has no volume. Its device list is in `home.tuya2mqtt.devices` in `values.yaml`.
 

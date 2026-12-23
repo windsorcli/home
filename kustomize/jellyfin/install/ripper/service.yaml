@@ -1,12 +1,12 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: arm
+  name: ripper
   namespace: jellyfin
 spec:
   type: ClusterIP
   selector:
-    app: arm
+    app: ripper
   ports:
     - name: http
       port: 8080

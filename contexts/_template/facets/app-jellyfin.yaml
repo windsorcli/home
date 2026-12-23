@@ -4,11 +4,11 @@ metadata:
   name: app-jellyfin
   description: Jellyfin media server with Intel GPU transcoding, and the Automatic Ripping Machine that rips discs into its library (opt-in)
 
-when: jellyfin.enabled == true || (jellyfin.arm.enabled ?? false) == true
+when: jellyfin.enabled == true || (jellyfin.ripper.enabled ?? false) == true
 
 requires:
-  - when: (jellyfin.arm.enabled ?? false) == true && jellyfin.enabled != true
-    message: jellyfin.arm.enabled is true, but jellyfin is off. ARM writes into the jellyfin-media volume. Set jellyfin.enabled to true, or set jellyfin.arm.enabled to false.
+  - when: (jellyfin.ripper.enabled ?? false) == true && jellyfin.enabled != true
+    message: jellyfin.ripper.enabled is true, but jellyfin is off. The ripper writes into the jellyfin-media volume. Set jellyfin.enabled to true, or set jellyfin.ripper.enabled to false.
   - paths:
       - dns.private_domain
     message: Jellyfin publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
@@ -17,12 +17,12 @@ requires:
   - when: (jellyfin.gateway ?? 'internal') == 'external' || (jellyfin.gateway ?? 'internal') == 'both'
     message: jellyfin.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set jellyfin.gateway to internal, or remove it.
 
-  - when: (jellyfin.arm.enabled ?? false) == true
+  - when: (jellyfin.ripper.enabled ?? false) == true
     paths:
-      - jellyfin.arm.node
-    message: ARM must run on the node that has the optical drive. Set jellyfin.arm.node to the hostname of that node.
-  - when: (jellyfin.arm.enabled ?? false) == true && (jellyfin.arm.edge_node ?? false) == true && (jellyfin.media_storage_class ?? '') == ''
-    message: jellyfin.arm.edge_node is true, but Jellyfin runs on the drive node and does not tolerate the edge taint, so it would stay Pending. Set jellyfin.media_storage_class to a ReadWriteMany class so Jellyfin stays on its own node, or remove jellyfin.arm.edge_node.
+      - jellyfin.ripper.node
+    message: The ripper must run on the node that has the optical drive. Set jellyfin.ripper.node to the hostname of that node.
+  - when: (jellyfin.ripper.enabled ?? false) == true && (jellyfin.ripper.edge_node ?? false) == true && (jellyfin.media_storage_class ?? '') == ''
+    message: jellyfin.ripper.edge_node is true, but Jellyfin runs on the drive node and does not tolerate the edge taint, so it would stay Pending. Set jellyfin.media_storage_class to a ReadWriteMany class so Jellyfin stays on its own node, or remove jellyfin.ripper.edge_node.
 
 config:
   - name: jellyfin_gateway
@@ -54,31 +54,31 @@ flux:
         substitutions:
           jellyfin_domain: ${dns.private_domain}
 
-  # ARM joins the jellyfin Flux layer, because its namespace holds the jellyfin-media volume.
+  # The ripper joins the jellyfin Flux layer, because its namespace holds the jellyfin-media volume.
   # The node needs the optical drive as a block device, such as /dev/sr0.
   - name: jellyfin
-    when: jellyfin.enabled == true && (jellyfin.arm.enabled ?? false) == true
+    when: jellyfin.enabled == true && (jellyfin.ripper.enabled ?? false) == true
     install:
       components:
-        - arm
-        - "${(jellyfin.media_storage_class ?? '') == '' ? 'arm-colocate' : ''}"
+        - ripper
+        - "${(jellyfin.media_storage_class ?? '') == '' ? 'ripper-colocate' : ''}"
       substitutions:
-        arm_node_selector: '${replace(toJSON({"kubernetes.io/hostname": jellyfin.arm.node}), "\n", "")}'
-        arm_tolerations: '${(jellyfin.arm.edge_node ?? false) == true ? replace(toJSON([{"key": "node-role.kubernetes.io/edge", "operator": "Exists", "effect": "NoSchedule"}]), "\n", "") : "[]"}'
+        ripper_node_selector: '${replace(toJSON({"kubernetes.io/hostname": jellyfin.ripper.node}), "\n", "")}'
+        ripper_tolerations: '${(jellyfin.ripper.edge_node ?? false) == true ? replace(toJSON([{"key": "node-role.kubernetes.io/edge", "operator": "Exists", "effect": "NoSchedule"}]), "\n", "") : "[]"}'
     resources:
       - name: routes
         components:
-          - arm-gateway
+          - ripper-gateway
         substitutions:
-          arm_hostname: arm.${dns.private_domain}
+          ripper_hostname: ripper.${dns.private_domain}
 
   # API keys from the user's values. Each key is optional, and arm.yaml keeps its empty default for an unset one.
   - name: jellyfin
-    when: jellyfin.enabled == true && (jellyfin.arm.enabled ?? false) == true && ((jellyfin.arm.makemkv_key ?? '') != '' || (jellyfin.arm.omdb_api_key ?? '') != '' || (jellyfin.arm.tmdb_api_key ?? '') != '')
+    when: jellyfin.enabled == true && (jellyfin.ripper.enabled ?? false) == true && ((jellyfin.ripper.makemkv_key ?? '') != '' || (jellyfin.ripper.omdb_api_key ?? '') != '' || (jellyfin.ripper.tmdb_api_key ?? '') != '')
     secrets:
-      arm-keys:
+      ripper-keys:
         namespaces: [jellyfin]
         data:
-          makemkv-key: ${jellyfin.arm.makemkv_key ?? ''}
-          omdb-api-key: ${jellyfin.arm.omdb_api_key ?? ''}
-          tmdb-api-key: ${jellyfin.arm.tmdb_api_key ?? ''}
+          makemkv-key: ${jellyfin.ripper.makemkv_key ?? ''}
+          omdb-api-key: ${jellyfin.ripper.omdb_api_key ?? ''}
+          tmdb-api-key: ${jellyfin.ripper.tmdb_api_key ?? ''}

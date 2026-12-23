@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: arm
+  name: ripper
   namespace: jellyfin
 spec:
   replicas: 1
@@ -9,15 +9,15 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app: arm
+      app: ripper
   template:
     metadata:
       labels:
-        app: arm
+        app: ripper
     spec:
       automountServiceAccountToken: false
-      nodeSelector: ${arm_node_selector}
-      tolerations: ${arm_tolerations:=[]}
+      nodeSelector: ${ripper_node_selector}
+      tolerations: ${ripper_tolerations:=[]}
       securityContext:
         fsGroup: 1000
         seccompProfile:
@@ -44,19 +44,19 @@ spec:
             - name: MAKEMKV_PERMA_KEY
               valueFrom:
                 secretKeyRef:
-                  name: arm-keys
+                  name: ripper-keys
                   key: makemkv-key
                   optional: true
             - name: OMDB_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: arm-keys
+                  name: ripper-keys
                   key: omdb-api-key
                   optional: true
             - name: TMDB_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: arm-keys
+                  name: ripper-keys
                   key: tmdb-api-key
                   optional: true
           securityContext:
@@ -66,7 +66,7 @@ spec:
               mountPath: /etc/arm/config
               subPath: config
       containers:
-        - name: arm
+        - name: ripper
           # renovate: datasource=docker depName=docker.io/automaticrippingmachine/automatic-ripping-machine
           image: docker.io/automaticrippingmachine/automatic-ripping-machine:2.24.4@sha256:4c8fc93f05e29fede199bb14c96eb27c549bd4520af439fe4b07c6a55a5abe1f
           ports:
@@ -109,22 +109,22 @@ spec:
             - name: library
               mountPath: /home/arm/media/completed
             - name: drive
-              mountPath: ${arm_device:=/dev/sr0}
+              mountPath: ${ripper_device:=/dev/sr0}
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: arm-data
+            claimName: ripper-data
         - name: library
           persistentVolumeClaim:
             claimName: jellyfin-media
         - name: raw
           emptyDir:
-            sizeLimit: ${arm_scratch_size:=50Gi}
+            sizeLimit: ${ripper_scratch_size:=50Gi}
         - name: transcode
           emptyDir:
-            sizeLimit: ${arm_scratch_size:=50Gi}
+            sizeLimit: ${ripper_scratch_size:=50Gi}
         # BlockDevice keeps the pod in ContainerCreating until the node has the drive.
         - name: drive
           hostPath:
-            path: ${arm_device:=/dev/sr0}
+            path: ${ripper_device:=/dev/sr0}
             type: BlockDevice

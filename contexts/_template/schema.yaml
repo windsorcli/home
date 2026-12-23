@@ -655,14 +655,14 @@ properties:
         type: string
         maxLength: 253
         pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
-        description: StorageClass of the jellyfin-media volume. It MUST support ReadWriteMany, such as an NFS class. Setting it lets ARM run on another node than Jellyfin. Unset uses a ReadWriteOnce volume, and Jellyfin runs on the ARM node. A bound claim keeps its class, so a change needs a new claim and a copy of the media.
-      arm:
+        description: StorageClass of the jellyfin-media volume. It MUST support ReadWriteMany, such as an NFS class. Setting it lets the ripper run on another node than Jellyfin. Unset uses a ReadWriteOnce volume, and Jellyfin runs on the ripper node. A bound claim keeps its class, so a change needs a new claim and a copy of the media.
+      ripper:
         type: object
         properties:
           enabled:
             type: boolean
             default: false
-            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, an optical drive on one node, and jellyfin.arm.node. It runs on another node than Jellyfin only with jellyfin.media_access_mode ReadWriteMany. It runs a privileged container, so the namespace turns off Pod Security enforcement.
+            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, an optical drive on one node, and jellyfin.ripper.node. It runs on another node than Jellyfin only with jellyfin.media_access_mode ReadWriteMany. It runs a privileged container, so the namespace turns off Pod Security enforcement.
           node:
             type: string
             pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
@@ -670,7 +670,7 @@ properties:
           edge_node:
             type: boolean
             default: false
-            description: The drive node has the node-role.kubernetes.io/edge:NoSchedule taint, such as a Raspberry Pi edge node, and ARM tolerates it. Needs media_storage_class, because Jellyfin does not get the toleration.
+            description: The drive node has the node-role.kubernetes.io/edge:NoSchedule taint, such as a Raspberry Pi edge node, and the ripper tolerates it. Needs media_storage_class, because Jellyfin does not get the toleration.
           makemkv_key:
             type: string
             sensitive: true
@@ -678,11 +678,11 @@ properties:
           omdb_api_key:
             type: string
             sensitive: true
-            description: OMDb API key that ARM uses to name rips. Unset leaves the key empty in arm.yaml.
+            description: OMDb API key that the ripper uses to name rips. Unset leaves the key empty in arm.yaml.
           tmdb_api_key:
             type: string
             sensitive: true
-            description: TMDB API key that ARM uses to name rips. Unset leaves the key empty in arm.yaml.
+            description: TMDB API key that the ripper uses to name rips. Unset leaves the key empty in arm.yaml.
         additionalProperties: false
     additionalProperties: false
 

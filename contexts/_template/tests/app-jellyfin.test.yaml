@@ -257,7 +257,7 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: true
           node: worker-1
     expect:
@@ -267,11 +267,11 @@ cases:
           install:
             components:
               - jellyfin
-              - arm
-              - arm-colocate
+              - ripper
+              - ripper-colocate
             substitutions:
-              arm_node_selector: '{  "kubernetes.io/hostname": "worker-1"}'
-              arm_tolerations: '[]'
+              ripper_node_selector: '{  "kubernetes.io/hostname": "worker-1"}'
+              ripper_tolerations: '[]'
 
   - name: publishes the route under the private domain
     values:
@@ -279,7 +279,7 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: true
           node: worker-1
     expect:
@@ -289,10 +289,10 @@ cases:
             - name: routes
               components:
                 - gateway
-                - arm-gateway
+                - ripper-gateway
               substitutions:
                 jellyfin_domain: home.example.com
-                arm_hostname: arm.home.example.com
+                ripper_hostname: ripper.home.example.com
 
   - name: follows the jellyfin storage class
     values:
@@ -301,7 +301,7 @@ cases:
       jellyfin:
         enabled: true
         storage_class: single
-        arm:
+        ripper:
           enabled: true
           node: worker-1
     expect:
@@ -310,17 +310,17 @@ cases:
           install:
             components:
               - jellyfin
-              - arm
-              - arm-colocate
+              - ripper
+              - ripper-colocate
               - storage/single
 
-  - name: writes the keys to the arm-keys secret when one is set
+  - name: writes the keys to the ripper-keys secret when one is set
     values:
       dns:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: true
           node: worker-1
           makemkv_key: T-key
@@ -330,12 +330,12 @@ cases:
       flux:
         - name: jellyfin
           secrets:
-            arm-keys:
+            ripper-keys:
               namespaces: [jellyfin]
               data:
-                makemkv-key: "${jellyfin.arm.makemkv_key ?? ''}"
-                omdb-api-key: "${jellyfin.arm.omdb_api_key ?? ''}"
-                tmdb-api-key: "${jellyfin.arm.tmdb_api_key ?? ''}"
+                makemkv-key: "${jellyfin.ripper.makemkv_key ?? ''}"
+                omdb-api-key: "${jellyfin.ripper.omdb_api_key ?? ''}"
+                tmdb-api-key: "${jellyfin.ripper.tmdb_api_key ?? ''}"
 
   - name: keeps Jellyfin on the drive node with a ReadWriteOnce volume
     values:
@@ -343,7 +343,7 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: true
           node: worker-1
     expect:
@@ -351,7 +351,7 @@ cases:
         - name: jellyfin
           install:
             components:
-              - arm-colocate
+              - ripper-colocate
 
   - name: leaves Jellyfin where it is with a ReadWriteMany volume
     values:
@@ -360,7 +360,7 @@ cases:
       jellyfin:
         enabled: true
         media_storage_class: nfs
-        arm:
+        ripper:
           enabled: true
           node: rpi-1
           edge_node: true
@@ -370,26 +370,26 @@ cases:
           install:
             components:
               - jellyfin
-              - arm
+              - ripper
               - storage/media-shared
             substitutions:
-              arm_node_selector: '{  "kubernetes.io/hostname": "rpi-1"}'
-              arm_tolerations: '[  {    "effect": "NoSchedule",    "key": "node-role.kubernetes.io/edge",    "operator": "Exists"  }]'
+              ripper_node_selector: '{  "kubernetes.io/hostname": "rpi-1"}'
+              ripper_tolerations: '[  {    "effect": "NoSchedule",    "key": "node-role.kubernetes.io/edge",    "operator": "Exists"  }]'
               jellyfin_media_storage_class: nfs
     exclude:
       flux:
         - name: jellyfin
           install:
             components:
-              - arm-colocate
+              - ripper-colocate
 
-  - name: deploys nothing when arm is disabled
+  - name: deploys nothing when the ripper is disabled
     values:
       dns:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: false
     expect:
       flux:
@@ -402,29 +402,29 @@ cases:
         - name: jellyfin
           install:
             components:
-              - arm
+              - ripper
           resources:
             - name: routes
               components:
-                - arm-gateway
+                - ripper-gateway
 
   - name: fails composition without jellyfin
     values:
       jellyfin:
-        arm:
+        ripper:
           enabled: true
           node: worker-1
       dns:
         private_domain: home.example.com
     expectError: true
 
-  - name: fails composition without arm.node
+  - name: fails composition without ripper.node
     values:
       dns:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: true
     expectError: true
 
@@ -432,18 +432,18 @@ cases:
     values:
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: true
           node: worker-1
     expectError: true
 
-  - name: rejects an unknown arm key
+  - name: rejects an unknown ripper key
     values:
       dns:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: true
           privileged: false
           node: worker-1
@@ -455,7 +455,7 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        arm:
+        ripper:
           enabled: true
           node: worker-1
           edge_node: true
