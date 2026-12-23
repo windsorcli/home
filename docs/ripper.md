@@ -6,10 +6,7 @@
 
 **Namespace and volume.** The ripper runs in the `jellyfin` namespace, because a PersistentVolumeClaim cannot leave its namespace. It mounts `jellyfin-media` at `/home/arm/media/completed`. Jellyfin mounts the same volume at `/media`.
 
-**Where the ripper runs.** `jellyfin.ripper.node` is the hostname of the node that has the drive. What Jellyfin does depends on `jellyfin.media_storage_class`.
-
-- Unset (the default), the `jellyfin-media` volume is `ReadWriteOnce`, so only pods on one node mount it. The ripper component pins the Jellyfin Deployment to `jellyfin.ripper.node` too, so both pods run on the drive node. That node needs the Intel GPU that Jellyfin requests.
-- Set, the volume is `ReadWriteMany` with that StorageClass. The component does not touch the Jellyfin Deployment, so Jellyfin stays on a GPU worker and the ripper runs on the node with the drive, such as a Raspberry Pi. Core has no `ReadWriteMany` class yet, so you supply one, such as an NFS class from the NFS CSI driver. Do not use the Core SMB share for this: it serves clients on the LAN and gives a pod no mount.
+**Where the ripper runs.** `jellyfin.ripper.node` is the hostname of the node that has the drive. The ripper runs there, and Jellyfin keeps its own placement, such as a GPU worker. The two pods can be on different nodes, so `jellyfin.media_storage_class` is required when the ripper is on. It sets a `ReadWriteMany` StorageClass for the `jellyfin-media` volume. Core has no `ReadWriteMany` class yet, so you supply one, such as an NFS class from the NFS CSI driver. Do not use the Core SMB share for this: it serves clients on the LAN and gives a pod no mount.
 
 A bound claim keeps its access mode and class, and the facet cannot see the cluster. Setting `jellyfin.media_storage_class` on a library that already exists makes the Flux apply of the `jellyfin` Kustomization fail until you replace the claim. To switch an existing library to `ReadWriteMany`, create the new claim, copy the media, and delete the old claim. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes).
 
@@ -39,6 +36,7 @@ The ripper writes a finished movie as `Title (Year)` below the completed path. T
 ```yaml
 jellyfin:
   enabled: true
+  media_storage_class: nfs
   ripper:
     enabled: true
     node: worker-1
@@ -50,7 +48,7 @@ Use your own secret references for the keys. Do not put a key in the repository.
 
 The USB id is the `vendor:product` pair that `lsusb` prints for the drive. It depends on the drive model, so this app cannot name it.
 
-To run the ripper on a node other than the Jellyfin node, such as a Raspberry Pi, share the media volume. The class name is an example. Set `edge_node` when the Pi has the edge taint.
+The class name `nfs` is an example. For a drive node with the edge taint, such as a Raspberry Pi, set `edge_node`.
 
 ```yaml
 jellyfin:

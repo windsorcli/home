@@ -655,22 +655,22 @@ properties:
         type: string
         maxLength: 253
         pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
-        description: StorageClass of the jellyfin-media volume. It MUST support ReadWriteMany, such as an NFS class. Setting it lets the ripper run on another node than Jellyfin. Unset uses a ReadWriteOnce volume, and Jellyfin runs on the ripper node. A bound claim keeps its class, so a change needs a new claim and a copy of the media.
+        description: StorageClass of the jellyfin-media volume. It MUST support ReadWriteMany, such as an NFS class. Unset uses a ReadWriteOnce volume. The ripper needs this value, because it runs on the drive node, not on the Jellyfin node. A bound claim keeps its class, so a change needs a new claim and a copy of the media.
       ripper:
         type: object
         properties:
           enabled:
             type: boolean
             default: false
-            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, an optical drive on one node, and jellyfin.ripper.node. It runs on another node than Jellyfin only with jellyfin.media_access_mode ReadWriteMany. It runs a privileged container, so the namespace turns off Pod Security enforcement.
+            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, jellyfin.media_storage_class, an optical drive on one node, and jellyfin.ripper.node. It runs a privileged container, so the namespace turns off Pod Security enforcement.
           node:
             type: string
             pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
-            description: Hostname of the node that has the optical drive at /dev/sr0. With a ReadWriteOnce jellyfin-media volume, Jellyfin runs there too.
+            description: Hostname of the node that has the optical drive at /dev/sr0. Jellyfin placement does not follow this value.
           edge_node:
             type: boolean
             default: false
-            description: The drive node has the node-role.kubernetes.io/edge:NoSchedule taint, such as a Raspberry Pi edge node, and the ripper tolerates it. Needs media_storage_class, because Jellyfin does not get the toleration.
+            description: The drive node has the node-role.kubernetes.io/edge:NoSchedule taint, such as a Raspberry Pi edge node, and the ripper tolerates it. Jellyfin does not get the toleration.
           makemkv_key:
             type: string
             sensitive: true

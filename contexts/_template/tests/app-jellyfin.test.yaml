@@ -251,12 +251,13 @@ cases:
             substitutions:
               jellyfin_media_storage_class: nfs
 
-  - name: adds the ripper to the jellyfin install
+  - name: adds the ripper and the shared media volume
     values:
       dns:
         private_domain: home.example.com
       jellyfin:
         enabled: true
+        media_storage_class: nfs
         ripper:
           enabled: true
           node: worker-1
@@ -268,10 +269,11 @@ cases:
             components:
               - jellyfin
               - ripper
-              - ripper-colocate
+              - storage/media-shared
             substitutions:
               ripper_node_selector: '{  "kubernetes.io/hostname": "worker-1"}'
               ripper_tolerations: '[]'
+              jellyfin_media_storage_class: nfs
 
   - name: publishes the route under the private domain
     values:
@@ -279,6 +281,7 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
+        media_storage_class: nfs
         ripper:
           enabled: true
           node: worker-1
@@ -301,6 +304,7 @@ cases:
       jellyfin:
         enabled: true
         storage_class: single
+        media_storage_class: nfs
         ripper:
           enabled: true
           node: worker-1
@@ -311,7 +315,6 @@ cases:
             components:
               - jellyfin
               - ripper
-              - ripper-colocate
               - storage/single
 
   - name: writes the keys to the ripper-keys secret when one is set
@@ -320,6 +323,7 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
+        media_storage_class: nfs
         ripper:
           enabled: true
           node: worker-1
@@ -337,23 +341,7 @@ cases:
                 omdb-api-key: "${jellyfin.ripper.omdb_api_key ?? ''}"
                 tmdb-api-key: "${jellyfin.ripper.tmdb_api_key ?? ''}"
 
-  - name: keeps Jellyfin on the drive node with a ReadWriteOnce volume
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        ripper:
-          enabled: true
-          node: worker-1
-    expect:
-      flux:
-        - name: jellyfin
-          install:
-            components:
-              - ripper-colocate
-
-  - name: leaves Jellyfin where it is with a ReadWriteMany volume
+  - name: tolerates the edge taint on the drive node
     values:
       dns:
         private_domain: home.example.com
@@ -368,20 +356,9 @@ cases:
       flux:
         - name: jellyfin
           install:
-            components:
-              - jellyfin
-              - ripper
-              - storage/media-shared
             substitutions:
               ripper_node_selector: '{  "kubernetes.io/hostname": "rpi-1"}'
               ripper_tolerations: '[  {    "effect": "NoSchedule",    "key": "node-role.kubernetes.io/edge",    "operator": "Exists"  }]'
-              jellyfin_media_storage_class: nfs
-    exclude:
-      flux:
-        - name: jellyfin
-          install:
-            components:
-              - ripper-colocate
 
   - name: deploys nothing when the ripper is disabled
     values:
@@ -411,6 +388,7 @@ cases:
   - name: fails composition without jellyfin
     values:
       jellyfin:
+        media_storage_class: nfs
         ripper:
           enabled: true
           node: worker-1
@@ -424,14 +402,27 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
+        media_storage_class: nfs
         ripper:
           enabled: true
+    expectError: true
+
+  - name: fails composition without media_storage_class
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+          node: worker-1
     expectError: true
 
   - name: fails composition without dns.private_domain
     values:
       jellyfin:
         enabled: true
+        media_storage_class: nfs
         ripper:
           enabled: true
           node: worker-1
@@ -443,21 +434,9 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
+        media_storage_class: nfs
         ripper:
           enabled: true
           privileged: false
           node: worker-1
     expectError: true
-
-  - name: fails composition for edge_node with a ReadWriteOnce volume
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        ripper:
-          enabled: true
-          node: worker-1
-          edge_node: true
-    expectError: true
-

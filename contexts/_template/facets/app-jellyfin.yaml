@@ -21,8 +21,10 @@ requires:
     paths:
       - jellyfin.ripper.node
     message: The ripper must run on the node that has the optical drive. Set jellyfin.ripper.node to the hostname of that node.
-  - when: (jellyfin.ripper.enabled ?? false) == true && (jellyfin.ripper.edge_node ?? false) == true && (jellyfin.media_storage_class ?? '') == ''
-    message: jellyfin.ripper.edge_node is true, but Jellyfin runs on the drive node and does not tolerate the edge taint, so it would stay Pending. Set jellyfin.media_storage_class to a ReadWriteMany class so Jellyfin stays on its own node, or remove jellyfin.ripper.edge_node.
+  - when: (jellyfin.ripper.enabled ?? false) == true
+    paths:
+      - jellyfin.media_storage_class
+    message: The ripper runs on the node that has the drive, so it needs a shared media volume. Set jellyfin.media_storage_class to a ReadWriteMany StorageClass, such as an NFS class.
 
 config:
   - name: jellyfin_gateway
@@ -61,7 +63,6 @@ flux:
     install:
       components:
         - ripper
-        - "${(jellyfin.media_storage_class ?? '') == '' ? 'ripper-colocate' : ''}"
       substitutions:
         ripper_node_selector: '${replace(toJSON({"kubernetes.io/hostname": jellyfin.ripper.node}), "\n", "")}'
         ripper_tolerations: '${(jellyfin.ripper.edge_node ?? false) == true ? replace(toJSON([{"key": "node-role.kubernetes.io/edge", "operator": "Exists", "effect": "NoSchedule"}]), "\n", "") : "[]"}'
