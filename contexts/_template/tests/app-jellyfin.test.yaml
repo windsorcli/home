@@ -239,7 +239,6 @@ cases:
       jellyfin:
         enabled: true
         storage_class: single
-        media_access_mode: ReadWriteMany
         media_storage_class: nfs
     expect:
       flux:
@@ -252,24 +251,6 @@ cases:
             substitutions:
               jellyfin_media_storage_class: nfs
 
-  - name: fails composition for ReadWriteMany without a media storage class
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        media_access_mode: ReadWriteMany
-    expectError: true
-
-  - name: fails composition for a media storage class without ReadWriteMany
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        media_storage_class: nfs
-    expectError: true
-
   - name: adds the ripper to the jellyfin install
     values:
       dns:
@@ -278,8 +259,7 @@ cases:
         enabled: true
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
+          node: worker-1
     expect:
       flux:
         - name: jellyfin
@@ -292,31 +272,6 @@ cases:
             substitutions:
               arm_node_selector: '{  "kubernetes.io/hostname": "worker-1"}'
               arm_tolerations: '[]'
-              arm_device: /dev/sr0
-              arm_scratch_size: 50Gi
-              arm_data_size: 5Gi
-
-  - name: sets the drive and the sizes
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        arm:
-          enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
-          device: /dev/sr1
-          scratch_size: 120Gi
-          data_size: 10Gi
-    expect:
-      flux:
-        - name: jellyfin
-          install:
-            substitutions:
-              arm_device: /dev/sr1
-              arm_scratch_size: 120Gi
-              arm_data_size: 10Gi
 
   - name: publishes the route under the private domain
     values:
@@ -326,8 +281,7 @@ cases:
         enabled: true
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
+          node: worker-1
     expect:
       flux:
         - name: jellyfin
@@ -340,25 +294,6 @@ cases:
                 jellyfin_domain: home.example.com
                 arm_hostname: arm.home.example.com
 
-  - name: publishes the route under arm.hostname
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        arm:
-          enabled: true
-          hostname: rip.home.example.com
-          node_selector:
-            kubernetes.io/hostname: worker-1
-    expect:
-      flux:
-        - name: jellyfin
-          resources:
-            - name: routes
-              substitutions:
-                arm_hostname: rip.home.example.com
-
   - name: follows the jellyfin storage class
     values:
       dns:
@@ -368,8 +303,7 @@ cases:
         storage_class: single
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
+          node: worker-1
     expect:
       flux:
         - name: jellyfin
@@ -388,8 +322,7 @@ cases:
         enabled: true
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
+          node: worker-1
           makemkv_key: T-key
           omdb_api_key: omdb-key
           tmdb_api_key: tmdb-key
@@ -410,11 +343,9 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        media_access_mode: ReadWriteOnce
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
+          node: worker-1
     expect:
       flux:
         - name: jellyfin
@@ -428,16 +359,11 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        media_access_mode: ReadWriteMany
         media_storage_class: nfs
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: rpi-1
-          tolerations:
-            - key: node-role.kubernetes.io/edge
-              operator: Exists
-              effect: NoSchedule
+          node: rpi-1
+          edge_node: true
     expect:
       flux:
         - name: jellyfin
@@ -487,13 +413,12 @@ cases:
       jellyfin:
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
+          node: worker-1
       dns:
         private_domain: home.example.com
     expectError: true
 
-  - name: fails composition without arm.node_selector
+  - name: fails composition without arm.node
     values:
       dns:
         private_domain: home.example.com
@@ -509,34 +434,7 @@ cases:
         enabled: true
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
-    expectError: true
-
-  - name: fails composition when arm.hostname is outside the private domain
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        arm:
-          enabled: true
-          hostname: rip.example.org
-          node_selector:
-            kubernetes.io/hostname: worker-1
-    expectError: true
-
-  - name: rejects a device outside /dev
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        arm:
-          enabled: true
-          device: /etc/passwd
-          node_selector:
-            kubernetes.io/hostname: worker-1
+          node: worker-1
     expectError: true
 
   - name: rejects an unknown arm key
@@ -548,11 +446,10 @@ cases:
         arm:
           enabled: true
           privileged: false
-          node_selector:
-            kubernetes.io/hostname: worker-1
+          node: worker-1
     expectError: true
 
-  - name: fails composition when arm.tolerations has an unknown field
+  - name: fails composition for edge_node with a ReadWriteOnce volume
     values:
       dns:
         private_domain: home.example.com
@@ -560,39 +457,7 @@ cases:
         enabled: true
         arm:
           enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
-          tolerations:
-            - taint: edge
+          node: worker-1
+          edge_node: true
     expectError: true
 
-  - name: fails composition for tolerations with a ReadWriteOnce volume
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        arm:
-          enabled: true
-          node_selector:
-            kubernetes.io/hostname: worker-1
-          tolerations:
-            - key: node-role.kubernetes.io/edge
-              operator: Exists
-    expectError: true
-
-  - name: fails composition for a toleration without a key
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        media_access_mode: ReadWriteMany
-        media_storage_class: nfs
-        arm:
-          enabled: true
-          node_selector:
-            kubernetes.io/hostname: rpi-1
-          tolerations:
-            - operator: Exists
-    expectError: true

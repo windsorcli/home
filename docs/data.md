@@ -8,7 +8,7 @@ Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage
 | Zigbee2MQTT | `zigbee2mqtt` | `zigbee2mqtt` | `/app/data` | Zigbee network settings and paired devices | No. You must pair each device again. |
 | Jellyfin | `jellyfin` | `jellyfin-config` | `/config` | Users, libraries, and watch history | No |
 | Jellyfin | `jellyfin` | `jellyfin-cache` | `/cache` | Transcodes and images | Yes |
-| Jellyfin | `jellyfin` | `jellyfin-media` | `/media` | Media files. `jellyfin.media_access_mode` and `jellyfin.media_storage_class` set its access mode and class. | Only from your own copy |
+| Jellyfin | `jellyfin` | `jellyfin-media` | `/media` | Media files. `jellyfin.media_storage_class` makes it `ReadWriteMany` with that class. | Only from your own copy |
 | ARM | `jellyfin` | `arm-data` | `/home/arm`, `/etc/arm/config` | ARM database, settings, and logs | No |
 | ARM | `jellyfin` | `jellyfin-media` | `/home/arm/media/completed` | Finished rips, in the Jellyfin library | Only from your own copy |
 | Immich | `app-immich` | `immich-library` | `/data` | Photos and videos | No |
