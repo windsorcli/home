@@ -26,13 +26,9 @@ A device that moves to `secure` also leaves each group, and Zigbee2MQTT stops it
 
 ## Zigbee2MQTT global settings
 
-The Deployment sets the global settings that Home Assistant discovery needs as `ZIGBEE2MQTT_CONFIG_*` environment variables, which take precedence over `configuration.yaml`. It always sets `homeassistant.enabled` to `true` and `advanced.last_seen` to `ISO_8601`, so each device appears in Home Assistant with a timestamp it can read. The channel, PAN ID and network key stay in `configuration.yaml` on the volume.
+The Deployment sets the global settings that Home Assistant discovery needs as `ZIGBEE2MQTT_CONFIG_*` environment variables, which take precedence over `configuration.yaml`. It always sets `homeassistant.enabled` to `true` and `advanced.last_seen` to `ISO_8601`, so each device appears in Home Assistant with a timestamp it can read. It also sets `availability.enabled` to `true`, so Zigbee2MQTT publishes the online or offline state of each device, and Home Assistant shows a device that Zigbee2MQTT cannot reach as unavailable. The channel, PAN ID and network key stay in `configuration.yaml` on the volume.
 
-| Value | Default | Effect |
-| --- | --- | --- |
-| `home.zigbee2mqtt.availability` | `true` | Publishes the online or offline state of each device. |
-
-An install whose `configuration.yaml` sets `homeassistant.enabled: false` publishes discovery topics after you upgrade, because the variable overrides the file. To keep it off, patch the Deployment in your context.
+An install whose `configuration.yaml` turns off `homeassistant.enabled` or `availability.enabled` turns it on after you upgrade, because the variable overrides the file. To keep it off, patch the Deployment in your context.
 
 A context that patches these variables into the Deployment can remove the patch.
 

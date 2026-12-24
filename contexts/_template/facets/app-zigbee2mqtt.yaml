@@ -52,7 +52,6 @@ flux:
         - zigbee2mqtt/config
         - "${home.zigbee2mqtt.storage_class == 'single' ? 'zigbee2mqtt/storage/single' : ''}"
         - "${home.zigbee2mqtt.storage_class == 'replicated' ? 'zigbee2mqtt/storage/replicated' : ''}"
-        - "${(home.zigbee2mqtt.availability ?? true) == false ? 'zigbee2mqtt/availability-off' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
