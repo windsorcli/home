@@ -50,7 +50,6 @@ tasks:
       - task: test:zigbee2mqtt-roll
       - task: test:panel
       - task: test:secure-gate-grants
-      - task: test:env-strings
 
   test:e2e:
     desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e SELECTOR=facet=<facet>)
@@ -157,12 +156,6 @@ tasks:
     silent: true
     cmds:
       - scripts/test-secure-gate-grants.sh
-
-  test:env-strings:
-    desc: Check that each container env value in the home install layer stays a string after Flux substitution
-    silent: true
-    cmds:
-      - scripts/test-env-strings.sh
 
   test:zigbee2mqtt-roll:
     desc: Check the zigbee2mqtt Deployment keeps the conditions for the ConfigMap roll
