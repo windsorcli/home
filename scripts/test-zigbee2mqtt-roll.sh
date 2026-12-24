@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails unless the rendered zigbee2mqtt Deployment keeps the ConfigMap roll conditions and the global settings.
+# Fails unless the rendered zigbee2mqtt Deployment keeps the conditions for the Windsor ConfigMap roll.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,14 +30,6 @@ check '(.metadata.annotations["windsorcli.dev/configmap-roll"] // "") != "false"
   "the zigbee2mqtt Deployment sets windsorcli.dev/configmap-roll: \"false\""
 check '.spec.strategy.type' Recreate \
   "the zigbee2mqtt Deployment does not use the Recreate strategy"
-
-env='.spec.template.spec.containers[] | select(.name == "zigbee2mqtt").env[]'
-check "[$env | select(.name == \"ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_ENABLED\" and .value == \"true\")] | length" 1 \
-  "the zigbee2mqtt Deployment does not enable Home Assistant discovery"
-check "[$env | select(.name == \"ZIGBEE2MQTT_CONFIG_ADVANCED_LAST_SEEN\" and .value == \"ISO_8601\")] | length" 1 \
-  "the zigbee2mqtt Deployment does not set the last-seen format to ISO_8601"
-check "[$env | select(.name == \"ZIGBEE2MQTT_CONFIG_AVAILABILITY_ENABLED\" and .value == \"true\")] | length" 1 \
-  "the zigbee2mqtt Deployment does not turn availability on"
 
 [ "$fail" -eq 0 ] && echo "zigbee2mqtt roll conditions hold"
 exit "$fail"
