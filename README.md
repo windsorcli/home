@@ -22,7 +22,7 @@ Each app is off until you turn it on in `values.yaml`.
 | [Automation runner](src/automation-runner) | `home.automations` |
 | [Frigate](https://frigate.video) | `home.frigate` |
 | [Jellyfin](https://jellyfin.org) | `jellyfin` |
-| [Automatic Ripping Machine](docs/arm.md) | `arm` |
+| [Automatic Ripping Machine](docs/ripper.md) | `jellyfin.ripper` |
 | [Immich](https://immich.app) | `immich` |
 
 ## Run it locally

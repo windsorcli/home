@@ -231,3 +231,133 @@ cases:
         enabled: true
         storage_class: replicated
     expectError: true
+
+  - name: adds the ripper
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          path: jellyfin
+          install:
+            components:
+              - jellyfin
+              - ripper
+
+  - name: publishes the route under the private domain
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          resources:
+            - name: routes
+              components:
+                - gateway
+                - ripper-gateway
+              substitutions:
+                jellyfin_domain: home.example.com
+                ripper_hostname: ripper.home.example.com
+
+  - name: follows the jellyfin storage class
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - ripper
+              - storage/single
+
+  - name: writes the keys to the ripper-keys secret when one is set
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+          makemkv_key: T-key
+          omdb_api_key: omdb-key
+          tmdb_api_key: tmdb-key
+    expect:
+      flux:
+        - name: jellyfin
+          secrets:
+            ripper-keys:
+              namespaces: [jellyfin]
+              data:
+                makemkv-key: "${jellyfin.ripper.makemkv_key ?? ''}"
+                omdb-api-key: "${jellyfin.ripper.omdb_api_key ?? ''}"
+                tmdb-api-key: "${jellyfin.ripper.tmdb_api_key ?? ''}"
+
+  - name: deploys nothing when the ripper is disabled
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: false
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - ripper
+          resources:
+            - name: routes
+              components:
+                - ripper-gateway
+
+  - name: fails composition without jellyfin
+    values:
+      jellyfin:
+        ripper:
+          enabled: true
+      dns:
+        private_domain: home.example.com
+    expectError: true
+
+  - name: fails composition without dns.private_domain
+    values:
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+    expectError: true
+
+  - name: rejects an unknown ripper key
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+          privileged: false
+    expectError: true

@@ -1,0 +1,49 @@
+# Automatic Ripping Machine
+
+[Automatic Ripping Machine](https://github.com/automatic-ripping-machine/automatic-ripping-machine) (ARM) rips a disc that you put in an optical drive and writes the result to the Jellyfin media volume. This repository calls the app the ripper, because ARM is also the name of a processor architecture. The app is off by default.
+
+## Design choices
+
+**Namespace and volume.** The ripper runs in the `jellyfin` namespace, because a PersistentVolumeClaim cannot leave its namespace. It mounts `jellyfin-media` at `/home/arm/media/completed`. Jellyfin mounts the same volume at `/media`.
+
+**Where the ripper runs.** The ripper always runs on the node that runs Jellyfin. A required pod affinity on the `jellyfin` pod, with the hostname as topology key, enforces this. Both pods then use the `ReadWriteOnce` `jellyfin-media` volume, and the facet needs no shared storage and no node name. The optical drive MUST be on that node. If it is not, the ripper pod stays in `ContainerCreating` until the node has the drive. If Jellyfin is not running, the ripper pod stays `Pending`.
+
+**Privilege.** The pod runs one privileged container. A container that is not privileged cannot open a block device, because the device cgroup blocks it, and a capability does not change that. Core exposes a device through its device plugin, but that plugin only lists USB serial devices. The `jellyfin` namespace therefore enforces Pod Security `privileged` while the ripper is on, so every pod in it can run privileged. The audit and warn levels stay at `baseline`, so a violation by another pod stays visible in the audit log. A `hostPath` volume of type `BlockDevice` at `/dev/sr0` keeps the pod in `ContainerCreating` until the node has the drive. The init container and Jellyfin keep their restricted settings.
+
+The privileged container sees every device of the node it runs on, and that node also runs Jellyfin. The ripper therefore has root-equivalent access to the Jellyfin node.
+
+**Architecture.** The pinned image is a multi-architecture index with `amd64`, `arm64`, and `arm` entries, and the init container uses the same image. The repository has no test on arm64 hardware, and nothing in this app has run on it yet.
+
+**Scratch space.** Raw and transcoded files go to two `emptyDir` volumes on the node disk, each limited to 50Gi. They never fill the library volume. Kubernetes evicts the pod when a scratch volume passes its limit.
+
+**Settings.** The volume `ripper-data` holds the ripper home directory, database, logs, and `arm.yaml`. An init container copies the default `arm.yaml` to the volume when the file is absent, and then writes each API key that you set.
+
+**Web UI.** The route is `ripper.<dns.private_domain>` on the internal gateway, with the certificate of that gateway. The ripper default login is `admin` with the password `password`. Change it at first sign-in.
+
+## Folder layout
+
+The ripper writes a finished movie as `Title (Year)` below the completed path. The ripper chooses the folder names under that path, and arm.yaml cannot rename them. In Jellyfin, add each library with the matching folder as its path, such as `/media/movies`. Check the folder names on the volume after the first rip.
+
+## Turn it on
+
+1. Pass the drive to one worker VM as a USB device. In loft, add an entry to `passthrough` of the worker, as for the Zigbee dongle. Find the id on the NUC with `lsusb`. The VM sees the drive as `/dev/sr0`.
+2. Set the values in `values.yaml`:
+
+```yaml
+jellyfin:
+  enabled: true
+  ripper:
+    enabled: true
+    makemkv_key: ${secret("ripper", "makemkv_key")}
+    omdb_api_key: ${secret("ripper", "omdb_api_key")}
+```
+
+Use your own secret references for the keys. Do not put a key in the repository. `jellyfin.ripper.tmdb_api_key` works the same way. The ripper uses a metadata key to find the title and year of a disc.
+
+The USB id is the `vendor:product` pair that `lsusb` prints for the drive. It depends on the drive model, so this app cannot name it. A bare-metal node needs no USB passthrough. The drive MUST be the first optical drive of the node, which is `/dev/sr0`.
+
+## Limits
+
+- The ripper finds a disc through udev. This app does not test that detection inside the pod. If the ripper does not start on a disc, start the rip from the web UI.
+- A MakeMKV rip needs the SCSI generic device of the drive, such as `/dev/sg0`. The privileged container sees every device of the node.
+- Do not run a second ripper pod. The volume has one writer.
