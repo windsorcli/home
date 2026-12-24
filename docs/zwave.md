@@ -90,7 +90,9 @@ Home Assistant reads Z-Wave devices through the `zwave_js` integration. It does 
 1. In Home Assistant, go to Settings, Devices and services, Add integration, and choose Z-Wave.
 2. Clear the option to use the Z-Wave JS add-on, and enter the URL `ws://zwave.zwave.svc:3000`.
 
-The `home.zwave` key does not add the integration, because the Home Assistant facet does not wire other integrations. The WebSocket server on port 3000 has no login, and it skips the broker ACL. Home Assistant can write each value of each node through it, also the locks and garage openers in the `secure` zone. A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach it, and the Service has no Ingress. The pod can reach only DNS and the MQTT broker. The port stays open until the secure gate replaces the integration.
+The `home.zwave` key does not add the integration, because the Home Assistant facet does not wire other integrations. The WebSocket server on port 3000 has no login, and it skips the broker ACL. Home Assistant can write each value of each node through it, also the locks and garage openers in the `secure` zone. A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach it, and the Service has no Ingress. The pod can reach only DNS and the MQTT broker. The port is open by default, because Home Assistant gets its Z-Wave entities through it.
+
+Home Assistant can thus unlock each Z-Wave lock with no entry in `home.secure_gate.unlock`. Its MQTT user has fewer rights: it writes only nodes in the `home` zone, and it commands a secure device through the [secure gate](secure-gate.md).
 
 ## Control a Z-Wave light from a routine
 

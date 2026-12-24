@@ -1,4 +1,6 @@
-# MQTT bridge alerts
+# MQTT bridges
+
+## Alerts
 
 When `telemetry.metrics.enabled` is not `false`, each enabled bridge adds Prometheus alerts. Each alert has the severity `critical` and fires after 5 minutes.
 
@@ -8,3 +10,20 @@ When `telemetry.metrics.enabled` is not `false`, each enabled bridge adds Promet
 | `Tuya2mqttDisconnected`, `Lutron2mqttDisconnected` | The bridge reports no connection to the MQTT broker |
 
 Zigbee2MQTT exports no metric for its broker connection, so it has no `Disconnected` alert.
+
+## Home Assistant grants
+
+When `home.homeassistant.enabled` is `true`, each enabled app in this table lists the namespace `home-assistant` in the `exports.borrowers` of its `MQTTUser`. The `homeassistant` user has the same filters in its own `subscribe` and `publish` lists.
+
+| App | Home Assistant reads | Home Assistant writes |
+| --- | --- | --- |
+| Zigbee2MQTT | `zigbee2mqtt/#` | `zigbee2mqtt/home/+/set`, `zigbee2mqtt/home/+/get` |
+| Z-Wave JS UI | `zwave/#` | `zwave/home/+/+/+/+/set`, `zwave/home/+/+/+/+/+/set`, and the `getNodes` request |
+| tuya2mqtt | `tuya2mqtt/#` | `tuya2mqtt/+/+/set` |
+| lutron2mqtt | `lutron2mqtt/#` | `lutron2mqtt/+/+/set` |
+| Frigate | `frigate/#` | None |
+| Secure gate | `secure-gate/#` | `secure-gate/home-assistant/+/set` |
+
+Over MQTT, Home Assistant cannot write a device in the `secure` zone, a device with no zone, or a management topic such as `zigbee2mqtt/bridge/request/`. It sends commands for locks and garage doors to the [secure gate](secure-gate.md).
+
+If one filter of the `homeassistant` user has no matching entry on a ready `MQTTUser`, the broker refuses the whole user, and Home Assistant loses MQTT. The user then has `Ready=False` with the reason `FilterNotExported`. For this reason, each filter comes from a component that Windsor adds only when its app is on. `task test:home-assistant-grants` checks the filters for each app alone and for all apps.

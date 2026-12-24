@@ -120,7 +120,7 @@ Each limit stays until Core adds the capability.
 - [Home Assistant](docs/home-assistant.md): the recorder database, the failover after a node failure, tokens for other apps, custom integrations, config files, secrets, and rooms.
 - [Automations](docs/automations.md): routines, their connections, location, and Home Assistant events.
 - [Zigbee2MQTT](docs/zigbee2mqtt.md): device and group names in Git, and the move of the volume to its own namespace.
-- [MQTT bridge alerts](docs/mqtt-bridges.md): the Prometheus alerts of each bridge.
+- [MQTT bridges](docs/mqtt-bridges.md): the Prometheus alerts of each bridge, and the MQTT topics that Home Assistant can use.
 - [Immich sign-in with OIDC](docs/immich.md): sign-in with the Keycloak of Core or an external provider.
 - [The home layer](docs/home-layer.md): how the apps share one Flux layer, and why one app can hold the others.
 - [Where each app keeps its data](docs/data.md): the volume, namespace, and path of each app.
