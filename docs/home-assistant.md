@@ -82,7 +82,7 @@ Home Assistant has no grant for these topics:
 - The status and the controls of a routine, `automations-<routine>/status` and `automations-<routine>/control/`. Refer to [Home Assistant controls](automations.md#home-assistant-controls).
 - The room actions of the panel, `panel/action/<name>`. Use a routine for them.
 
-To let Home Assistant use the topics of another app, change two resources:
+The `homeassistant` user has `consumer: false`, so the `exports.subscribe` and `exports.publish` lists of an `MQTTUser` do not give it access. This includes each `MQTTUser` that you add yourself. To let Home Assistant use the topics of another app, change two resources:
 
 1. In the `MQTTUser` of the app, add an entry with the namespace `home-assistant` to `exports.borrowers`. List the filters in its `subscribe` and `publish`.
 2. Patch the `homeassistant` user to add the same filters to its own `subscribe` and `publish`.
