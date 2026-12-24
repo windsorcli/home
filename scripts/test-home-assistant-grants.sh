@@ -25,9 +25,10 @@ app_values() {
 }
 
 # The panel needs a bridge, so it is on only in the sets with every app.
-others="zigbee2mqtt zwave tuya2mqtt lutron2mqtt frigate automations"
+others=(zigbee2mqtt zwave tuya2mqtt lutron2mqtt frigate automations)
+all=$(IFS=,; echo "${others[*]}")
 status=0
-for apps in homeassistant $(printf 'homeassistant,%s ' $others) "homeassistant,panel,${others// /,}" "panel,${others// /,}"; do
+for apps in homeassistant "${others[@]/#/homeassistant,}" "homeassistant,panel,$all" "panel,$all"; do
   IFS=, read -ra enabled <<< "$apps"
   echo "apps: ${enabled[*]}"
   {
