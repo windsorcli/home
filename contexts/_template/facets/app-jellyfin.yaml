@@ -17,6 +17,9 @@ requires:
   - when: (jellyfin.gateway ?? 'internal') == 'external' || (jellyfin.gateway ?? 'internal') == 'both'
     message: jellyfin.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set jellyfin.gateway to internal, or remove it.
 
+  - when: (jellyfin.ripper.enabled ?? false) == true && (devices.enabled ?? false) != true
+    message: The ripper gets the optical drive from the core device plugin. Set devices.enabled to true, and add the drive under devices.optical.<name>.block in core.
+
 config:
   - name: jellyfin_gateway
     when: jellyfin.enabled == true
@@ -45,12 +48,16 @@ flux:
           jellyfin_domain: ${dns.private_domain}
 
   # The ripper joins the jellyfin Flux layer, because its namespace holds the jellyfin-media volume.
-  # The ripper runs on the Jellyfin node, and that node needs the optical drive as /dev/sr0.
+  # The ripper requests devices.windsorcli.dev/<name>, which core advertises on the node that has the drive.
+  # The pod affinity in the ripper component keeps it on the Jellyfin node.
   - name: jellyfin
     when: jellyfin.enabled == true && (jellyfin.ripper.enabled ?? false) == true
     install:
       components:
         - ripper
+        - "${(jellyfin.ripper.raw_io ?? false) == true ? 'ripper-rawio' : ''}"
+      substitutions:
+        ripper_device: ${jellyfin.ripper.device ?? 'ripper'}
     resources:
       - name: routes
         components:

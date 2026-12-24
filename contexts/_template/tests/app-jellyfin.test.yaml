@@ -234,6 +234,8 @@ cases:
 
   - name: adds the ripper
     values:
+      devices:
+        enabled: true
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -248,9 +250,56 @@ cases:
             components:
               - jellyfin
               - ripper
+            substitutions:
+              ripper_device: ripper
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - ripper-rawio
+
+  - name: requests the device that the device value names
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+          device: dvd
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            substitutions:
+              ripper_device: dvd
+
+  - name: adds SYS_RAWIO only when raw_io is set
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+          raw_io: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - ripper
+              - ripper-rawio
 
   - name: publishes the route under the private domain
     values:
+      devices:
+        enabled: true
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -271,6 +320,8 @@ cases:
 
   - name: follows the jellyfin storage class
     values:
+      devices:
+        enabled: true
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -289,6 +340,8 @@ cases:
 
   - name: writes the keys to the ripper-keys secret when one is set
     values:
+      devices:
+        enabled: true
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -311,6 +364,8 @@ cases:
 
   - name: deploys nothing when the ripper is disabled
     values:
+      devices:
+        enabled: true
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -336,6 +391,8 @@ cases:
 
   - name: fails composition without jellyfin
     values:
+      devices:
+        enabled: true
       jellyfin:
         ripper:
           enabled: true
@@ -343,8 +400,33 @@ cases:
         private_domain: home.example.com
     expectError: true
 
-  - name: fails composition without dns.private_domain
+  - name: fails composition without devices.enabled
     values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+    expectError: true
+
+  - name: rejects an invalid device name
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        ripper:
+          enabled: true
+          device: /dev/sr0
+    expectError: true
+
+  - name: fails composition for the ripper without dns.private_domain
+    values:
+      devices:
+        enabled: true
       jellyfin:
         enabled: true
         ripper:
@@ -353,6 +435,8 @@ cases:
 
   - name: rejects an unknown ripper key
     values:
+      devices:
+        enabled: true
       dns:
         private_domain: home.example.com
       jellyfin:
