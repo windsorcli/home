@@ -56,7 +56,6 @@ flux:
       timeout: 10m
       interval: 5m
       substitutions:
-        zigbee2mqtt_availability: ${home.zigbee2mqtt.availability ?? true}
         zigbee2mqtt_secure_models: "${join(home.zigbee2mqtt.secure_models ?? [], ',')}"
     resources:
       - components:
