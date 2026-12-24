@@ -16,8 +16,13 @@ spec:
         app: ripper
     spec:
       automountServiceAccountToken: false
-      nodeSelector: ${ripper_node_selector}
-      tolerations: ${ripper_tolerations:=[]}
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: jellyfin
       securityContext:
         fsGroup: 1000
         seccompProfile:

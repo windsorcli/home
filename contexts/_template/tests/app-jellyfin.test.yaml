@@ -232,35 +232,14 @@ cases:
         storage_class: replicated
     expectError: true
 
-  - name: shares the media volume with ReadWriteMany
+  - name: adds the ripper
     values:
       dns:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        storage_class: single
-        media_storage_class: nfs
-    expect:
-      flux:
-        - name: jellyfin
-          install:
-            components:
-              - jellyfin
-              - storage/single
-              - storage/media-shared
-            substitutions:
-              jellyfin_media_storage_class: nfs
-
-  - name: adds the ripper and the shared media volume
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        media_storage_class: nfs
         ripper:
           enabled: true
-          node: worker-1
     expect:
       flux:
         - name: jellyfin
@@ -269,11 +248,6 @@ cases:
             components:
               - jellyfin
               - ripper
-              - storage/media-shared
-            substitutions:
-              ripper_node_selector: '{  "kubernetes.io/hostname": "worker-1"}'
-              ripper_tolerations: '[]'
-              jellyfin_media_storage_class: nfs
 
   - name: publishes the route under the private domain
     values:
@@ -281,10 +255,8 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        media_storage_class: nfs
         ripper:
           enabled: true
-          node: worker-1
     expect:
       flux:
         - name: jellyfin
@@ -304,10 +276,8 @@ cases:
       jellyfin:
         enabled: true
         storage_class: single
-        media_storage_class: nfs
         ripper:
           enabled: true
-          node: worker-1
     expect:
       flux:
         - name: jellyfin
@@ -323,10 +293,8 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        media_storage_class: nfs
         ripper:
           enabled: true
-          node: worker-1
           makemkv_key: T-key
           omdb_api_key: omdb-key
           tmdb_api_key: tmdb-key
@@ -340,25 +308,6 @@ cases:
                 makemkv-key: "${jellyfin.ripper.makemkv_key ?? ''}"
                 omdb-api-key: "${jellyfin.ripper.omdb_api_key ?? ''}"
                 tmdb-api-key: "${jellyfin.ripper.tmdb_api_key ?? ''}"
-
-  - name: tolerates the edge taint on the drive node
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        media_storage_class: nfs
-        ripper:
-          enabled: true
-          node: rpi-1
-          edge_node: true
-    expect:
-      flux:
-        - name: jellyfin
-          install:
-            substitutions:
-              ripper_node_selector: '{  "kubernetes.io/hostname": "rpi-1"}'
-              ripper_tolerations: '[  {    "effect": "NoSchedule",    "key": "node-role.kubernetes.io/edge",    "operator": "Exists"  }]'
 
   - name: deploys nothing when the ripper is disabled
     values:
@@ -388,44 +337,18 @@ cases:
   - name: fails composition without jellyfin
     values:
       jellyfin:
-        media_storage_class: nfs
         ripper:
           enabled: true
-          node: worker-1
       dns:
         private_domain: home.example.com
-    expectError: true
-
-  - name: fails composition without ripper.node
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        media_storage_class: nfs
-        ripper:
-          enabled: true
-    expectError: true
-
-  - name: fails composition without media_storage_class
-    values:
-      dns:
-        private_domain: home.example.com
-      jellyfin:
-        enabled: true
-        ripper:
-          enabled: true
-          node: worker-1
     expectError: true
 
   - name: fails composition without dns.private_domain
     values:
       jellyfin:
         enabled: true
-        media_storage_class: nfs
         ripper:
           enabled: true
-          node: worker-1
     expectError: true
 
   - name: rejects an unknown ripper key
@@ -434,9 +357,7 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
-        media_storage_class: nfs
         ripper:
           enabled: true
           privileged: false
-          node: worker-1
     expectError: true

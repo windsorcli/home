@@ -650,27 +650,14 @@ properties:
         enum:
           - single
           - replicated
-        description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor. The media volume can use another class; see media_storage_class.
-      media_storage_class:
-        type: string
-        maxLength: 253
-        pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
-        description: StorageClass of the jellyfin-media volume. It MUST support ReadWriteMany, such as an NFS class. Unset uses a ReadWriteOnce volume. The ripper needs this value, because it runs on the drive node, not on the Jellyfin node. A bound claim keeps its class, so a change needs a new claim and a copy of the media.
+        description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
       ripper:
         type: object
         properties:
           enabled:
             type: boolean
             default: false
-            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, jellyfin.media_storage_class, an optical drive on one node, and jellyfin.ripper.node. It runs a privileged container, so the namespace turns off Pod Security enforcement.
-          node:
-            type: string
-            pattern: ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$
-            description: Hostname of the node that has the optical drive at /dev/sr0. Jellyfin placement does not follow this value.
-          edge_node:
-            type: boolean
-            default: false
-            description: The drive node has the node-role.kubernetes.io/edge:NoSchedule taint, such as a Raspberry Pi edge node, and the ripper tolerates it. Jellyfin does not get the toleration.
+            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled and an optical drive on the node that runs Jellyfin. The ripper pod runs on the Jellyfin node. It runs a privileged container, so the namespace turns off Pod Security enforcement.
           makemkv_key:
             type: string
             sensitive: true
