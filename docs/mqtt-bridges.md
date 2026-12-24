@@ -26,4 +26,6 @@ When `home.homeassistant.enabled` is `true`, each enabled app in this table list
 
 Over MQTT, Home Assistant cannot write a device in the `secure` zone, a device with no zone, or a management topic such as `zigbee2mqtt/bridge/request/`. It sends commands for locks and garage doors to the [secure gate](secure-gate.md).
 
+The Zigbee2MQTT filters do not match `zigbee2mqtt/home/<name>/set/<property>` or `zigbee2mqtt/home/<name>/<endpoint>/set`. Zigbee2MQTT discovery uses the first topic for thermostat setpoints and modes, fan modes and cover tilt, and the second for a device with more than one endpoint, such as a two-gang switch. The broker refuses these commands from Home Assistant.
+
 If one filter of the `homeassistant` user has no matching entry on a ready `MQTTUser`, the broker refuses the whole user, and Home Assistant loses MQTT. The user then has `Ready=False` with the reason `FilterNotExported`. For this reason, each filter comes from a component that Windsor adds only when its app is on. `task test:home-assistant-grants` checks the filters for each app alone and for all apps.
