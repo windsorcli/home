@@ -1,0 +1,32 @@
+# Windsor sorts the components of the home layer, so this one applies after home-assistant and zigbee2mqtt.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: MQTTUser
+      name: zigbee2mqtt
+      namespace: zigbee2mqtt
+    patch: |-
+      - op: add
+        path: /spec/exports/borrowers/-
+        value:
+          namespace: home-assistant
+          subscribe:
+            - zigbee2mqtt/#
+          publish:
+            - zigbee2mqtt/home/+/set
+            - zigbee2mqtt/home/+/get
+  - target:
+      kind: MQTTUser
+      name: homeassistant
+      namespace: home-assistant
+    patch: |-
+      - op: add
+        path: /spec/subscribe/-
+        value: zigbee2mqtt/#
+      - op: add
+        path: /spec/publish/-
+        value: zigbee2mqtt/home/+/set
+      - op: add
+        path: /spec/publish/-
+        value: zigbee2mqtt/home/+/get

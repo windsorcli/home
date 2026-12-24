@@ -50,6 +50,7 @@ tasks:
       - task: test:zigbee2mqtt-roll
       - task: test:panel
       - task: test:secure-gate-grants
+      - task: test:home-assistant-grants
 
   test:e2e:
     desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e SELECTOR=facet=<facet>)
@@ -156,6 +157,12 @@ tasks:
     silent: true
     cmds:
       - scripts/test-secure-gate-grants.sh
+
+  test:home-assistant-grants:
+    desc: Check that the broker accepts the Home Assistant grants and that they are not too wide
+    silent: true
+    cmds:
+      - scripts/test-home-assistant-grants.sh
 
   test:zigbee2mqtt-roll:
     desc: Check the zigbee2mqtt Deployment keeps the conditions for the ConfigMap roll

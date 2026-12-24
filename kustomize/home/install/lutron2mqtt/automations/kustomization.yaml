@@ -6,10 +6,10 @@ patches:
       name: lutron2mqtt
     patch: |-
       - op: add
-        path: /spec/exports/borrowers
+        path: /spec/exports/borrowers/-
         value:
-          - namespace: automations
-            subscribe:
-              - lutron2mqtt/#
-            publish:
-              - lutron2mqtt/+/+/set
+          namespace: automations
+          subscribe:
+            - lutron2mqtt/#
+          publish:
+            - lutron2mqtt/+/+/set

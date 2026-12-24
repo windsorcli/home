@@ -14,3 +14,4 @@ spec:
   exports:
     subscribe:
       - frigate/#
+    borrowers: []
