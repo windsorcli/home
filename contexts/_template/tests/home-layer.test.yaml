@@ -91,6 +91,7 @@ cases:
             components:
               - home-assistant
               - home-assistant/automations
+              - home-assistant/frigate
               - zigbee2mqtt
               - zigbee2mqtt/storage/single
               - tuya2mqtt
@@ -101,6 +102,10 @@ cases:
               - zigbee2mqtt/automations
               - tuya2mqtt/automations
               - lutron2mqtt/automations
+              - zigbee2mqtt/home-assistant
+              - tuya2mqtt/home-assistant
+              - lutron2mqtt/home-assistant
+              - secure-gate/home-assistant
           resources:
             - components:
                 - home-assistant/gateway
