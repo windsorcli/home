@@ -16,6 +16,9 @@ patches:
           publish:
             - zigbee2mqtt/home/+/set
             - zigbee2mqtt/home/+/get
+            # Discovery puts an endpoint before set, or a property after it.
+            - zigbee2mqtt/home/+/set/+
+            - zigbee2mqtt/home/+/+/set
   - target:
       kind: MQTTUser
       name: homeassistant
@@ -30,3 +33,9 @@ patches:
       - op: add
         path: /spec/publish/-
         value: zigbee2mqtt/home/+/get
+      - op: add
+        path: /spec/publish/-
+        value: zigbee2mqtt/home/+/set/+
+      - op: add
+        path: /spec/publish/-
+        value: zigbee2mqtt/home/+/+/set

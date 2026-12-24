@@ -13,7 +13,15 @@ ZWAVE_API = "zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/"
 
 # The filters that Home Assistant borrows from each owner, as (subscribe, publish).
 BORROWED = {
-    "zigbee2mqtt": (["zigbee2mqtt/#"], ["zigbee2mqtt/home/+/set", "zigbee2mqtt/home/+/get"]),
+    "zigbee2mqtt": (
+        ["zigbee2mqtt/#"],
+        [
+            "zigbee2mqtt/home/+/set",
+            "zigbee2mqtt/home/+/get",
+            "zigbee2mqtt/home/+/set/+",
+            "zigbee2mqtt/home/+/+/set",
+        ],
+    ),
     "zwave": (
         ["zwave/#"],
         ["zwave/home/+/+/+/+/set", "zwave/home/+/+/+/+/+/set", ZWAVE_API + "getNodes/set"],
@@ -30,7 +38,13 @@ OWN_ROOTS = {"homeassistant", "homeassistant-events"}
 MUST_NOT_WRITE = [
     "zigbee2mqtt/secure/lock/set",
     "zigbee2mqtt/secure/lock/get",
+    "zigbee2mqtt/secure/lock/set/state",
+    "zigbee2mqtt/secure/lock/1/set",
+    "zigbee2mqtt/secure/lock/1/set/state",
     "zigbee2mqtt/0x00124b0000000000/set",
+    "zigbee2mqtt/0x00124b0000000000/set/state",
+    "zigbee2mqtt/0x00124b0000000000/1/set",
+    "zigbee2mqtt/0x00124b0000000000/1/set/state",
     "zigbee2mqtt/5/set",
     "zigbee2mqtt/bridge/request/device/rename",
     "zigbee2mqtt/bridge/request/permit_join",
@@ -47,6 +61,12 @@ MUST_NOT_WRITE = [
     "secure-gate/other/front-door/set",
     "secure-gate/front-door/state",
     "secure-gate/status",
+]
+# Command topics from Zigbee2MQTT discovery that Home Assistant must write.
+ZIGBEE_WRITES = [
+    "zigbee2mqtt/home/lamp/set",
+    "zigbee2mqtt/home/thermostat/set/occupied_heating_setpoint",
+    "zigbee2mqtt/home/switch/left/set",
 ]
 GATE_WRITE = "secure-gate/home-assistant/front-door/set"
 GATE_READS = ["secure-gate/front-door/state", "secure-gate/home-assistant/front-door/result"]
@@ -117,6 +137,11 @@ def main() -> int:
         for owner, entry in entries.items():
             hits = [f for f in entry.get("publish", []) if covers(f, topic)]
             errors += [f"the {owner} entry filter {f} matches {topic}" for f in hits]
+
+    if "zigbee2mqtt" in owners:
+        for topic in ZIGBEE_WRITES:
+            if not any(covers(f, topic) for f in ha.get("publish", [])):
+                errors.append(f"homeassistant cannot write {topic}")
 
     if "secure-gate" in owners:
         if not any(covers(f, GATE_WRITE) for f in ha.get("publish", [])):
