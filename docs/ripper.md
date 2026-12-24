@@ -6,11 +6,21 @@
 
 **Namespace and volume.** The ripper runs in the `jellyfin` namespace, because a PersistentVolumeClaim cannot leave its namespace. It mounts `jellyfin-media` at `/home/arm/media/completed`. Jellyfin mounts the same volume at `/media`.
 
-**Where the ripper runs.** The ripper always runs on the node that runs Jellyfin. A required pod affinity on the `jellyfin` pod, with the hostname as topology key, enforces this. Both pods then use the `ReadWriteOnce` `jellyfin-media` volume, and the facet needs no shared storage and no node name. The optical drive MUST be on that node. If it is not, the ripper pod stays in `ContainerCreating` until the node has the drive. If Jellyfin is not running, the ripper pod stays `Pending`.
+**Where the ripper runs.** The ripper always runs on the node that runs Jellyfin. A required pod affinity on the `jellyfin` pod, with the hostname as topology key, enforces this. Both pods then use the `ReadWriteOnce` `jellyfin-media` volume, and the facet needs no shared storage and no node name. The optical drive MUST be on that node. If it is not, the ripper pod stays `Pending`, because no node offers the device and the Jellyfin node does not have it. If Jellyfin is not running, the ripper pod stays `Pending`.
 
-**Privilege.** The pod runs one privileged container. A container that is not privileged cannot open a block device, because the device cgroup blocks it, and a capability does not change that. Core exposes a device through its device plugin, but that plugin only lists USB serial devices. The `jellyfin` namespace therefore enforces Pod Security `privileged` while the ripper is on, so every pod in it can run privileged. The audit and warn levels stay at `baseline`, so a violation by another pod stays visible in the audit log. A `hostPath` volume of type `BlockDevice` at `/dev/sr0` keeps the pod in `ContainerCreating` until the node has the drive. The init container and Jellyfin keep their restricted settings.
+**Optical drive.** Core exposes the drive through its device plugin. In `values.yaml` of the core context, list the drive under `devices.optical`, with glob patterns for `/dev/disk/by-id/`:
 
-The privileged container sees every device of the node it runs on, and that node also runs Jellyfin. The ripper therefore has root-equivalent access to the Jellyfin node.
+```yaml
+devices:
+  enabled: true
+  optical:
+    ripper:
+      block: ['usb-HL-DT-ST_DVD-ROM_*']
+```
+
+The ripper pod requests the resource `devices.windsorcli.dev/ripper`. Core advertises it only on a node where a pattern matches, and mounts the drive at `/dev/sr0` in the pod. `jellyfin.ripper.device` sets the key when it is not `ripper`. The pod runs without `privileged`, and the `jellyfin` namespace keeps Pod Security `baseline`. The ripper has no access to other devices of the node.
+
+Blu-ray rips through MakeMKV may need the `SYS_RAWIO` capability, and some drives need the SCSI generic node, `/dev/sg0`, which core mounts when you set `generic` on the device. Neither is tested. `jellyfin.ripper.raw_io` adds `SYS_RAWIO`. Pod Security `baseline` rejects that capability, so the `jellyfin` namespace then enforces `privileged`, and every pod in it can run privileged. The audit and warn levels stay at `baseline`.
 
 **Architecture.** The pinned image is a multi-architecture index with `amd64`, `arm64`, and `arm` entries, and the init container uses the same image. The repository has no test on arm64 hardware, and nothing in this app has run on it yet.
 
@@ -26,7 +36,7 @@ The ripper writes a finished movie as `Title (Year)` below the completed path. T
 
 ## Turn it on
 
-1. Pass the drive to one worker VM as a USB device. In loft, add an entry to `passthrough` of the worker, as for the Zigbee dongle. Find the id on the NUC with `lsusb`. The VM sees the drive as `/dev/sr0`.
+1. Connect the drive to the node that runs Jellyfin. For a VM worker, pass the drive through as a USB device. In loft, add an entry to `passthrough` of the worker, as for the Zigbee dongle, with the id from `lsusb` on the NUC. List the drive under `devices.optical` in core, as above.
 2. Set the values in `values.yaml`:
 
 ```yaml
@@ -40,10 +50,10 @@ jellyfin:
 
 Use your own secret references for the keys. Do not put a key in the repository. `jellyfin.ripper.tmdb_api_key` works the same way. The ripper uses a metadata key to find the title and year of a disc.
 
-The USB id is the `vendor:product` pair that `lsusb` prints for the drive. It depends on the drive model, so this app cannot name it. A bare-metal node needs no USB passthrough. The drive MUST be the first optical drive of the node, which is `/dev/sr0`.
+The USB id is the `vendor:product` pair that `lsusb` prints for the drive. It depends on the drive model, so this app cannot name it. A bare-metal node needs no USB passthrough.
 
 ## Limits
 
 - The ripper finds a disc through udev. This app does not test that detection inside the pod. If the ripper does not start on a disc, start the rip from the web UI.
-- A MakeMKV rip needs the SCSI generic device of the drive, such as `/dev/sg0`. The privileged container sees every device of the node.
+- Nothing in this app has run against a real drive. Blu-ray through MakeMKV and a rip without `privileged` are untested.
 - Do not run a second ripper pod. The volume has one writer.

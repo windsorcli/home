@@ -82,9 +82,8 @@ spec:
               value: "1000"
             - name: ARM_GID
               value: "1000"
-          # The device cgroup blocks an optical drive in an unprivileged container, and core has no device plugin for one.
           securityContext:
-            privileged: true
+            allowPrivilegeEscalation: false
           readinessProbe:
             tcpSocket:
               port: http
@@ -94,6 +93,7 @@ spec:
               memory: 1Gi
             limits:
               memory: 4Gi
+              "devices.windsorcli.dev/${ripper_device:=ripper}": 1
           volumeMounts:
             - name: data
               mountPath: /home/arm
@@ -113,8 +113,6 @@ spec:
               mountPath: /home/arm/media/transcode
             - name: library
               mountPath: /home/arm/media/completed
-            - name: drive
-              mountPath: ${ripper_device:=/dev/sr0}
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -128,8 +126,3 @@ spec:
         - name: transcode
           emptyDir:
             sizeLimit: ${ripper_scratch_size:=50Gi}
-        # BlockDevice keeps the pod in ContainerCreating until the node has the drive.
-        - name: drive
-          hostPath:
-            path: ${ripper_device:=/dev/sr0}
-            type: BlockDevice
