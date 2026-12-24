@@ -359,7 +359,7 @@ jobs:
       - name: Run the e2e tests
         run: >-
           windsor exec -- task test:e2e
-          SELECTOR='facet in (app-tuya2mqtt, app-lutron2mqtt, app-automations, test-harness)'
+          SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-automations, test-harness)'
 
       - name: Collect diagnostics
         if: failure()
@@ -367,6 +367,8 @@ jobs:
           for cmd in \
             "kubectl get kustomizations -A" \
             "kubectl get pods -A" \
+            "kubectl get mqttusers -A" \
+            "kubectl -n home-assistant logs deploy/home-assistant --all-containers --tail=100" \
             "kubectl -n harness logs deploy/tuya-simulator --tail=100" \
             "kubectl -n harness logs deploy/lutron-simulator --tail=100" \
             "kubectl -n tuya2mqtt logs deploy/tuya2mqtt --tail=100" \

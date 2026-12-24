@@ -36,7 +36,8 @@ flux:
         data:
           ca.crt: ${home.lutron2mqtt.pairing.ca}
 
-  # Egress from each bridge to the simulators.
+  # Egress from each bridge to the simulators. The radio bridges have no simulator and run no pod.
+  # The Home Assistant component removes the user claim of the runner, which needs onboarding.
   - name: home
     path: home
     dependsOn:
@@ -45,3 +46,6 @@ flux:
       components:
         - "${(home.tuya2mqtt.enabled ?? false) == true ? 'tuya2mqtt/harness' : ''}"
         - "${(home.lutron2mqtt.enabled ?? false) == true ? 'lutron2mqtt/harness' : ''}"
+        - "${(home.zigbee2mqtt.enabled ?? false) == true ? 'zigbee2mqtt/harness' : ''}"
+        - "${(home.zwave.enabled ?? false) == true ? 'zwave/harness' : ''}"
+        - "${(home.homeassistant.enabled ?? false) == true && (home.automations.enabled ?? false) == true ? 'home-assistant/harness' : ''}"

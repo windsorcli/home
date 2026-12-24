@@ -46,7 +46,7 @@ Each bridge lists the gate in `exports.borrowers`, with the filters that write i
 
 The gate lists each of its clients in its own `exports.borrowers`. When Home Assistant is on, its `MQTTUser` borrows `secure-gate/home-assistant/+/set` to publish and `secure-gate/#` to subscribe. It can lock each secure device through the gate, and it can unlock or open only the devices that `home.secure_gate.unlock` grants to `home-assistant`.
 
-`task test:secure-gate-grants` renders the home layer and fails when a client other than the gate has a filter that matches a secure write, or when a client of the gate can publish to the topic of another client. `task test:home-assistant-grants` fails when Home Assistant cannot write its own command topic or read the state of the gate.
+`task test:secure-gate-grants` renders the home layer and fails when a client other than the gate has a filter that matches a secure write, or when a client of the gate can publish to the topic of another client.
 
 When `mqtt.shared_roots` has `homeassistant`, the gate also publishes Home Assistant discovery for each secure device.
 

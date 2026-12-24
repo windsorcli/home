@@ -30,4 +30,4 @@ Zigbee2MQTT discovery gives Home Assistant the topic `zigbee2mqtt/home/<name>/se
 
 The broker refuses `zigbee2mqtt/home/<name>/<endpoint>/set/<property>` from Home Assistant. Discovery uses this topic for a property of one endpoint, such as a thermostat with two endpoints.
 
-If one filter of the `homeassistant` user has no matching entry on a ready `MQTTUser`, the broker refuses the whole user, and Home Assistant loses MQTT. The user then has `Ready=False` with the reason `FilterNotExported`. For this reason, each filter comes from a component that Windsor adds only when its app is on. `task test:home-assistant-grants` checks the filters for each app alone and for all apps.
+If one filter of the `homeassistant` user has no matching entry on a ready `MQTTUser`, the broker refuses the whole user, and Home Assistant loses MQTT. The user then has `Ready=False` with the reason `FilterNotExported`. For this reason, each filter comes from a component that Windsor adds only when its app is on. The e2e test `tests/e2e/app-home-assistant` signs in to the broker of the local cluster as `homeassistant` and publishes to allowed and refused topics.

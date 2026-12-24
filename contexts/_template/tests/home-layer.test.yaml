@@ -74,6 +74,8 @@ cases:
             ca: fake-ca
             cert: fake-cert
             key: fake-key
+        zwave:
+          enabled: true
         frigate:
           enabled: true
           storage_class: single
@@ -96,6 +98,7 @@ cases:
               - zigbee2mqtt/storage/single
               - tuya2mqtt
               - lutron2mqtt
+              - zwave
               - frigate
               - frigate/storage/single
               - automations
@@ -105,6 +108,7 @@ cases:
               - zigbee2mqtt/home-assistant
               - tuya2mqtt/home-assistant
               - lutron2mqtt/home-assistant
+              - zwave/home-assistant
               - secure-gate/home-assistant
           resources:
             - components:
