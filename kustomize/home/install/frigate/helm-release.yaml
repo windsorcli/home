@@ -71,7 +71,6 @@ spec:
         memory: 1Gi
       limits:
         memory: 4Gi
-        gpu.intel.com/i915: "1"
     shmSize: 512Mi
     tmpfs:
       enabled: true
@@ -100,5 +99,5 @@ spec:
         user: "{FRIGATE_MQTT_USER}"
         password: "{FRIGATE_MQTT_PASSWORD}"
       ffmpeg:
-        hwaccel_args: preset-vaapi
-      cameras: {}
+        hwaccel_args: ${frigate_hwaccel_args}
+      cameras: ${frigate_cameras}

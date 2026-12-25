@@ -1,0 +1,72 @@
+# The facets of each CI integration leg, and the paths that start it on a pull request.
+local:
+  facets:
+    - app-home-assistant
+    - app-tuya2mqtt
+    - app-lutron2mqtt
+    - app-zigbee2mqtt
+    - app-zwave
+    - app-secure-gate
+    - app-panel
+    - app-automations
+    - test-harness
+  paths:
+    - .github/workflows/ci.yaml
+    - Taskfile.yaml
+    - windsor.yaml
+    - contexts/_template/blueprint.yaml
+    - contexts/_template/metadata.yaml
+    - contexts/_template/schema.yaml
+    - contexts/_template/facets/test-harness.yaml
+    - contexts/_template/facets/app-home-assistant.yaml
+    - contexts/_template/facets/app-tuya2mqtt.yaml
+    - contexts/_template/facets/app-lutron2mqtt.yaml
+    - contexts/_template/facets/app-zigbee2mqtt.yaml
+    - contexts/_template/facets/app-zwave.yaml
+    - contexts/_template/facets/app-secure-gate.yaml
+    - contexts/_template/facets/app-panel.yaml
+    - contexts/_template/facets/app-automations.yaml
+    - contexts/local
+    - fixtures/local
+    - kustomize/harness
+    - kustomize/home
+    - src
+    - charts
+    - scripts/harness-check.sh
+    - tests/e2e/.chainsaw.yaml
+    - tests/e2e/legs.yaml
+    - tests/e2e/scripts
+    - tests/e2e/app-home-assistant
+    - tests/e2e/app-tuya2mqtt
+    - tests/e2e/app-lutron2mqtt
+    - tests/e2e/app-zigbee2mqtt
+    - tests/e2e/app-zwave
+    - tests/e2e/app-secure-gate
+    - tests/e2e/app-panel
+    - tests/e2e/app-automations
+    - tests/e2e/test-harness
+
+media:
+  facets:
+    - app-frigate
+    - app-immich
+  paths:
+    - .github/workflows/ci.yaml
+    - Taskfile.yaml
+    - windsor.yaml
+    - contexts/_template/blueprint.yaml
+    - contexts/_template/metadata.yaml
+    - contexts/_template/schema.yaml
+    - contexts/_template/facets/test-harness.yaml
+    - contexts/_template/facets/app-frigate.yaml
+    - contexts/_template/facets/app-immich.yaml
+    - contexts/media
+    - kustomize/harness
+    - kustomize/home
+    - kustomize/immich
+    - src/harness
+    - tests/e2e/.chainsaw.yaml
+    - tests/e2e/legs.yaml
+    - tests/e2e/scripts
+    - tests/e2e/app-frigate
+    - tests/e2e/app-immich

@@ -1,0 +1,25 @@
+---
+# Only Frigate reads the camera, and the camera opens no connection.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: camera
+  namespace: harness
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: camera
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: frigate
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: frigate
+      ports:
+        - port: 8554
+          protocol: TCP

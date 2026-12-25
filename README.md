@@ -50,7 +50,7 @@ windsor configure network
 Then run the Chainsaw e2e tests of the facets that the local context deploys. They include the harness checks, which press a button on the simulated Lutron Pico remote and expect the runner to switch on a simulated Tuya light through MQTT. The tests of Home Assistant, the secure gate, and the panel publish to topics that the broker must allow and refuse:
 
 ```bash
-windsor exec -- task test:e2e SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-zigbee2mqtt, app-zwave, app-secure-gate, app-panel, app-automations, test-harness)'
+windsor exec -- task test:e2e LEG=local
 ```
 
 `task harness:check` runs the harness checks alone.
@@ -59,7 +59,7 @@ windsor exec -- task test:e2e SELECTOR='facet in (app-home-assistant, app-tuya2m
 
 ## Run it on a real system
 
-Home runs on a Core cluster, such as [Talos](https://www.talos.dev) on hardware or VMs on your home network. Zigbee2MQTT needs a Zigbee USB adapter on a node, and Frigate needs an Intel GPU.
+Home runs on a Core cluster, such as [Talos](https://www.talos.dev) on hardware or VMs on your home network. Zigbee2MQTT needs a Zigbee USB adapter on a node. Frigate decodes video on an Intel GPU when a node has one, and on the CPU otherwise.
 
 1. In your own Git repository, make a context for the cluster:
 
@@ -95,7 +95,7 @@ Home runs on a Core cluster, such as [Talos](https://www.talos.dev) on hardware 
        enabled: true
    ```
 
-   Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt, Frigate, and the automation runner use the MQTT broker of Core, which is off by default. Home Assistant discovery uses the `homeassistant` topic root. Zigbee2MQTT also needs `devices.enabled` and a `devices.serial.zigbee` key in Core, and Frigate needs `devices.enabled` and `intel` in `devices.gpu.drivers`. When a required value is missing, the facet stops with a message that names the value to set.
+   Home Assistant, Zigbee2MQTT, tuya2mqtt, lutron2mqtt, Frigate, and the automation runner use the MQTT broker of Core, which is off by default. Home Assistant discovery uses the `homeassistant` topic root. Zigbee2MQTT also needs `devices.enabled` and a `devices.serial.zigbee` key in Core. When a required value is missing, the facet stops with a message that names the value to set. For Frigate to use an Intel GPU, set `devices.enabled` and add `intel` to `devices.gpu.drivers`, for the cluster or for a node.
 
 4. Bring up the cluster with `windsor bootstrap`. After each change, run `windsor apply`.
 
