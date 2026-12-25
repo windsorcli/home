@@ -236,8 +236,7 @@ home:
 ```
 
 A name follows the same rule as an action name. The plug needs no label in
-`rooms.yaml`. A meter is read-only: the panel switches the plug only when
-`rooms.yaml` also gives it the label `plug`.
+`rooms.yaml`. A meter only reads the power. It does not switch the plug.
 
 The state has a `meters` object with one entry for each name:
 
