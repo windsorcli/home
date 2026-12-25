@@ -50,6 +50,7 @@ media:
   facets:
     - app-frigate
     - app-immich
+    - app-jellyfin
   paths:
     - .github/workflows/ci.yaml
     - Taskfile.yaml
@@ -60,13 +61,16 @@ media:
     - contexts/_template/facets/test-harness.yaml
     - contexts/_template/facets/app-frigate.yaml
     - contexts/_template/facets/app-immich.yaml
+    - contexts/_template/facets/app-jellyfin.yaml
     - contexts/media
     - kustomize/harness
     - kustomize/home
     - kustomize/immich
+    - kustomize/jellyfin
     - src/harness
     - tests/e2e/.chainsaw.yaml
     - tests/e2e/legs.yaml
     - tests/e2e/scripts
     - tests/e2e/app-frigate
     - tests/e2e/app-immich
+    - tests/e2e/app-jellyfin
