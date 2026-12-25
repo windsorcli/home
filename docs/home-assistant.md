@@ -86,6 +86,13 @@ The `homeassistant` user has `consumer: false`, so the `exports.subscribe` and `
 
 Do not add a filter to the `homeassistant` user before the app has the entry, because the broker refuses the whole user when one filter has no grant.
 
+An `MQTTUser` can have 64 `subscribe` filters. Your filters, the filters of the apps and the filters of the routines use the same 64:
+
+- Home Assistant uses 1 for `homeassistant/#`, and 1 for each bridge, Frigate and the secure gate that is on. This is 7 when all of them are on.
+- Each routine that Home Assistant can control uses 2. Windsor adds them for 4 routines at a time, so 1 to 4 routines use 8 filters, and 25 to 28 routines use 56.
+
+With all the apps on, you can add 49 filters when you have 1 to 4 routines, but only 1 when you have 25 to 28. The facet does not count the filters that you add, so composition passes when the total is more than 64. The Kubernetes API then refuses the `homeassistant` user, and the apply of the `home` layer fails. To make room, remove enough routines to use one block of 4 less, or set `home.automations.discovery.enabled` to `false`, which removes the routine filters.
+
 ## Keep the volumes when the Kustomization changes
 
 The `home-assistant` and `zigbee2mqtt` claims and their Namespaces have the annotation `kustomize.toolkit.fluxcd.io/prune: disabled`. Flux never deletes an object with this annotation, even when it leaves the inventory of a Kustomization. The Namespaces need it too, because deleting a Namespace deletes the claims in it. The volumes have the reclaim policy `Delete`, so a deleted claim also deletes the Home Assistant state and the Zigbee2MQTT network key. The Mosquitto volume is in `core`, which MUST set the same annotation.
