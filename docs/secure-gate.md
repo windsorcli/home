@@ -44,14 +44,18 @@ Each bridge lists the gate in `exports.borrowers`, with the filters that write i
 | Zigbee2MQTT | `zigbee2mqtt/secure/+/set`, `zigbee2mqtt/secure/+/get` |
 | Z-Wave | `zwave/secure/+/98/+/targetMode/set`, `zwave/secure/+/102/+/targetState/set`, and the `getNodes` request that lists the nodes |
 
+The gate lists each of its clients in its own `exports.borrowers`. When Home Assistant is on, its `MQTTUser` borrows `secure-gate/home-assistant/+/set` to publish and `secure-gate/#` to subscribe. It can lock each secure device through the gate, and it can unlock or open only the devices that `home.secure_gate.unlock` grants to `home-assistant`.
+
 `task test:secure-gate-grants` renders the home layer and fails when a client other than the gate has a filter that matches a secure write, or when a client of the gate can publish to the topic of another client.
 
 When `mqtt.shared_roots` has `homeassistant`, the gate also publishes Home Assistant discovery for each secure device.
 
 ## Port 3000
 
-A client on the cluster network that can reach Z-Wave JS UI on port 3000 can use its web UI and its API, and both can write any node. The broker grants do not cover this path. Z-Wave JS UI is behind the internal gateway, so keep access to the gateway and to port 3000 limited to people who may unlock the doors.
+Z-Wave JS UI has a WebSocket server on port 3000 for the `zwave_js` integration of Home Assistant. The server has no login, and it can write each value of each node. The broker grants and the unlock grants do not cover this path, so Home Assistant can unlock each Z-Wave lock and open each Z-Wave garage door through port 3000 when `home.secure_gate.unlock` is empty. A person or an automation that controls Home Assistant can do the same.
+
+A NetworkPolicy lets only the Home Assistant pod, in the namespace `home-assistant`, reach port 3000. The web UI on port 8091 has its own login, and neither port has an Ingress or a gateway route. Refer to [Connect Home Assistant](zwave.md#connect-home-assistant).
 
 ## Not covered here
 
-Home Assistant, the panel, and the automation runner are borrowers of the gate. The grants that let them publish to their own command topic, and their use of the gate, are separate changes.
+The gate lets the panel and the automation runner borrow their command topics, but their own `MQTTUser` resources do not list those filters. The panel and the routines cannot send a command to the gate.

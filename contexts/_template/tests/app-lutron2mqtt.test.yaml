@@ -172,3 +172,75 @@ cases:
             cert: fake-cert
             key: fake-key
     expectError: true
+
+  - name: lets Home Assistant borrow the lutron2mqtt topics when Home Assistant is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - lutron2mqtt
+              - lutron2mqtt/home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - tuya2mqtt/home-assistant
+              - zigbee2mqtt/home-assistant
+              - zwave/home-assistant
+              - home-assistant/frigate
+              - secure-gate/home-assistant
+
+  - name: grants Home Assistant nothing on lutron2mqtt when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: false
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 192.0.2.10
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
+          pairing:
+            ca: fake-ca
+            cert: fake-cert
+            key: fake-key
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - lutron2mqtt
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - lutron2mqtt/home-assistant

@@ -1,4 +1,4 @@
-# Asserts the Home Assistant workload that the app-home-assistant facet deployed.
+# Asserts that Home Assistant is ready, and that the broker lets it write only its own command topics.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -26,3 +26,84 @@ spec:
             namespace: home-assistant
             selector: app.kubernetes.io/name=home-assistant
             tail: 100
+    # The broker driver refuses the whole user when one borrowed filter has no grant.
+    - name: mqtt-user-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: homeassistant
+                namespace: home-assistant
+              spec:
+                consumer: false
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: homeassistant
+            namespace: home-assistant
+    - name: broker-allows-the-home-zone-and-the-gate
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              ../scripts/mqtt-publish.sh home-assistant homeassistant <<EOF
+              homeassistant/probe
+              homeassistant-events/probe
+              zigbee2mqtt/home/lamp/set
+              zigbee2mqtt/home/lamp/get
+              zigbee2mqtt/home/thermostat/set/occupied_heating_setpoint
+              zigbee2mqtt/home/switch/left/set
+              zwave/home/probe/37/0/targetValue/set
+              zwave/home/probe/50/0/reset/65537/set
+              zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
+              tuya2mqtt/probe/switch/set
+              lutron2mqtt/probe/level/set
+              secure-gate/home-assistant/front-door/set
+              EOF
+            check:
+              ($error == null): true
+              (contains($stdout, 'allowed secure-gate/home-assistant/front-door/set')): true
+              (contains($stdout, 'refused ')): false
+    - name: broker-refuses-secure-devices-and-bridge-management
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              ../scripts/mqtt-publish.sh home-assistant homeassistant <<EOF
+              zigbee2mqtt/secure/lock/set
+              zigbee2mqtt/secure/lock/get
+              zigbee2mqtt/secure/lock/set/state
+              zigbee2mqtt/secure/lock/1/set
+              zigbee2mqtt/secure/lock/1/set/state
+              zigbee2mqtt/0x00124b0000000000/set
+              zigbee2mqtt/0x00124b0000000000/set/state
+              zigbee2mqtt/0x00124b0000000000/1/set
+              zigbee2mqtt/0x00124b0000000000/1/set/state
+              zigbee2mqtt/5/set
+              zigbee2mqtt/bridge/request/device/rename
+              zigbee2mqtt/bridge/request/permit_join
+              zwave/secure/5/98/0/targetMode/set
+              zwave/secure/5/102/0/targetState/set
+              zwave/5/37/0/targetValue/set
+              zwave/5/98/0/targetMode/set
+              zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/setNodeLocation/set
+              zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/writeValue/set
+              zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/driverFunction/set
+              zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/broadcast/37/0/targetValue/set
+              zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/multicast/set
+              secure-gate/panel/front-door/set
+              secure-gate/automations/arrive-home/front-door/set
+              secure-gate/other/front-door/set
+              secure-gate/front-door/state
+              secure-gate/status
+              EOF
+            check:
+              ($error == null): true
+              (contains($stdout, 'refused secure-gate/status')): true
+              (contains($stdout, 'allowed ')): false

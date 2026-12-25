@@ -1,4 +1,5 @@
-# The local context: the bridges, the runner, and the device simulators. It needs no Home Assistant.
+# The local context: Home Assistant, the bridges, the runner, and the device simulators.
+# The Zigbee and Z-Wave bridges run no pod. They are here for their MQTT users and grants.
 # The fake ids, keys, and addresses match src/harness/src/harness/fixture.py.
 id: local
 platform: docker
@@ -19,6 +20,12 @@ mqtt:
 home:
   config:
     path: fixtures/local/home
+  homeassistant:
+    enabled: true
+  zigbee2mqtt:
+    enabled: true
+  zwave:
+    enabled: true
   tuya2mqtt:
     enabled: true
     devices:
