@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-jellyfin
-  description: Jellyfin media server with Intel GPU transcoding, and the Automatic Ripping Machine that rips discs into its library (opt-in)
+  description: Jellyfin media server with Intel GPU transcoding where the cluster has one, and the Automatic Ripping Machine that rips discs into its library (opt-in)
 
 when: jellyfin.enabled == true || (jellyfin.ripper.enabled ?? false) == true
 
@@ -24,11 +24,18 @@ config:
   - name: jellyfin_gateway
     when: jellyfin.enabled == true
     value: "${jellyfin.gateway ?? 'internal'}"
+  # Core keeps its merged driver list private, so this reads the global, role and node values.
+  - name: jellyfin_intel_gpu
+    when: jellyfin.enabled == true
+    value: >-
+      ${'intel' in (devices.gpu.drivers ?? [])
+        || any(concat(values(cluster.controlplanes.nodes ?? {}), values(cluster.workers.nodes ?? {}), [cluster.controlplanes ?? {}, cluster.workers ?? {}]),
+          'intel' in (get(get(get(#, 'devices') ?? {}, 'gpu') ?? {}, 'drivers') ?? []))}
 
 # Flux
 # =============================================================================
 # Core installs before home, so the csi and gateway layers exist when these apply.
-# Jellyfin needs devices.enabled and devices.gpu.drivers with intel in core.
+# Jellyfin requests an Intel GPU only when a node has the intel driver in core.
 flux:
   - name: jellyfin
     path: jellyfin
@@ -36,6 +43,7 @@ flux:
     install:
       components:
         - jellyfin
+        - "${jellyfin_intel_gpu == true ? 'gpu/intel' : ''}"
         - "${jellyfin.storage_class == 'single' ? 'storage/single' : ''}"
         - "${jellyfin.storage_class == 'replicated' ? 'storage/replicated' : ''}"
       timeout: 10m

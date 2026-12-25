@@ -1,5 +1,13 @@
 # app-jellyfin.yaml facet tests
-# The facet deploys the workload, its GPU request, its internal route, and its volumes.
+# The facet deploys the workload, its optional GPU request, its internal route, and its volumes.
+
+x-defaults:
+  controlplanes: &controlplanes
+    nodes:
+      controlplane-1:
+        endpoint: 10.5.0.10:50000
+        node: 10.5.0.10
+        hostname: controlplane-1
 
 cases:
   - name: deploys the workload in the install tier
@@ -17,6 +25,120 @@ cases:
             interval: 5m
             components:
               - jellyfin
+
+  - name: requests the Intel GPU when core has the intel driver
+    values:
+      devices:
+        enabled: true
+        gpu:
+          drivers: [intel]
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - gpu/intel
+
+  - name: requests the Intel GPU when only the workers have the intel driver
+    values:
+      platform: metal
+      gateway:
+        internal:
+          ip: 10.5.1.10
+      cluster:
+        driver: talos
+        controlplanes: *controlplanes
+        workers:
+          devices:
+            gpu:
+              drivers: [intel]
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - gpu/intel
+
+  - name: requests the Intel GPU when one worker node has the intel driver
+    values:
+      platform: metal
+      gateway:
+        internal:
+          ip: 10.5.1.10
+      cluster:
+        driver: talos
+        controlplanes: *controlplanes
+        workers:
+          nodes:
+            worker-1:
+              endpoint: 10.5.0.11:50000
+              node: 10.5.0.11
+              hostname: worker-1
+              devices:
+                gpu:
+                  drivers: [intel]
+            worker-2:
+              endpoint: 10.5.0.12:50000
+              node: 10.5.0.12
+              hostname: worker-2
+              devices:
+                gpu:
+                  drivers: [nvidia]
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - gpu/intel
+
+  - name: runs on the CPU when devices are off
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - gpu/intel
+
+  - name: runs on the CPU when core has only the nvidia driver
+    values:
+      devices:
+        enabled: true
+        gpu:
+          drivers: [nvidia]
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - gpu/intel
 
   - name: adds the single storage class to each volume
     values:
