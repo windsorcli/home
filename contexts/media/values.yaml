@@ -20,3 +20,6 @@ devices:
 
 immich:
   enabled: true
+
+jellyfin:
+  enabled: true
