@@ -23,3 +23,11 @@ immich:
 
 jellyfin:
   enabled: true
+
+mqtt:
+  enabled: true
+harness:
+  enabled: true
+home:
+  frigate:
+    enabled: true

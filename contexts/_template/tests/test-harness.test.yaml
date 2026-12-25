@@ -1,5 +1,5 @@
 # test-harness.yaml facet tests
-# The facet runs the simulators in a dev context, opens the bridge egress to them, and stops the radio bridges.
+# The facet runs the simulators and test camera in a dev context, opens the bridge egress, and stops the radio bridges.
 
 cases:
   - name: deploys the simulators and opens the bridge egress
@@ -37,6 +37,9 @@ cases:
           install:
             components:
               - harness
+              - harness/tuya
+              - harness/lutron
+              - harness/check
         - name: harness
           secrets:
             lutron-simulator-pairing:
@@ -57,6 +60,10 @@ cases:
               - zigbee2mqtt/harness
               - zwave/harness
               - home-assistant/harness
+        - name: harness
+          install:
+            components:
+              - harness/camera
 
   - name: runs no radio bridge pod in the harness
     values:
@@ -204,4 +211,88 @@ cases:
         lutron2mqtt:
           pairing:
             ca: fake-ca
+    expectError: true
+
+  - name: deploys only the camera for Frigate with no bridge
+    values:
+      platform: docker
+      dev: true
+      dns:
+        private_domain: home.example.com
+      mqtt:
+        enabled: true
+      harness:
+        enabled: true
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: harness
+          install:
+            components:
+              - harness
+              - harness/camera
+    exclude:
+      flux:
+        - name: harness
+          install:
+            components:
+              - harness/tuya
+              - harness/lutron
+              - harness/check
+        - name: harness
+          secrets:
+            lutron-simulator-pairing: {}
+
+  - name: deploys no check job or pairing secret for Tuya with no Lutron bridge
+    values:
+      platform: docker
+      dev: true
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      harness:
+        enabled: true
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: harness-light-1
+              name: Light 1
+              key: harnessfakekey01
+              ip: 10.96.0.200
+    expect:
+      flux:
+        - name: harness
+          install:
+            components:
+              - harness
+              - harness/tuya
+    exclude:
+      flux:
+        - name: harness
+          install:
+            components:
+              - harness/lutron
+              - harness/check
+              - harness/camera
+        - name: harness
+          secrets:
+            lutron-simulator-pairing: {}
+
+  - name: fails when lutron2mqtt has no pairing CA
+    values:
+      platform: docker
+      dev: true
+      mqtt:
+        enabled: true
+      harness:
+        enabled: true
+      home:
+        lutron2mqtt:
+          enabled: true
+          hub_ip: 10.96.0.210
+          hub_fingerprint: "0000000000000000000000000000000000000000000000000000000000000000"
     expectError: true
