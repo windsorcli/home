@@ -56,4 +56,6 @@ The USB id is the `vendor:product` pair that `lsusb` prints for the drive. It de
 
 - The ripper finds a disc through udev. This app does not test that detection inside the pod. If the ripper does not start on a disc, start the rip from the web UI.
 - Nothing in this app has run against a real drive. Blu-ray through MakeMKV and a rip without `privileged` are untested.
+- ARM mounts the disc to tell a video disc from a data disc, and `mount` needs `CAP_SYS_ADMIN`, which the unprivileged container lacks. A disc may then be classified as data or fail to rip. Test with a real disc before you rely on this.
+- Linux drops a container capability when a process changes to a non-root user, and `allowPrivilegeEscalation: false` prevents recovery. If ARM runs MakeMKV as UID 1000, `raw_io` raises the namespace to `privileged` and MakeMKV may still lack `SYS_RAWIO`. Check `CapEff` of the MakeMKV process before you set it.
 - Do not run a second ripper pod. The volume has one writer.
