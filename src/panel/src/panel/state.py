@@ -1,6 +1,7 @@
 """Device state from MQTT messages, and the snapshot that pages read."""
 
 import json
+import math
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -39,9 +40,10 @@ OPTIONAL_AIR = ("pm1", "pollen")
 
 def _number(text: str | None) -> float | None:
     try:
-        return float(text) if text is not None else None
+        value = float(text) if text is not None else None
     except ValueError:
         return None
+    return value if value is not None and math.isfinite(value) else None
 
 
 class State:

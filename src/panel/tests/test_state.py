@@ -148,3 +148,12 @@ def test_meter_trace_has_a_gap_while_the_broker_link_is_down(reg):
     state.set_connected(True)
     feed(state, "tuya2mqtt/plug-9/power/state", "20")
     assert state.snapshot()["meters"]["washer"]["trace"][-3:] == [10, None, 20]
+
+
+def test_a_value_that_is_not_a_finite_number_counts_as_unknown(reg):
+    state = State(reg, meters={"washer": "tuya2mqtt/plug-9"})
+    feed(state, "tuya2mqtt/id1/light_color_temp/state", "nan")
+    feed(state, "tuya2mqtt/plug-9/power/state", "inf")
+    snap = state.snapshot()
+    assert "temp" not in snap["devices"]["tuya2mqtt/bulb-1"]
+    assert snap["meters"]["washer"]["watts"] is None
