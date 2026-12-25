@@ -18,7 +18,7 @@ The panel runs as one Deployment in the `panel` namespace. A Python process
 - It serves the dashboard files and a small HTTP API.
 - It publishes the commands that the page posts, after it checks them
   against `rooms.yaml`.
-- It polls Open-Meteo for the weather when `home.panel.weather.enabled` is
+- It polls Open-Meteo for the weather and the forecast when `home.panel.weather.enabled` is
   true.
 
 The only dependencies are `paho-mqtt` and `pyyaml`. The HTTP server is the
@@ -35,10 +35,11 @@ Set the keys below `home.panel` in the context values. The facet is
 | `client_namespace` | `kiosk` | The namespace whose pods may reach the panel. |
 | `dashboard` | `default` | The dashboard that `/` opens: `default`, or a name in `dashboards`. |
 | `dashboards` | none | The names of your dashboards, at most four. Each is the folder `dashboard/<name>/`. |
-| `units` | `imperial` | `imperial` or `metric`, for temperature. |
+| `units` | `imperial` | `imperial` (°F, mph) or `metric` (°C, km/h). |
 | `actions` | none | The names of the room actions that a dashboard may send. See [Room actions](#room-actions). |
 | `air_device` | none | The tuya2mqtt device key of the air sensor, such as `tuya2mqtt/sensor-6a99f5`. Unset hides the air tiles. |
-| `weather.enabled` | `false` | Show the current weather. Needs a location. |
+| `meters` | none | The metered plugs that a dashboard shows, as a map of names to tuya2mqtt device keys. See [Power meters](#power-meters). |
+| `weather.enabled` | `false` | Show the current weather and the forecast. Needs a location. See [Weather](#weather). |
 | `weather.location` | `home.automations.location` | Latitude and longitude. Set both. |
 
 The image reference in `kustomize/home/install/panel/deployment.yaml` MUST
@@ -114,7 +115,7 @@ namespace.
 | Route | Method | Result |
 | --- | --- | --- |
 | `/healthz` | GET | `ok` |
-| `/api/info` | GET | Rooms, devices, air specs, units, the allowed actions, and the active dashboard |
+| `/api/info` | GET | Rooms, devices, air specs, meter specs, units, the allowed actions, and the active dashboard |
 | `/api/state` | GET | The current state as JSON |
 | `/api/events` | GET | The same state as server-sent events. Each event is a full snapshot. |
 | `/api/command` | POST | Run a command |
@@ -127,7 +128,9 @@ A command is a JSON object of at most 4096 bytes with the content type
 ```json
 {"type": "room", "room": "kitchen", "on": true}
 {"type": "room", "room": "kitchen", "brightness": 40}
+{"type": "room", "room": "kitchen", "temp": 400}
 {"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "on": false}
+{"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "temp": 400}
 {"type": "device", "device": "tuya2mqtt/strip-2a91c4", "outlet": "lantern_switch", "on": true}
 {"type": "all_off"}
 {"type": "action", "action": "clean", "room": "kitchen"}
@@ -138,11 +141,26 @@ every light and leaves strips and plugs as they are. The panel answers 400
 for a malformed command, 404 for an unknown room or device, and 409 when the
 target cannot take the command, such as a brightness for a plug.
 
+`temp` is a color temperature: an integer from 0, the warmest, to 1000, the
+coolest. A room command sends it only to the devices that support it, and the
+panel answers 409 when the room has none. The panel sends `temp` without a
+switch command, and answers 400 for `temp` with `on` or `brightness`.
+
+Each device in `/api/info` has a `supports` list, which contains `temp` when
+tuya2mqtt has published `light_color_temp` for the device. In the state, that
+device has a `temp`, and so does its room. The `temp` of a room is the
+average of the devices that are on, or `null` when they are all off.
+
+`supports` and the optional air specs come from messages that the panel has
+received, so they can be incomplete in the first seconds after the panel
+starts. A page that keeps `/api/info` for a long time can test each device in
+the state for `temp`, or read `/api/info` again after a reconnect.
+
 A device command without `outlet` switches every outlet of a strip together.
 With `outlet`, it switches one outlet of a strip. The value is an outlet key
 that the strip has published, such as `lantern_switch`. `outlet` takes only
-`on`: the panel answers 400 for `outlet` with `brightness` or with a room
-command, 404 for an outlet the strip has not published, and 409 when the
+`on`: the panel answers 400 for `outlet` with `brightness` or `temp`, or with
+a room command, 404 for an outlet the strip has not published, and 409 when the
 device is not a strip.
 
 The state of a strip has an `outlets` object that maps each outlet key to
@@ -199,9 +217,69 @@ on it, and the panel has no feedback channel from the consumer.
 The panel subscribes to the state topics of `air_device` and sends these
 values in the `air` object: CO2, PM2.5, VOC, CO, temperature, and humidity.
 Temperature converts to °F for `imperial`. A value that the sensor has not
-sent is `null`. The set of keys that tuya2mqtt publishes depends on the
+sent is `null`. The object also has `pm1` (PM1.0) and `pollen`, in µg/m³, after
+the sensor first reports them. The set of keys that tuya2mqtt publishes depends on the
 sensor model, so confirm the names against a live device after the first
 apply.
+
+## Power meters
+
+A meter gives a dashboard the power of a metered plug, such as the plug of a
+washer. Set a name for each one in `home.panel.meters`:
+
+```yaml
+home:
+  panel:
+    meters:
+      washer: tuya2mqtt/plug-4d21b0
+      dryer: tuya2mqtt/plug-90c3e7
+```
+
+A name follows the same rule as an action name. The plug needs no label in
+`rooms.yaml`. A meter only reads the power. It does not switch the plug.
+
+The state has a `meters` object with one entry for each name:
+
+| Field | Value |
+| --- | --- |
+| `watts` | The last `power` value of the plug, in watts, or `null` before the first report |
+| `trace` | 90 averages of two minutes each, in watts, oldest first. The last one is the step in progress. |
+
+The trace covers three hours. An average is `null` when the panel had no
+reading for that time, such as before it started or while the broker link was
+down. The plug reports a change only, so the panel holds each reading until
+the next one. The feed sends a snapshot when some state changes, and the trace
+in a snapshot ends at the time of that snapshot.
+
+The panel keeps the trace in memory and starts it again after a restart. It
+does not decide if a machine runs or is done. A dashboard can find that from
+`watts` and `trace`.
+
+`/api/info` has a `meters` list with the `id`, `unit`, `decimals` and
+`trace_minutes` of each meter.
+
+## Weather
+
+The state has a `weather` object, or `null` when the weather is off or the
+panel has no forecast yet. The panel reads it from Open-Meteo every ten
+minutes. A failed read keeps the last forecast. After one hour without a
+successful read, `weather` is `null`, because the `hours` and `days` rows
+count from the time of the read.
+
+| Field | Value |
+| --- | --- |
+| `temperature`, `feels` | The temperature and the apparent temperature, in `unit` |
+| `unit` | `°F` or `°C` |
+| `label`, `icon` | The condition, such as `Rain` and `rain` |
+| `wind`, `gust` | The wind speed and the gust speed, in `wind_unit` |
+| `wind_unit` | `mph` or `km/h` |
+| `humidity` | The relative humidity in percent |
+| `uv` | The UV index, with one decimal |
+| `hours` | Up to 25 rows of `[hour, temperature, rain]`. `hour` is the number of hours from the current hour, and `rain` is the chance of rain or snow in percent. |
+| `days` | Up to 7 rows of `[name, high, low, label]`. The first name is `Today`, and the others are `Mon` to `Sun`. |
+
+Each value except `temperature`, `unit`, `label`, `icon` and `wind_unit` is
+`null` when Open-Meteo does not send it.
 
 ## Dashboards
 
@@ -224,11 +302,12 @@ A dashboard loads the browser client and connects:
 <script src="/sdk/panel.js"></script>
 <script>
   const panel = new Panel();
-  panel.on("ready", (info) => { /* info.rooms, info.devices, info.air, info.units */ });
-  panel.on("state", (state) => { /* state.rooms, state.devices, state.air, state.weather */ });
+  panel.on("ready", (info) => { /* info.rooms, info.devices, info.air, info.meters, info.units */ });
+  panel.on("state", (state) => { /* state.rooms, state.devices, state.air, state.meters, state.weather */ });
   panel.on("connection", (up) => { /* true while the feed is open */ });
   panel.setRoom("kitchen", true);
   panel.setRoomBrightness("kitchen", 40);
+  panel.setRoomTemp("kitchen", 400);
   panel.setDevice("tuya2mqtt/bulb-6e7cfa", false);
   panel.allOff();
 </script>
@@ -289,7 +368,8 @@ two pods, spreads them across nodes, and gets a PodDisruptionBudget with
 Each pod connects to the broker with its own client ID, `panel-<pod name>`.
 Each pod keeps its own copy of the state. A new pod shows no Zigbee state
 until the bridge sends a retained message or a device reports. A page on a pod
-that stops reconnects to the other pod and gets a new snapshot.
+that stops reconnects to the other pod and gets a new snapshot. Each pod also
+records its own power traces, so the trace can differ after a reconnect.
 
 ## Develop
 

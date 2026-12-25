@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from panel.registry import Device
-from panel.state import LEVEL_PER_PERCENT, State
+from panel.state import LEVEL_PER_PERCENT, MAX_TEMP, TEMP_KEY, State
 
 
 class CommandError(ValueError):
@@ -27,6 +27,12 @@ def _percent(value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int | float) or not 1 <= value <= 100:
         raise CommandError("brightness must be a number from 1 to 100")
     return round(value)
+
+
+def _temp_value(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_TEMP:
+        raise CommandError(f"temp must be an integer from 0 to {MAX_TEMP}")
+    return value
 
 
 def _switch(state: State, device: Device, on: bool, outlet: str | None = None) -> list[Message]:
@@ -55,6 +61,12 @@ def _brightness(state: State, device: Device, percent: int) -> list[Message]:
     ]
 
 
+def _temp(state: State, device: Device, value: int) -> list[Message]:
+    if "temp" not in state.supports(device):
+        return []
+    return [(f"tuya2mqtt/{state.tuya_id(device)}/{TEMP_KEY}/set", str(value))]
+
+
 def _on(request: dict[str, Any]) -> bool:
     if not isinstance(request.get("on"), bool):
         raise CommandError("on must be true or false")
@@ -68,10 +80,11 @@ def action_topic(name: str) -> str:
 def plan(state: State, request: Any, actions: Sequence[str] = ()) -> list[Message]:
     """Return the messages for `request`, or raise CommandError.
 
-    Types: room (room, and on or brightness), device (device, and on or brightness),
+    Types: room (room, and on, brightness or temp), device (device, and on, brightness or temp),
     all_off, which switches off the lights and leaves strips and plugs as they are, and
     action (action, room), which sends the room to `panel/action/<action>` for an action
-    in `actions`. A brightness also switches the bulb on.
+    in `actions`. A brightness also switches the bulb on. A temp does not, and it goes
+    only to the devices that support it.
     """
     if not isinstance(request, dict):
         raise CommandError("the command must be a JSON object")
@@ -105,10 +118,15 @@ def plan(state: State, request: Any, actions: Sequence[str] = ()) -> list[Messag
         raise CommandError("type must be room, device, all_off or action")
     outlet = request.get("outlet")
     if outlet is not None:
-        if kind != "device" or "brightness" in request or not isinstance(outlet, str):
+        if kind != "device" or not isinstance(outlet, str) or {"brightness", "temp"} & set(request):
             raise CommandError("outlet is a string that goes with a device and on")
         return _switch(state, devices[0], _on(request), outlet)
-    if "brightness" in request:
+    if "temp" in request:
+        if {"brightness", "on"} & set(request):
+            raise CommandError("temp does not go with on or brightness")
+        temp = _temp_value(request["temp"])
+        messages = [m for d in devices for m in _temp(state, d, temp)]
+    elif "brightness" in request:
         percent = _percent(request["brightness"])
         messages = [m for d in devices for m in _brightness(state, d, percent)]
     else:

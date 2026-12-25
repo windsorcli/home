@@ -54,6 +54,7 @@ flux:
         panel_actions: "${join(home.panel.actions ?? [], ',')}"
         panel_units: ${home.panel.units ?? 'imperial'}
         panel_air_device: "${home.panel.air_device ?? ''}"
+        panel_meters: '${replace(toJSON(home.panel.meters ?? {}), "\n", "")}'
         panel_weather_enabled: "${(home.panel.weather.enabled ?? false) == true}"
 
   # Rooms and device names, from rooms.yaml in the user's project.

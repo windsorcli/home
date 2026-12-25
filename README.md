@@ -27,7 +27,7 @@ Each app is off until you turn it on in `values.yaml`.
 
 ## Run it locally
 
-The committed `local` context runs Home Assistant, the tuya2mqtt and lutron2mqtt bridges, and the automation runner against simulated Tuya and Lutron devices. It needs no hardware. Zigbee2MQTT and Z-Wave run no pod, because the context has no radio stick, but their MQTT users and grants are in the cluster. You need the [Windsor CLI](https://github.com/windsorcli/cli), [Terraform](https://developer.hashicorp.com/terraform/install), [Task](https://taskfile.dev), and Docker or [Colima](https://github.com/abiosoft/colima). The cluster asks for 4 CPUs and 8 GB of memory.
+The committed `local` context runs Home Assistant, the tuya2mqtt and lutron2mqtt bridges, the secure gate, the panel, and the automation runner against simulated Tuya and Lutron devices. It needs no hardware. Zigbee2MQTT and Z-Wave run no pod, because the context has no radio stick, but their MQTT users and grants are in the cluster. You need the [Windsor CLI](https://github.com/windsorcli/cli), [Terraform](https://developer.hashicorp.com/terraform/install), [Task](https://taskfile.dev), and Docker or [Colima](https://github.com/abiosoft/colima). The cluster asks for 4 CPUs and 8 GB of memory.
 
 ```bash
 git clone https://github.com/windsorcli/home && cd home
@@ -47,10 +47,10 @@ windsor up
 windsor configure network
 ```
 
-Then run the Chainsaw e2e tests of the facets that the local context deploys. They include the harness checks, which press a button on the simulated Lutron Pico remote and expect the runner to switch on a simulated Tuya light through MQTT. The Home Assistant test publishes to topics that the broker must allow and refuse:
+Then run the Chainsaw e2e tests of the facets that the local context deploys. They include the harness checks, which press a button on the simulated Lutron Pico remote and expect the runner to switch on a simulated Tuya light through MQTT. The tests of Home Assistant, the secure gate, and the panel publish to topics that the broker must allow and refuse:
 
 ```bash
-windsor exec -- task test:e2e SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-automations, test-harness)'
+windsor exec -- task test:e2e SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-zigbee2mqtt, app-zwave, app-secure-gate, app-panel, app-automations, test-harness)'
 ```
 
 `task harness:check` runs the harness checks alone.
