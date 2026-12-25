@@ -314,7 +314,7 @@ properties:
               - imperial
               - metric
             default: imperial
-            description: Units of temperature on the panel.
+            description: Units of temperature and wind speed on the panel. imperial is °F and mph, metric is °C and km/h.
           actions:
             type: array
             uniqueItems: true
@@ -327,13 +327,22 @@ properties:
             type: string
             pattern: ^tuya2mqtt/[A-Za-z0-9_.-]+$
             description: The tuya2mqtt device of the air quality sensor, as in rooms.yaml, such as tuya2mqtt/sensor-6a99f5. Unset hides the air tiles.
+          meters:
+            type: object
+            propertyNames:
+              pattern: ^[a-z0-9][a-z0-9_-]{0,39}$
+            additionalProperties:
+              type: string
+              pattern: ^tuya2mqtt/[A-Za-z0-9_.-]+$
+            default: {}
+            description: Metered plugs whose power a dashboard shows. Each key is a name for the dashboard, such as washer; each value is the tuya2mqtt device of the plug, such as tuya2mqtt/plug-4d21b0. The plug needs no label in rooms.yaml, and a meter gives the panel no way to switch it.
           weather:
             type: object
             properties:
               enabled:
                 type: boolean
                 default: false
-                description: Show the current weather from Open-Meteo. The panel then has egress to any public address on port 443, not only Open-Meteo. Private ranges stay blocked. Needs a location here or in home.automations.location.
+                description: Show the current weather and the forecast from Open-Meteo. The panel then has egress to any public address on port 443, not only Open-Meteo. Private ranges stay blocked. Needs a location here or in home.automations.location.
               location:
                 type: object
                 properties:

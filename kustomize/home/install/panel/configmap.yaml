@@ -13,6 +13,7 @@ data:
     actions: [${panel_actions}]
     air:
       device: ${panel_air_device}
+    meters: ${panel_meters}
     weather:
       enabled: ${panel_weather_enabled}
       latitude_file: /etc/panel/location/latitude
