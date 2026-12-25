@@ -1,0 +1,8 @@
+kind: Blueprint
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: media
+  description: Blueprint for the media context
+sources:
+- name: template
+  install: true
