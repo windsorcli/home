@@ -46,9 +46,30 @@ Each routine publishes the switch `enabled` and its own `controls.number`, `cont
 
 The broker refuses Home Assistant all other topics of a routine, such as `automations-<routine>/state/`. An `MQTTUser` can have 64 `subscribe` filters, so Home Assistant can control at most 28 routines. The facet fails composition when there are more.
 
-When you add a routine, the broker refuses Home Assistant until Helm installs the `MQTTUser` of the routine. If the Helm upgrade fails, the broker refuses Home Assistant until a later upgrade succeeds. The `homeassistant` user has the reason `FilterNotExported` during this time.
-
 Set `home.automations.discovery.enabled` to control the announcement. The default is `true` when `homeassistant` is in `mqtt.shared_roots`, and `false` otherwise. The facet passes the value to the chart key `discovery.enabled`, and fails composition when it is `true` and `homeassistant` is not a shared root.
+
+### When the broker refuses Home Assistant
+
+The `homeassistant` user borrows filters from the `MQTTUser` of each routine. If one of these `MQTTUser` resources is missing or refused, the broker refuses the whole `homeassistant` user. Home Assistant then loses all of MQTT, which includes the bridges and the secure gate. The `homeassistant` user has `Ready=False` with the reason `FilterNotExported`.
+
+This can occur when you add or change a routine, and when you upgrade the blueprint:
+
+- After you add a routine, the broker refuses Home Assistant until Helm installs the `MQTTUser` of the routine. If the Helm upgrade fails, this continues until a later upgrade succeeds.
+- If a routine has a filter in `connections.mqtt` that its source app does not grant, the broker refuses the routine and Home Assistant. This continues until you correct the filter, add the grant to the source app, or remove the routine. Before you upgrade from a version that gives Home Assistant no access to the routines, make sure that the `MQTTUser` of each routine is ready.
+
+To find the cause, read the message of the `homeassistant` user:
+
+```bash
+kubectl -n home-assistant get mqttuser homeassistant -o jsonpath='{.status.conditions[?(@.type=="Ready")].message}'
+```
+
+The message names the first filter that has no grant, such as `automations-<routine>/status`. Check the `MQTTUser` with the name `<routine>`:
+
+```bash
+kubectl -n automations describe mqttuser <routine>
+```
+
+If it has `Ready=False`, its message gives the filter or the setting to correct. If it does not exist, or is ready but has no entry for `home-assistant` in `exports.borrowers`, check the HelmRelease `automation-runner` in the namespace `automations`.
 
 ## Location
 
