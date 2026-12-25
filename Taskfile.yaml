@@ -9,7 +9,7 @@ tasks:
       - task: lint:legs
 
   lint:legs:
-    desc: Check that each facet in tests/e2e/legs.yaml has a test, and each test names a facet
+    desc: Check that each facet in tests/e2e/legs.yaml has a test, and each test's facet is in a leg
     silent: true
     cmds:
       - |
@@ -25,6 +25,9 @@ tasks:
           facet=$(yq '.metadata.labels.facet // ""' "$test")
           if [ ! -f "contexts/_template/facets/$facet.yaml" ]; then
             echo "$test: set the facet label to a facet in contexts/_template/facets, not '$facet'." >&2
+            status=1
+          elif ! echo "$facets" | grep -qxF -- "$facet"; then
+            echo "$test: add '$facet' to a leg in tests/e2e/legs.yaml, or no CI job runs the test." >&2
             status=1
           fi
         done
