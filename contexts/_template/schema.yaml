@@ -653,7 +653,16 @@ properties:
           enabled:
             type: boolean
             default: false
-            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled and an optical drive on the node that runs Jellyfin. The ripper pod runs on the Jellyfin node. It runs a privileged container, so the namespace turns off Pod Security enforcement.
+            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled, devices.enabled, and an optical drive on the node that runs Jellyfin, which core advertises through devices.optical in core. The ripper pod runs on the Jellyfin node.
+          device:
+            type: string
+            pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
+            maxLength: 63
+            description: Key of the optical drive under devices.optical in core. The ripper requests the resource devices.windsorcli.dev/<device>. Unset uses ripper.
+          raw_io:
+            type: boolean
+            default: false
+            description: Add the SYS_RAWIO capability to the ripper. Blu-ray rips through MakeMKV may need it, but this is untested. Pod Security baseline rejects the capability, so the jellyfin namespace then enforces privileged. Unset leaves the ripper with the default capabilities.
           makemkv_key:
             type: string
             sensitive: true
