@@ -2,7 +2,7 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: test-harness
-  description: Device simulators and a check Job for the local context (dev contexts only)
+  description: Device simulators, a test camera, and a check Job (dev contexts only)
 
 when: harness.enabled == true
 
@@ -11,13 +11,13 @@ requires:
     message: harness.enabled is true, but dev is not true. Set dev to true, or set harness.enabled to false. A production context MUST NOT run the harness.
   - when: mqtt.enabled != true
     message: harness.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set harness.enabled to false.
-  - when: (home.lutron2mqtt.pairing.ca ?? '') == ''
+  - when: (home.lutron2mqtt.enabled ?? false) == true && (home.lutron2mqtt.pairing.ca ?? '') == ''
     message: harness.enabled is true, but home.lutron2mqtt.pairing.ca is not set. The Lutron simulator needs the CA of the pairing. Set it, or set harness.enabled to false.
 
 # Flux
 # =============================================================================
 flux:
-  # The simulators, the MQTT user of the check, and the suspended CronJob harness-check.
+  # One simulator for each bridge, the test camera, and the harness-check job, which calls both simulators.
   - name: harness
     path: harness
     dependsOn:
@@ -25,11 +25,16 @@ flux:
     install:
       components:
         - harness
+        - "${(home.tuya2mqtt.enabled ?? false) == true ? 'harness/tuya' : ''}"
+        - "${(home.lutron2mqtt.enabled ?? false) == true ? 'harness/lutron' : ''}"
+        - "${(home.tuya2mqtt.enabled ?? false) == true && (home.lutron2mqtt.enabled ?? false) == true ? 'harness/check' : ''}"
+        - "${(home.frigate.enabled ?? false) == true ? 'harness/camera' : ''}"
       timeout: 10m
       interval: 5m
 
   # The CA that the Lutron simulator uses to check the client certificate of the bridge.
   - name: harness
+    when: (home.lutron2mqtt.enabled ?? false) == true
     secrets:
       lutron-simulator-pairing:
         namespaces: [harness]

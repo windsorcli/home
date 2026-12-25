@@ -633,7 +633,7 @@ properties:
       enabled:
         type: boolean
         default: false
-        description: Run the Tuya and Lutron simulators and the suspended CronJob harness-check in the harness namespace. Needs dev true, mqtt.enabled, and home.lutron2mqtt.pairing.ca. The bridge NetworkPolicies also allow egress to the harness namespace.
+        description: Run a simulator in the harness namespace for each of tuya2mqtt, lutron2mqtt, and Frigate that is enabled. With both bridges enabled, also add the suspended CronJob harness-check. Needs dev true and mqtt.enabled. With lutron2mqtt enabled, also needs home.lutron2mqtt.pairing.ca. The bridge NetworkPolicies also allow egress to the harness namespace.
     additionalProperties: false
 
   jellyfin:
