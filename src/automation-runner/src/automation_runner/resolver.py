@@ -248,6 +248,10 @@ def _zwave_light(node: dict[str, Any]) -> tuple[Any, ...]:
     return ({"type": "light", "features": features},)
 
 
+_ZWAVE_ZONES = ("home", "secure")
+_warned_zwave: set[tuple[str, str]] = set()
+
+
 def _parse_zwave(items: list[Any]) -> list[_BridgeDevice]:
     found = []
     for item in items:
@@ -257,8 +261,15 @@ def _parse_zwave(items: list[Any]) -> list[_BridgeDevice]:
         if not name:
             continue
         zone = str(item.get("loc") or "")
-        if not zone or zone != zone.strip() or any(c in zone for c in "/+#\0"):
-            logger.debug("skipping Z-Wave node %s: its location is not one topic level", item["id"])
+        if zone not in _ZWAVE_ZONES:
+            if (str(item["id"]), zone) not in _warned_zwave:
+                _warned_zwave.add((str(item["id"]), zone))
+                logger.warning(
+                    "Z-Wave node %s has the location %r, so it has no device; "
+                    "the placement check or a person must set the location to home or secure",
+                    item["id"],
+                    zone,
+                )
             continue
         found.append(_BridgeDevice(str(item["id"]), str(name), None, _zwave_light(item), zone))
     return found

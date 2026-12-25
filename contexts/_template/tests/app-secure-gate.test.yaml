@@ -25,8 +25,8 @@ cases:
             interval: 5m
             components:
               - secure-gate
-              - secure-gate/zigbee2mqtt
               - secure-gate/discovery
+              - zigbee2mqtt/secure-gate
             substitutions:
               secure_gate_zigbee: "true"
               secure_gate_zwave: "false"
@@ -37,7 +37,7 @@ cases:
         - name: home
           install:
             components:
-              - secure-gate/zwave
+              - zwave/secure-gate
 
   - name: deploys the gate with Z-Wave and no discovery without the homeassistant root
     values:
@@ -53,7 +53,7 @@ cases:
           install:
             components:
               - secure-gate
-              - secure-gate/zwave
+              - zwave/secure-gate
             substitutions:
               secure_gate_zigbee: "false"
               secure_gate_zwave: "true"
@@ -63,8 +63,8 @@ cases:
         - name: home
           install:
             components:
-              - secure-gate/zigbee2mqtt
               - secure-gate/discovery
+              - zigbee2mqtt/secure-gate
 
   - name: renders the unlock grants of the context
     values:
@@ -93,8 +93,8 @@ cases:
           install:
             components:
               - secure-gate
-              - secure-gate/zigbee2mqtt
-              - secure-gate/zwave
+              - zigbee2mqtt/secure-gate
+              - zwave/secure-gate
             substitutions:
               secure_gate_unlock: "{  \"front-door\": [    \"panel\"  ],  \"garage\": [    \"home-assistant\",    \"automations/arrive-home\"  ]}"
 

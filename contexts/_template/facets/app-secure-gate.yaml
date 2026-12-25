@@ -21,8 +21,6 @@ flux:
     install:
       components:
         - secure-gate
-        - "${(home.zigbee2mqtt.enabled ?? false) == true ? 'secure-gate/zigbee2mqtt' : ''}"
-        - "${(home.zwave.enabled ?? false) == true ? 'secure-gate/zwave' : ''}"
         - "${'homeassistant' in (mqtt.shared_roots ?? []) ? 'secure-gate/discovery' : ''}"
       timeout: 10m
       interval: 5m

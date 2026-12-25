@@ -72,12 +72,16 @@ A placement check runs in the `placement` container of the `zwave` pod. It uses 
 The check skips the controller and each node that is not ready. It sets the location of each other node with `setNodeLocation`:
 
 - A node with a Door Lock (98), User Code (99), Barrier Operator (102), Entry Control (111), or Lock (118) value goes to `secure`. A node that you list in `home.zwave.secure_nodes` by ID or name also goes to `secure`.
-- A node with no location and no such value goes to `home`.
+- A node whose location is not `home` or `secure`, such as no location or a room name, and that has no such value goes to `home`. The check does not read the location as a room.
 - A node in `secure` MUST NOT move to `home`. Move it with the Z-Wave JS UI.
 
 A node with no location matches no grant, so a new lock is closed until the check places it. A lock that is already in `home` is open, because Basic (32) `targetValue` is writable on every `home` node. The check moves such a lock to `secure` and logs an ERROR. The old topics stay writable until you restart Z-Wave JS UI, so restart it when the log asks.
 
-Each move is a WARN line with the node ID, the old and new location, and the cause.
+Each move is a WARN line with the node ID, the old and new location, and the cause. A node that moves from a location other than `home` has no grant on its old topics, so it needs no restart.
+
+### Upgrade from a store with room locations
+
+A Z-Wave JS UI store from before the zones can have a room name as the location of a node, such as `Garden Room`. After the upgrade, the check moves each such node to `home`, or to `secure` when it has a secure value. The room name is gone from the location, so set the room of the node in `rooms.yaml`.
 
 ## Connect Home Assistant
 
@@ -102,11 +106,11 @@ publish:
   - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
 ```
 
-The zone is the node location in Z-Wave JS UI. Set each node location to `home` or `secure`. The seed turns on locations in topics, so a node with location `home` has the topics `zwave/home/<node>/<class>/<endpoint>/<property>`. A node with no location, or with another location, matches no write grant. Routines and Home Assistant cannot write it until you set its location. The export has no filter for `zwave/secure/`, for `broadcast/` or `multicast/` driver calls, or for a driver call under `api/` other than `getNodes`. The class level is a wildcard, so a new class that uses `targetValue` or `targetColor` needs no change in `home`. Door Lock (98) and Barrier Operator (102) use other properties, so a routine cannot write them on a `home` node.
+The zone is the node location in Z-Wave JS UI. Set each node location to `home` or `secure`. The seed turns on locations in topics, so a node with location `home` has the topics `zwave/home/<node>/<class>/<endpoint>/<property>`. A node with no location, or with another location, matches no write grant until the placement check moves it. Routines and Home Assistant cannot write it before then. The export has no filter for `zwave/secure/`, for `broadcast/` or `multicast/` driver calls, or for a driver call under `api/` other than `getNodes`. The class level is a wildcard, so a new class that uses `targetValue` or `targetColor` needs no change in `home`. Door Lock (98) and Barrier Operator (102) use other properties, so a routine cannot write them on a `home` node.
 
 The seed also turns on gateway events, which Z-Wave JS UI sends on `zwave/_EVENTS/`.
 
-Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller, each node that has no name, and each node that has no location. It sends and reads each value of a node on `zwave/<location>/<node>/<class>/<endpoint>/<property>`, so the zone of the node is in each topic.
+Z-Wave JS UI publishes no list of devices. The runner asks for the node list with the `getNodes` request when it starts, and again every 5 minutes. The reply on `zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes` gives the node ID, name and location. The runner skips the controller and each node that has no name. It gives a device only to a node with the location `home` or `secure`. For any other node it logs one warning for each node and location, which asks you to set the location to `home` or `secure`. It sends and reads each value of a node on `zwave/<location>/<node>/<class>/<endpoint>/<property>`, so the zone of the node is in each topic.
 
 A rooms file selects a Z-Wave node as `zwave/<node name>`:
 

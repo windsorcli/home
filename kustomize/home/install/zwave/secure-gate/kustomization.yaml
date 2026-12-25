@@ -1,9 +1,11 @@
+# Windsor sorts the components of the home layer, so this one applies after zwave and secure-gate.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:
   - target:
       kind: MQTTUser
       name: zwave
+      namespace: zwave
     patch: |-
       - op: add
         path: /spec/exports/borrowers/-
@@ -18,6 +20,7 @@ patches:
   - target:
       kind: MQTTUser
       name: secure-gate
+      namespace: secure-gate
     patch: |-
       - op: add
         path: /spec/subscribe/-
