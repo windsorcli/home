@@ -647,6 +647,26 @@ properties:
           - single
           - replicated
         description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+      ripper:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled and an optical drive on the node that runs Jellyfin. The ripper pod runs on the Jellyfin node. It runs a privileged container, so the namespace turns off Pod Security enforcement.
+          makemkv_key:
+            type: string
+            sensitive: true
+            description: MakeMKV license key. Unset leaves the key empty in arm.yaml. Set it from a secret, such as a sops reference.
+          omdb_api_key:
+            type: string
+            sensitive: true
+            description: OMDb API key that the ripper uses to name rips. Unset leaves the key empty in arm.yaml.
+          tmdb_api_key:
+            type: string
+            sensitive: true
+            description: TMDB API key that the ripper uses to name rips. Unset leaves the key empty in arm.yaml.
+        additionalProperties: false
     additionalProperties: false
 
   immich:

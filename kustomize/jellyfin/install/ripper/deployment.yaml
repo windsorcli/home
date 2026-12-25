@@ -1,0 +1,135 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ripper
+  namespace: jellyfin
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ripper
+  template:
+    metadata:
+      labels:
+        app: ripper
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: jellyfin
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: seed-config
+          # renovate: datasource=docker depName=docker.io/automaticrippingmachine/automatic-ripping-machine
+          image: docker.io/automaticrippingmachine/automatic-ripping-machine:2.24.4@sha256:4c8fc93f05e29fede199bb14c96eb27c549bd4520af439fe4b07c6a55a5abe1f
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              cfg=/etc/arm/config/arm.yaml
+              [ -f "$cfg" ] || cp /opt/arm/setup/arm.yaml "$cfg"
+              set_key() {
+                [ -z "$2" ] || K="$1" V="$2" awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; gsub(/\047/, "\047\047", v) } index($0, k ":") == 1 { print k ": \047" v "\047"; next } { print }' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
+              }
+              set_key MAKEMKV_PERMA_KEY "$MAKEMKV_PERMA_KEY"
+              set_key OMDB_API_KEY "$OMDB_API_KEY"
+              set_key TMDB_API_KEY "$TMDB_API_KEY"
+              chown 1000:1000 "$cfg"
+          env:
+            - name: MAKEMKV_PERMA_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ripper-keys
+                  key: makemkv-key
+                  optional: true
+            - name: OMDB_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ripper-keys
+                  key: omdb-api-key
+                  optional: true
+            - name: TMDB_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ripper-keys
+                  key: tmdb-api-key
+                  optional: true
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /etc/arm/config
+              subPath: config
+      containers:
+        - name: ripper
+          # renovate: datasource=docker depName=docker.io/automaticrippingmachine/automatic-ripping-machine
+          image: docker.io/automaticrippingmachine/automatic-ripping-machine:2.24.4@sha256:4c8fc93f05e29fede199bb14c96eb27c549bd4520af439fe4b07c6a55a5abe1f
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ARM_UID
+              value: "1000"
+            - name: ARM_GID
+              value: "1000"
+          # The device cgroup blocks an optical drive in an unprivileged container, and core has no device plugin for one.
+          securityContext:
+            privileged: true
+          readinessProbe:
+            tcpSocket:
+              port: http
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: data
+              mountPath: /home/arm
+              subPath: home
+            - name: data
+              mountPath: /home/arm/logs
+              subPath: logs
+            - name: data
+              mountPath: /home/arm/music
+              subPath: music
+            - name: data
+              mountPath: /etc/arm/config
+              subPath: config
+            - name: raw
+              mountPath: /home/arm/media/raw
+            - name: transcode
+              mountPath: /home/arm/media/transcode
+            - name: library
+              mountPath: /home/arm/media/completed
+            - name: drive
+              mountPath: ${ripper_device:=/dev/sr0}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ripper-data
+        - name: library
+          persistentVolumeClaim:
+            claimName: jellyfin-media
+        - name: raw
+          emptyDir:
+            sizeLimit: ${ripper_scratch_size:=50Gi}
+        - name: transcode
+          emptyDir:
+            sizeLimit: ${ripper_scratch_size:=50Gi}
+        # BlockDevice keeps the pod in ContainerCreating until the node has the drive.
+        - name: drive
+          hostPath:
+            path: ${ripper_device:=/dev/sr0}
+            type: BlockDevice
