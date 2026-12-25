@@ -8,8 +8,8 @@ spec:
   interval: 10m
   url: ${chart_registry:=oci://ghcr.io/windsorcli/home/charts}/automation-runner
   ref:
-    tag: "0.5.1"
-    digest: sha256:75eda2b52519bdce04e9fd4dec776d00498c0d6804bed95725d5789c113cb859
+    tag: "0.6.0"
+    digest: sha256:73023dc4ee588b911fc5a254afe41447eda1aff6dd3371e7a1dc50140cc633f8
   insecure: ${chart_registry_insecure:=false}
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip

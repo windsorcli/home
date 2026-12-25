@@ -7,12 +7,15 @@ metadata:
 spec:
   interval: 5m
   timeout: 10m
+  # A rollback can remove an MQTT export, and the broker then refuses Home Assistant.
   install:
-    remediation:
-      retries: 3
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
   upgrade:
-    remediation:
-      retries: 3
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
   chartRef:
     kind: OCIRepository
     name: automation-runner

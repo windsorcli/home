@@ -75,12 +75,9 @@ These tokens and the driver have these risks:
 
 ## Home Assistant access to MQTT
 
-Home Assistant signs in to the broker as the `MQTTUser` named `homeassistant`. It reads and writes `homeassistant/#` for discovery, and it writes `homeassistant-events/#`. It borrows the topics of the bridges, Frigate and the secure gate. [Home Assistant grants](mqtt-bridges.md#home-assistant-grants) lists the filters for each app.
+Home Assistant signs in to the broker as the `MQTTUser` named `homeassistant`. It reads and writes `homeassistant/#` for discovery, and it writes `homeassistant-events/#`. It borrows the topics of the bridges, Frigate and the secure gate, and the status and controls of the routines. [Home Assistant grants](mqtt-bridges.md#home-assistant-grants) lists the filters for each app.
 
-Home Assistant has no grant for these topics:
-
-- The status and the controls of a routine, `automations-<routine>/status` and `automations-<routine>/control/`. Refer to [Home Assistant controls](automations.md#home-assistant-controls).
-- The room actions of the panel, `panel/action/<name>`. Use a routine for them.
+Home Assistant has no grant for the room actions of the panel, `panel/action/<name>`. Use a routine for them.
 
 The `homeassistant` user has `consumer: false`, so the `exports.subscribe` and `exports.publish` lists of an `MQTTUser` do not give it access. This includes each `MQTTUser` that you add yourself. To let Home Assistant use the topics of another app, change two resources:
 

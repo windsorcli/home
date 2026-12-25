@@ -1,0 +1,45 @@
+# Lets Home Assistant read the status and the controls of routines 9 to 12, and set their controls.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: MQTTUser
+      name: homeassistant
+      namespace: home-assistant
+    patch: |-
+      - op: add
+        path: /spec/subscribe/-
+        value: automations-${home_assistant_routine_9}/status
+      - op: add
+        path: /spec/subscribe/-
+        value: automations-${home_assistant_routine_9}/control/#
+      - op: add
+        path: /spec/publish/-
+        value: automations-${home_assistant_routine_9}/control/+/set
+      - op: add
+        path: /spec/subscribe/-
+        value: automations-${home_assistant_routine_10}/status
+      - op: add
+        path: /spec/subscribe/-
+        value: automations-${home_assistant_routine_10}/control/#
+      - op: add
+        path: /spec/publish/-
+        value: automations-${home_assistant_routine_10}/control/+/set
+      - op: add
+        path: /spec/subscribe/-
+        value: automations-${home_assistant_routine_11}/status
+      - op: add
+        path: /spec/subscribe/-
+        value: automations-${home_assistant_routine_11}/control/#
+      - op: add
+        path: /spec/publish/-
+        value: automations-${home_assistant_routine_11}/control/+/set
+      - op: add
+        path: /spec/subscribe/-
+        value: automations-${home_assistant_routine_12}/status
+      - op: add
+        path: /spec/subscribe/-
+        value: automations-${home_assistant_routine_12}/control/#
+      - op: add
+        path: /spec/publish/-
+        value: automations-${home_assistant_routine_12}/control/+/set

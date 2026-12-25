@@ -35,11 +35,20 @@ Each routine has these keys:
 - `connections.weather` is `{}`. A routine that imports the `weather` module needs it, and needs `home.automations.location`. Open-Meteo gives the data: the free API is for non-commercial use, and the data needs attribution.
 - `resources` sets the CPU and memory requests and limits of the pod.
 
-You can set up to 32 routines. The facet fails composition when `mqtt.enabled` is not `true`.
+You can set up to 32 routines. When Home Assistant can control them, at most 28 can have a `connections.mqtt` key. The facet fails composition when `mqtt.enabled` is not `true`.
 
 ## Home Assistant controls
 
-Each routine publishes the switch `enabled` and its own `controls.number`, `controls.select` and `controls.switch` entries. The runner announces them to Home Assistant over MQTT discovery as one device for each routine. The switch `enabled` turns the routine on and off. The broker does not let Home Assistant read the status and control topics or write the control topics, so these entities show in Home Assistant but do not work there. Set `home.automations.discovery.enabled` to control the announcement. The default is `true` when `homeassistant` is in `mqtt.shared_roots`, and `false` otherwise. The facet passes the value to the chart key `discovery.enabled`, and fails composition when it is `true` and `homeassistant` is not a shared root.
+Each routine publishes the switch `enabled` and its own `controls.number`, `controls.select` and `controls.switch` entries. The runner announces them to Home Assistant over MQTT discovery as one device for each routine. The switch `enabled` turns the routine on and off. When discovery and `home.homeassistant.enabled` are both `true`, Home Assistant can use these topics of each routine with a `connections.mqtt` key:
+
+- It reads `automations-<routine>/status` and `automations-<routine>/control/#`.
+- It writes `automations-<routine>/control/+/set`.
+
+The broker refuses Home Assistant all other topics of a routine, such as `automations-<routine>/state/`. An `MQTTUser` can have 64 `subscribe` filters, so Home Assistant can control at most 28 routines. The facet fails composition when there are more.
+
+When you add a routine, the broker refuses Home Assistant until Helm installs the `MQTTUser` of the routine. If the Helm upgrade fails, the broker refuses Home Assistant until a later upgrade succeeds. The `homeassistant` user has the reason `FilterNotExported` during this time.
+
+Set `home.automations.discovery.enabled` to control the announcement. The default is `true` when `homeassistant` is in `mqtt.shared_roots`, and `false` otherwise. The facet passes the value to the chart key `discovery.enabled`, and fails composition when it is `true` and `homeassistant` is not a shared root.
 
 ## Location
 
@@ -95,7 +104,7 @@ A `header` has a `name` and one source. Set `value`, such as `${secret("example_
 
 When the runner is on, each MQTT bridge that is on (Zigbee2MQTT, tuya2mqtt, lutron2mqtt and Z-Wave JS UI) lets the `automations` namespace read the topics of the bridge and write its command topics. A routine still needs those topics in its own `subscribe` and `publish` lists.
 
-A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, for `homeassistant-events/#` when Home Assistant is on, and for `panel/action/+` when `home.panel.actions` is set. For any other source app, add the grant to its `MQTTUser` yourself. The chart exports the status and control topics of a routine only to an `MQTTUser` with `consumer: true`.
+A `subscribe` filter on a source app stays `Ready=False` with the reason `FilterNotExported` until the `MQTTUser` of that app lists the namespace `automations` under `exports.borrowers`. The facet adds this grant for the three bridges, for `homeassistant-events/#` when Home Assistant is on, and for `panel/action/+` when `home.panel.actions` is set. For any other source app, add the grant to its `MQTTUser` yourself. The chart exports the status and control topics of a routine to an `MQTTUser` with `consumer: true` and, when discovery is on, to the namespace `home-assistant`.
 
 ## Home Assistant events
 

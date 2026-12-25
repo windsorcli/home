@@ -1194,3 +1194,532 @@ cases:
                   services:
                     - vacuum.clean_area
     expectError: true
+
+  - name: lets Home Assistant control each routine with an mqtt connection
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          routines:
+            - name: lights
+              connections:
+                mqtt: {}
+            - name: nightly
+            - name: scenes
+              connections:
+                mqtt: {}
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/routines/1
+            substitutions:
+              home_assistant_routine_1: lights
+              home_assistant_routine_2: scenes
+              home_assistant_routine_3: lights
+              home_assistant_routine_4: lights
+              home_assistant_routine_28: lights
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/routines/2
+              - home-assistant/routines/3
+              - home-assistant/routines/4
+              - home-assistant/routines/5
+              - home-assistant/routines/6
+              - home-assistant/routines/7
+
+  - name: gives a fifth routine the second component of routine filters
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          routines:
+            - name: r01
+              connections:
+                mqtt: {}
+            - name: r02
+              connections:
+                mqtt: {}
+            - name: r03
+              connections:
+                mqtt: {}
+            - name: r04
+              connections:
+                mqtt: {}
+            - name: r05
+              connections:
+                mqtt: {}
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/routines/1
+              - home-assistant/routines/2
+            substitutions:
+              home_assistant_routine_4: r04
+              home_assistant_routine_5: r05
+              home_assistant_routine_6: r01
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/routines/3
+
+  - name: gives 28 routines every component of routine filters
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          routines:
+            - name: r01
+              connections:
+                mqtt: {}
+            - name: r02
+              connections:
+                mqtt: {}
+            - name: r03
+              connections:
+                mqtt: {}
+            - name: r04
+              connections:
+                mqtt: {}
+            - name: r05
+              connections:
+                mqtt: {}
+            - name: r06
+              connections:
+                mqtt: {}
+            - name: r07
+              connections:
+                mqtt: {}
+            - name: r08
+              connections:
+                mqtt: {}
+            - name: r09
+              connections:
+                mqtt: {}
+            - name: r10
+              connections:
+                mqtt: {}
+            - name: r11
+              connections:
+                mqtt: {}
+            - name: r12
+              connections:
+                mqtt: {}
+            - name: r13
+              connections:
+                mqtt: {}
+            - name: r14
+              connections:
+                mqtt: {}
+            - name: r15
+              connections:
+                mqtt: {}
+            - name: r16
+              connections:
+                mqtt: {}
+            - name: r17
+              connections:
+                mqtt: {}
+            - name: r18
+              connections:
+                mqtt: {}
+            - name: r19
+              connections:
+                mqtt: {}
+            - name: r20
+              connections:
+                mqtt: {}
+            - name: r21
+              connections:
+                mqtt: {}
+            - name: r22
+              connections:
+                mqtt: {}
+            - name: r23
+              connections:
+                mqtt: {}
+            - name: r24
+              connections:
+                mqtt: {}
+            - name: r25
+              connections:
+                mqtt: {}
+            - name: r26
+              connections:
+                mqtt: {}
+            - name: r27
+              connections:
+                mqtt: {}
+            - name: r28
+              connections:
+                mqtt: {}
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/routines/1
+              - home-assistant/routines/2
+              - home-assistant/routines/3
+              - home-assistant/routines/4
+              - home-assistant/routines/5
+              - home-assistant/routines/6
+              - home-assistant/routines/7
+            substitutions:
+              home_assistant_routine_27: r27
+              home_assistant_routine_28: r28
+
+  - name: rejects more than 28 mqtt routines that Home Assistant can control
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          routines:
+            - name: r01
+              connections:
+                mqtt: {}
+            - name: r02
+              connections:
+                mqtt: {}
+            - name: r03
+              connections:
+                mqtt: {}
+            - name: r04
+              connections:
+                mqtt: {}
+            - name: r05
+              connections:
+                mqtt: {}
+            - name: r06
+              connections:
+                mqtt: {}
+            - name: r07
+              connections:
+                mqtt: {}
+            - name: r08
+              connections:
+                mqtt: {}
+            - name: r09
+              connections:
+                mqtt: {}
+            - name: r10
+              connections:
+                mqtt: {}
+            - name: r11
+              connections:
+                mqtt: {}
+            - name: r12
+              connections:
+                mqtt: {}
+            - name: r13
+              connections:
+                mqtt: {}
+            - name: r14
+              connections:
+                mqtt: {}
+            - name: r15
+              connections:
+                mqtt: {}
+            - name: r16
+              connections:
+                mqtt: {}
+            - name: r17
+              connections:
+                mqtt: {}
+            - name: r18
+              connections:
+                mqtt: {}
+            - name: r19
+              connections:
+                mqtt: {}
+            - name: r20
+              connections:
+                mqtt: {}
+            - name: r21
+              connections:
+                mqtt: {}
+            - name: r22
+              connections:
+                mqtt: {}
+            - name: r23
+              connections:
+                mqtt: {}
+            - name: r24
+              connections:
+                mqtt: {}
+            - name: r25
+              connections:
+                mqtt: {}
+            - name: r26
+              connections:
+                mqtt: {}
+            - name: r27
+              connections:
+                mqtt: {}
+            - name: r28
+              connections:
+                mqtt: {}
+            - name: r29
+              connections:
+                mqtt: {}
+    expectError: true
+
+  - name: allows more than 28 mqtt routines when discovery is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          discovery:
+            enabled: false
+          routines:
+            - name: r01
+              connections:
+                mqtt: {}
+            - name: r02
+              connections:
+                mqtt: {}
+            - name: r03
+              connections:
+                mqtt: {}
+            - name: r04
+              connections:
+                mqtt: {}
+            - name: r05
+              connections:
+                mqtt: {}
+            - name: r06
+              connections:
+                mqtt: {}
+            - name: r07
+              connections:
+                mqtt: {}
+            - name: r08
+              connections:
+                mqtt: {}
+            - name: r09
+              connections:
+                mqtt: {}
+            - name: r10
+              connections:
+                mqtt: {}
+            - name: r11
+              connections:
+                mqtt: {}
+            - name: r12
+              connections:
+                mqtt: {}
+            - name: r13
+              connections:
+                mqtt: {}
+            - name: r14
+              connections:
+                mqtt: {}
+            - name: r15
+              connections:
+                mqtt: {}
+            - name: r16
+              connections:
+                mqtt: {}
+            - name: r17
+              connections:
+                mqtt: {}
+            - name: r18
+              connections:
+                mqtt: {}
+            - name: r19
+              connections:
+                mqtt: {}
+            - name: r20
+              connections:
+                mqtt: {}
+            - name: r21
+              connections:
+                mqtt: {}
+            - name: r22
+              connections:
+                mqtt: {}
+            - name: r23
+              connections:
+                mqtt: {}
+            - name: r24
+              connections:
+                mqtt: {}
+            - name: r25
+              connections:
+                mqtt: {}
+            - name: r26
+              connections:
+                mqtt: {}
+            - name: r27
+              connections:
+                mqtt: {}
+            - name: r28
+              connections:
+                mqtt: {}
+            - name: r29
+              connections:
+                mqtt: {}
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - automations
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/routines/1
+
+  - name: gives Home Assistant no routine filter when discovery is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          discovery:
+            enabled: false
+          routines:
+            - name: lights
+              connections:
+                mqtt: {}
+            - name: nightly
+            - name: scenes
+              connections:
+                mqtt: {}
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/routines/1
+
+  - name: gives Home Assistant no routine filter when no routine has an mqtt connection
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+          routines:
+            - name: nightly
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/routines/1
+
+  - name: adds no Home Assistant component for a routine when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        automations:
+          enabled: true
+          routines:
+            - name: lights
+              connections:
+                mqtt: {}
+            - name: nightly
+            - name: scenes
+              connections:
+                mqtt: {}
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - automations
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/routines/1

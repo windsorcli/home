@@ -31,6 +31,8 @@ requires:
     message: A routine in home.automations.routines has a home-assistant connection, but Home Assistant is off. Set home.homeassistant.enabled to true, or remove the connection.
   - when: "(home.automations.home_assistant.access ?? 'control') == 'read' && any(home.automations.routines ?? [], len(#.connections?.['home-assistant']?.services ?? []) > 0)"
     message: home.automations.home_assistant.access is read, but a routine in home.automations.routines lists home-assistant services. Set home.automations.home_assistant.access to control, or remove the services.
+  - when: "(home.homeassistant.enabled ?? false) == true && (home.automations.discovery.enabled ?? ('homeassistant' in (mqtt.shared_roots ?? []))) && len(filter(home.automations.routines ?? [], #.connections?.mqtt != nil)) > 28"
+    message: home.automations.routines has more than 28 routines with an mqtt connection. Home Assistant can control at most 28. Remove some routines, or set home.automations.discovery.enabled to false.
 
 # Config
 # =============================================================================
@@ -38,6 +40,14 @@ config:
   # The CNI driver, with the rule of core: cilium on Talos, flannel on Docker Desktop.
   - name: automations_cni
     value: "${cluster.cni.driver ?? (workstation.runtime == 'docker-desktop' ? 'flannel' : (((cluster.driver ?? (platform == 'aws' ? 'eks' : (platform == 'azure' ? 'aks' : (platform == 'gcp' ? 'gke' : 'talos')))) == 'talos') ? 'cilium' : ''))}"
+
+  # True when each routine publishes a Home Assistant discovery message.
+  - name: automations_discovery
+    value: "${home.automations.discovery.enabled ?? ('homeassistant' in (mqtt.shared_roots ?? []))}"
+
+  # The names of the routines that Home Assistant can control.
+  - name: automations_home_assistant_routines
+    value: "${(home.homeassistant.enabled ?? false) == true && automations_discovery ? map(filter(home.automations.routines ?? [], #.connections?.mqtt != nil), #.name) : []}"
 
   # The routines for the chart. A header with a value gets the name of the Secret that the facet makes.
   - name: automations_routines_effective
@@ -64,10 +74,53 @@ flux:
       substitutions:
         automations_routines: '${replace(toJSON(automations_routines_effective), "\n", "")}'
         automations_home_assistant_user_create: "${(home.homeassistant.enabled ?? false) == true}"
-        automations_discovery_enabled: "${home.automations.discovery.enabled ?? ('homeassistant' in (mqtt.shared_roots ?? []))}"
+        automations_discovery_enabled: "${automations_discovery}"
         automations_http_egress_policy: ${home.automations.http.egressPolicy ?? 'cilium'}
         automations_location_secret_name: "${(home.automations.location.latitude ?? '') != '' ? 'automation-location' : ''}"
         automations_time_zone: "${(timezone ?? 'utc') in ['utc', 'browser'] ? 'UTC' : timezone}"
+
+  # The MQTT filters of Home Assistant for each routine, in components of four routines.
+  # An unused place repeats the first routine, because the broker refuses a user that has a filter with no export.
+  - name: home
+    when: len(automations_home_assistant_routines) > 0
+    install:
+      components:
+        - home-assistant/routines/1
+        - "${len(automations_home_assistant_routines) > 4 ? 'home-assistant/routines/2' : ''}"
+        - "${len(automations_home_assistant_routines) > 8 ? 'home-assistant/routines/3' : ''}"
+        - "${len(automations_home_assistant_routines) > 12 ? 'home-assistant/routines/4' : ''}"
+        - "${len(automations_home_assistant_routines) > 16 ? 'home-assistant/routines/5' : ''}"
+        - "${len(automations_home_assistant_routines) > 20 ? 'home-assistant/routines/6' : ''}"
+        - "${len(automations_home_assistant_routines) > 24 ? 'home-assistant/routines/7' : ''}"
+      substitutions:
+        home_assistant_routine_1: "${automations_home_assistant_routines[0]}"
+        home_assistant_routine_2: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 1 ? 1 : 0]}"
+        home_assistant_routine_3: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 2 ? 2 : 0]}"
+        home_assistant_routine_4: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 3 ? 3 : 0]}"
+        home_assistant_routine_5: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 4 ? 4 : 0]}"
+        home_assistant_routine_6: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 5 ? 5 : 0]}"
+        home_assistant_routine_7: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 6 ? 6 : 0]}"
+        home_assistant_routine_8: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 7 ? 7 : 0]}"
+        home_assistant_routine_9: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 8 ? 8 : 0]}"
+        home_assistant_routine_10: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 9 ? 9 : 0]}"
+        home_assistant_routine_11: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 10 ? 10 : 0]}"
+        home_assistant_routine_12: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 11 ? 11 : 0]}"
+        home_assistant_routine_13: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 12 ? 12 : 0]}"
+        home_assistant_routine_14: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 13 ? 13 : 0]}"
+        home_assistant_routine_15: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 14 ? 14 : 0]}"
+        home_assistant_routine_16: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 15 ? 15 : 0]}"
+        home_assistant_routine_17: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 16 ? 16 : 0]}"
+        home_assistant_routine_18: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 17 ? 17 : 0]}"
+        home_assistant_routine_19: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 18 ? 18 : 0]}"
+        home_assistant_routine_20: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 19 ? 19 : 0]}"
+        home_assistant_routine_21: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 20 ? 20 : 0]}"
+        home_assistant_routine_22: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 21 ? 21 : 0]}"
+        home_assistant_routine_23: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 22 ? 22 : 0]}"
+        home_assistant_routine_24: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 23 ? 23 : 0]}"
+        home_assistant_routine_25: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 24 ? 24 : 0]}"
+        home_assistant_routine_26: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 25 ? 25 : 0]}"
+        home_assistant_routine_27: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 26 ? 26 : 0]}"
+        home_assistant_routine_28: "${automations_home_assistant_routines[len(automations_home_assistant_routines) > 27 ? 27 : 0]}"
 
   # The Secrets of the headers that have a value.
   - name: home

@@ -366,6 +366,10 @@ With `mqttUser.create`, the chart adds the discovery topic to the `publish`
 filters and `homeassistant/status` to the `subscribe` filters. The broker
 setup MUST allow the user to use these topics.
 
+The chart also exports `<namespace>-<routine>/status`, `control/#` and
+`control/+/set` to the namespace `home-assistant`, so Home Assistant can show and
+set the controls.
+
 ### Address devices by name
 
 The `devices` module finds tuya2mqtt, lutron2mqtt, and Zigbee2MQTT devices by
