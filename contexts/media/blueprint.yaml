@@ -1,0 +1,11 @@
+kind: Blueprint
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: media
+  description: Blueprint for the media context
+sources:
+- name: core
+  url: oci://ghcr.io/windsorcli/core@sha256:dd79ce70f64d3ef310c95b5bdd42eb936df9d5dbce25f6a88edb1195bc30d373
+  install: true
+- name: template
+  install: true

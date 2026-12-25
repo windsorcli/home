@@ -1,0 +1,22 @@
+# The media apps, with no device, for the media integration leg.
+id: media
+platform: docker
+dev: true
+
+cluster:
+  controlplanes:
+    cpu: 4
+    memory: 12
+gitops:
+  concurrency: 2
+
+dns:
+  private_domain: home.test
+database:
+  postgres:
+    enabled: true
+devices:
+  enabled: false
+
+immich:
+  enabled: true

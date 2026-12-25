@@ -50,7 +50,7 @@ windsor configure network
 Then run the Chainsaw e2e tests of the facets that the local context deploys. They include the harness checks, which press a button on the simulated Lutron Pico remote and expect the runner to switch on a simulated Tuya light through MQTT. The tests of Home Assistant, the secure gate, and the panel publish to topics that the broker must allow and refuse:
 
 ```bash
-windsor exec -- task test:e2e SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-zigbee2mqtt, app-zwave, app-secure-gate, app-panel, app-automations, test-harness)'
+windsor exec -- task test:e2e LEG=local
 ```
 
 `task harness:check` runs the harness checks alone.
