@@ -4,17 +4,18 @@
 # Runs on pushes to main and release/** lines, tagged releases, PRs against them, and manual dispatch.
 # A release/vX.Y.x line builds no image and no chart; it pins those that main released.
 # Draft PRs skip every job except the image and chart jobs until marked ready.
-#   code-checks: yamllint, shellcheck, and chainsaw lint of tests/e2e
+#   code-checks: yamllint, shellcheck, chainsaw lint of tests/e2e, and the leg lint
 #   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
-#   changes:     lists the src/<dir> images and the charts/<chart> charts that the change affects;
-#                none on a release line
+#   changes:     lists the src/<dir> images and the charts/<chart> charts that the change affects,
+#                none on a release line, and the integration legs to run
 #   image:       builds, scans, and pushes each listed image (image.yaml)
 #   chart:       tests, packages, pushes, and signs each listed chart (chart.yaml)
 #   Images:      waits for the image and chart jobs and checks their pins; the required check;
 #                on pushes and release line PRs, also checks each pinned digest is in the registry
-#   integration: brings up the local context and runs the Chainsaw tests of its facets; runs on
-#                same-repo PRs that change src, kustomize, contexts, or tests/e2e, and on each push to a branch
+#   integration: one job per leg of tests/e2e/legs.yaml, which brings up the context of that name
+#                and runs the Chainsaw tests of its facets; a same-repo PR runs the legs whose paths
+#                it changes, and a push or manual dispatch runs all legs
 #   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
 #                after tests, images, and integration succeed; a v*.*.* tag already in the registry fails the job
 #
@@ -87,6 +88,14 @@ jobs:
           chainsaw lint configuration -f tests/e2e/.chainsaw.yaml
           find tests/e2e -name chainsaw-test.yaml -print0 | xargs -0 -n1 chainsaw lint test -f
 
+      - name: Setup tools
+        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
+        with:
+          tools: task,yq
+
+      - name: Lint the integration legs
+        run: task lint:legs
+
   checkov:
     name: checkov
     runs-on: ubuntu-latest
@@ -142,7 +151,7 @@ jobs:
     outputs:
       images: ${{ steps.images.outputs.images }}
       charts: ${{ steps.charts.outputs.charts }}
-      integration: ${{ steps.integration.outputs.integration }}
+      legs: ${{ steps.legs.outputs.legs }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -203,18 +212,22 @@ jobs:
           esac
           echo "charts=${charts}" >> "$GITHUB_OUTPUT"
 
-      # The integration job runs when a change reaches what the local context deploys.
-      - name: Check for integration changes
-        id: integration
+      # A pull request runs the legs whose paths it changes; every other event runs all legs.
+      - name: List the integration legs
+        id: legs
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: |
-          if [ "$EVENT" = pull_request ] && git diff --quiet "$BASE" HEAD -- src charts kustomize contexts tests/e2e scripts/harness-check.sh windsor.yaml; then
-            echo "integration=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "integration=true" >> "$GITHUB_OUTPUT"
-          fi
+          names=$(yq 'keys | .[]' tests/e2e/legs.yaml)
+          legs=()
+          for leg in $names; do
+            paths=$(LEG="$leg" yq '.[strenv(LEG)].paths[]' tests/e2e/legs.yaml)
+            if [ "$EVENT" != pull_request ] || ! git diff --quiet "$BASE" HEAD -- $paths; then
+              legs+=("$leg")
+            fi
+          done
+          echo "legs=$(jq -cn '$ARGS.positional' --args "${legs[@]}")" >> "$GITHUB_OUTPUT"
 
   image:
     name: Image ${{ matrix.dir }}
@@ -314,17 +327,21 @@ jobs:
           done
 
   integration:
-    name: Integration (local)
+    name: Integration (${{ matrix.leg }})
     needs: [changes, images]
     if: >-
-      ${{ !cancelled() && needs.images.result == 'success' && (
-        github.event_name == 'push' ||
-        (github.event_name == 'pull_request'
-          && !github.event.pull_request.draft
-          && github.event.pull_request.head.repo.full_name == github.repository
-          && needs.changes.outputs.integration == 'true')) }}
+      ${{ !cancelled() && needs.images.result == 'success' && needs.changes.outputs.legs != '[]' && (
+        github.event_name != 'pull_request' ||
+        (!github.event.pull_request.draft
+          && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: ${{ fromJSON(needs.changes.outputs.legs) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      LEG: ${{ matrix.leg }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -335,16 +352,16 @@ jobs:
       - name: Setup tools
         uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
         with:
-          tools: terraform,kubectl,task,flux
+          tools: terraform,kubectl,task,flux,yq
 
       - name: Install Windsor CLI
         uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
         with:
           ref: main
-          context: local
+          context: ${{ matrix.leg }}
 
-      - name: Initialize the local context
-        run: windsor init local
+      - name: Initialize the context
+        run: windsor init "$LEG"
 
       - name: Windsor up
         timeout-minutes: 25
@@ -355,18 +372,19 @@ jobs:
         with:
           release: v0.2.15 # renovate: depName=kyverno/chainsaw
 
-      # test-harness runs scripts/harness-check.sh, so this step makes every harness check.
+      # test-harness runs scripts/harness-check.sh, so its leg makes every harness check.
       - name: Run the e2e tests
-        run: >-
-          windsor exec -- task test:e2e
-          SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-zigbee2mqtt, app-zwave, app-secure-gate, app-panel, app-automations, test-harness)'
+        run: windsor exec -- task test:e2e "LEG=$LEG"
 
       - name: Collect diagnostics
         if: failure()
         run: |
           for cmd in \
             "kubectl get kustomizations -A" \
+            "kubectl get helmreleases -A" \
             "kubectl get pods -A" \
+            "kubectl get pvc -A" \
+            "kubectl get clusters.postgresql.cnpg.io -A" \
             "kubectl get mqttusers -A" \
             "kubectl -n home-assistant logs deploy/home-assistant --all-containers --tail=100" \
             "kubectl -n harness logs deploy/tuya-simulator --tail=100" \
@@ -375,6 +393,10 @@ jobs:
             "kubectl -n lutron2mqtt logs deploy/lutron2mqtt --tail=100" \
             "kubectl -n secure-gate logs deploy/secure-gate --tail=100" \
             "kubectl -n panel logs deploy/panel --tail=100" \
+            "kubectl -n immich logs deploy/immich-server --tail=100" \
+            "kubectl -n immich logs deploy/immich-machine-learning --tail=100" \
+            "kubectl -n jellyfin logs deploy/jellyfin --tail=100" \
+            "kubectl -n frigate logs deploy/frigate --tail=100" \
             "kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp"; do
             echo "# $cmd"
             windsor exec -- $cmd 2>&1 | tail -n 100 || true
