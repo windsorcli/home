@@ -494,3 +494,198 @@ cases:
           install:
             components:
               - home-assistant/frigate
+
+  - name: decodes on the CPU and adds no camera without an intel GPU
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              frigate_hwaccel_args: '[]'
+              frigate_cameras: '{}'
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate/gpu/intel
+
+  - name: decodes on the CPU with only an amd GPU
+    values:
+      platform: metal
+      gateway:
+        internal:
+          ip: 10.5.1.10
+      cluster:
+        driver: talos
+        controlplanes:
+          nodes:
+            controlplane-1:
+              endpoint: 10.5.0.10:50000
+              node: 10.5.0.10
+      devices:
+        enabled: true
+        gpu:
+          drivers:
+            - amd
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              frigate_hwaccel_args: '[]'
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate/gpu/intel
+
+  - name: decodes with VAAPI on an intel GPU
+    values:
+      platform: metal
+      gateway:
+        internal:
+          ip: 10.5.1.10
+      cluster:
+        driver: talos
+        controlplanes:
+          nodes:
+            controlplane-1:
+              endpoint: 10.5.0.10:50000
+              node: 10.5.0.10
+      devices:
+        enabled: true
+        gpu:
+          drivers:
+            - intel
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate
+              - frigate/gpu/intel
+            substitutions:
+              frigate_hwaccel_args: preset-vaapi
+
+  - name: decodes with VAAPI for an intel GPU on one worker node
+    values:
+      platform: metal
+      gateway:
+        internal:
+          ip: 10.5.1.10
+      cluster:
+        driver: talos
+        controlplanes:
+          nodes:
+            controlplane-1:
+              endpoint: 10.5.0.10:50000
+              node: 10.5.0.10
+        workers:
+          nodes:
+            worker-1:
+              endpoint: 10.5.0.20:50000
+              node: 10.5.0.20
+              devices:
+                gpu:
+                  drivers:
+                    - intel
+      devices:
+        enabled: true
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate
+              - frigate/gpu/intel
+            substitutions:
+              frigate_hwaccel_args: preset-vaapi
+
+  - name: decodes with VAAPI for an intel GPU on the worker role
+    values:
+      platform: metal
+      gateway:
+        internal:
+          ip: 10.5.1.10
+      cluster:
+        driver: talos
+        controlplanes:
+          nodes:
+            controlplane-1:
+              endpoint: 10.5.0.10:50000
+              node: 10.5.0.10
+        workers:
+          devices:
+            gpu:
+              drivers:
+                - intel
+      devices:
+        enabled: true
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate
+              - frigate/gpu/intel
+            substitutions:
+              frigate_hwaccel_args: preset-vaapi
+
+  - name: reads the harness camera in a dev context with the harness
+    values:
+      platform: docker
+      dev: true
+      harness:
+        enabled: true
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              frigate_cameras: '{"test": {"detect": {"fps": 5,"height": 240,"width": 320},"ffmpeg": {"inputs": [{"path": "rtsp://camera.harness.svc:8554/test","roles": ["detect"]}]}}}'

@@ -48,6 +48,7 @@ local:
 
 media:
   facets:
+    - app-frigate
     - app-immich
   paths:
     - .github/workflows/ci.yaml
@@ -57,11 +58,15 @@ media:
     - contexts/_template/metadata.yaml
     - contexts/_template/schema.yaml
     - contexts/_template/facets/test-harness.yaml
+    - contexts/_template/facets/app-frigate.yaml
     - contexts/_template/facets/app-immich.yaml
     - contexts/media
     - kustomize/harness
+    - kustomize/home
     - kustomize/immich
     - src/harness
     - tests/e2e/.chainsaw.yaml
     - tests/e2e/legs.yaml
+    - tests/e2e/scripts
+    - tests/e2e/app-frigate
     - tests/e2e/app-immich
