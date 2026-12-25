@@ -1,0 +1,73 @@
+# Asserts that only the secure gate may write the secure zone of the bridge, which runs no pod locally.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-zwave
+  labels:
+    facet: app-zwave
+spec:
+  steps:
+    # The broker driver refuses a filter without a grant, so these entries bound every client.
+    - name: only-the-gate-may-borrow-the-secure-zone
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: zwave
+                namespace: zwave
+              spec:
+                exports:
+                  publish:
+                    - zwave/home/+/+/+/+/set
+                    - zwave/home/+/+/+/+/+/set
+                    - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
+                  (length(borrowers)): 3
+                  (borrowers[?namespace == 'secure-gate']):
+                    - subscribe:
+                        - zwave/#
+                      publish:
+                        - zwave/secure/+/98/+/targetMode/set
+                        - zwave/secure/+/102/+/targetState/set
+                        - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
+                  (borrowers[?namespace == 'home-assistant'].publish[]):
+                    - zwave/home/+/+/+/+/set
+                    - zwave/home/+/+/+/+/+/set
+                    - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
+                  (borrowers[?namespace == 'automations'].publish[]):
+                    - zwave/home/+/+/+/targetValue/set
+                    - zwave/home/+/+/+/targetColor/set
+                    - zwave/home/+/+/+/targetColor/+/set
+                    - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: zwave
+            namespace: zwave
+    # The WebSocket server on port 3000 has no login and can write every node.
+    - name: only-home-assistant-reaches-the-websocket-port
+      try:
+        - assert:
+            resource:
+              apiVersion: networking.k8s.io/v1
+              kind: NetworkPolicy
+              metadata:
+                name: zwave
+                namespace: zwave
+              spec:
+                ingress:
+                  - from:
+                      - namespaceSelector:
+                          matchLabels:
+                            kubernetes.io/metadata.name: home-assistant
+                        podSelector:
+                          matchLabels:
+                            app.kubernetes.io/name: home-assistant
+                    ports:
+                      - protocol: TCP
+                        port: 3000

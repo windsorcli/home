@@ -359,7 +359,7 @@ jobs:
       - name: Run the e2e tests
         run: >-
           windsor exec -- task test:e2e
-          SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-automations, test-harness)'
+          SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-zigbee2mqtt, app-zwave, app-secure-gate, app-panel, app-automations, test-harness)'
 
       - name: Collect diagnostics
         if: failure()
@@ -373,6 +373,8 @@ jobs:
             "kubectl -n harness logs deploy/lutron-simulator --tail=100" \
             "kubectl -n tuya2mqtt logs deploy/tuya2mqtt --tail=100" \
             "kubectl -n lutron2mqtt logs deploy/lutron2mqtt --tail=100" \
+            "kubectl -n secure-gate logs deploy/secure-gate --tail=100" \
+            "kubectl -n panel logs deploy/panel --tail=100" \
             "kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp"; do
             echo "# $cmd"
             windsor exec -- $cmd 2>&1 | tail -n 100 || true
