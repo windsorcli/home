@@ -79,19 +79,11 @@ Home Assistant signs in to the broker as the `MQTTUser` named `homeassistant`. I
 
 Home Assistant has no grant for the room actions of the panel, `panel/action/<name>`. Use a routine for them.
 
-The `homeassistant` user has `consumer: false`, so the `exports.subscribe` and `exports.publish` lists of an `MQTTUser` do not give it access. This includes each `MQTTUser` that you add yourself. To let Home Assistant use the topics of another app, change two resources:
+The `homeassistant` user has `consumer: false`, so the `exports.subscribe` and `exports.publish` lists of an `MQTTUser` do not give it access. This includes each `MQTTUser` that you add yourself.
 
-1. In the `MQTTUser` of the app, add an entry with the namespace `home-assistant` to `exports.borrowers`. List the filters in its `subscribe` and `publish`.
-2. Patch the `homeassistant` user to add the same filters to its own `subscribe` and `publish`.
+It also has `borrowAll: true`, so it gets the filters in each `exports.borrowers` entry for the namespace `home-assistant`, from every other ready `MQTTUser`. To let Home Assistant use the topics of another app, add an entry with the namespace `home-assistant` to `exports.borrowers` in the `MQTTUser` of the app. Home Assistant can read the filters in its `subscribe` and write the filters in its `publish`, so list only the topics that Home Assistant needs.
 
-Do not add a filter to the `homeassistant` user before the app has the entry, because the broker refuses the whole user when one filter has no grant.
-
-An `MQTTUser` can have 64 `subscribe` filters. Your filters, the filters of the apps and the filters of the routines use the same 64:
-
-- Home Assistant uses 1 for `homeassistant/#`, and 1 for each bridge, Frigate and the secure gate that is on. This is 7 when all of them are on.
-- Each routine that Home Assistant can control uses 2. Windsor adds them for 4 routines at a time, so 1 to 4 routines use 8 filters, and 25 to 28 routines use 56.
-
-With all the apps on, you can add 49 filters when you have 1 to 4 routines, but only 1 when you have 25 to 28. The facet does not count the filters that you add, so composition passes when the total is more than 64. The Kubernetes API then refuses the `homeassistant` user, and the apply of the `home` layer fails. To make room, remove enough routines to use one block of 4 less, or set `home.automations.discovery.enabled` to `false`, which removes the routine filters.
+If the `MQTTUser` of an app is not ready, Home Assistant loses only the topics of that app.
 
 ## Keep the volumes when the Kustomization changes
 

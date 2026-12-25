@@ -1,4 +1,4 @@
-# Windsor sorts the components of the home layer, so this one applies after home-assistant and lutron2mqtt.
+# Windsor sorts the components of the home layer, so this one applies after lutron2mqtt.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:
@@ -15,14 +15,3 @@ patches:
             - lutron2mqtt/#
           publish:
             - lutron2mqtt/+/+/set
-  - target:
-      kind: MQTTUser
-      name: homeassistant
-      namespace: home-assistant
-    patch: |-
-      - op: add
-        path: /spec/subscribe/-
-        value: lutron2mqtt/#
-      - op: add
-        path: /spec/publish/-
-        value: lutron2mqtt/+/+/set

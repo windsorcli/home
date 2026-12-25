@@ -9,7 +9,7 @@ spec:
   url: ${chart_registry:=oci://ghcr.io/windsorcli/home/charts}/automation-runner
   ref:
     tag: "0.6.0"
-    digest: sha256:73023dc4ee588b911fc5a254afe41447eda1aff6dd3371e7a1dc50140cc633f8
+    digest: sha256:2a76b82a6ef82556481f962b85bacc59b7c7fc065b1b4e0580955e8dc6cbdea8
   insecure: ${chart_registry_insecure:=false}
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip

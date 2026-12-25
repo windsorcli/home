@@ -13,7 +13,7 @@ Zigbee2MQTT exports no metric for its broker connection, so it has no `Disconnec
 
 ## Home Assistant grants
 
-When `home.homeassistant.enabled` is `true`, each enabled app in this table lists the namespace `home-assistant` in the `exports.borrowers` of its `MQTTUser`. The `homeassistant` user has the same filters in its own `subscribe` and `publish` lists.
+When `home.homeassistant.enabled` is `true`, each enabled app in this table lists the namespace `home-assistant` in the `exports.borrowers` of its `MQTTUser`. The `homeassistant` user has `borrowAll: true`, so the broker gives it these filters.
 
 | App | Home Assistant reads | Home Assistant writes |
 | --- | --- | --- |
@@ -33,4 +33,4 @@ Zigbee2MQTT discovery gives Home Assistant the topic `zigbee2mqtt/home/<name>/se
 
 The broker refuses `zigbee2mqtt/home/<name>/<endpoint>/set/<property>` from Home Assistant. Discovery uses this topic for a property of one endpoint, such as a thermostat with two endpoints.
 
-If one filter of the `homeassistant` user has no matching entry on a ready `MQTTUser`, the broker refuses the whole user, and Home Assistant loses MQTT. The user then has `Ready=False` with the reason `FilterNotExported`. For this reason, each filter comes from a component that Windsor adds only when its app is on. The e2e test `tests/e2e/app-home-assistant` signs in to the broker of the local cluster as `homeassistant`, publishes to allowed and refused topics, and checks which topics of a routine and the panel it can read.
+If the `MQTTUser` of an app is not ready, Home Assistant loses only the topics of that app. The e2e test `tests/e2e/app-home-assistant` signs in to the broker of the local cluster as `homeassistant`, publishes to allowed and refused topics, and checks which topics of a routine and the panel it can read.

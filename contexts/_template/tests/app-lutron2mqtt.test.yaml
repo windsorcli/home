@@ -210,7 +210,6 @@ cases:
               - zigbee2mqtt/home-assistant
               - zwave/home-assistant
               - home-assistant/frigate
-              - secure-gate/home-assistant
 
   - name: grants Home Assistant nothing on lutron2mqtt when Home Assistant is off
     values:

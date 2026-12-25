@@ -499,7 +499,6 @@ cases:
               - home-assistant
               - zigbee2mqtt
               - zigbee2mqtt/home-assistant
-              - secure-gate/home-assistant
     exclude:
       flux:
         - name: home
@@ -536,4 +535,3 @@ cases:
           install:
             components:
               - zigbee2mqtt/home-assistant
-              - secure-gate/home-assistant

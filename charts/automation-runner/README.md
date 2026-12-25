@@ -273,4 +273,4 @@ A filter MUST NOT start with `$`, and MUST NOT cover every topic, for example `#
 
 A routine can always publish below `<namespace>-<routine>/`, and it publishes its status to `<namespace>-<routine>/status`. The pod starts before its Secret exists and connects when the Secret appears. The chart holds no password.
 
-With `discovery.enabled`, the `MQTTUser` of each routine lists the namespace `home-assistant` in `exports.borrowers`. An `MQTTUser` in that namespace can read `<namespace>-<routine>/status` and `<namespace>-<routine>/control/#`, and write `<namespace>-<routine>/control/+/set`. It MUST list these filters in its own `subscribe` and `publish`.
+With `discovery.enabled`, the `MQTTUser` of each routine lists the namespace `home-assistant` in `exports.borrowers`. An `MQTTUser` in that namespace can read `<namespace>-<routine>/status` and `<namespace>-<routine>/control/#`, and write `<namespace>-<routine>/control/+/set`. It MUST set `borrowAll: true`, or list these filters in its own `subscribe` and `publish`.

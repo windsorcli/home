@@ -131,7 +131,6 @@ cases:
           install:
             components:
               - secure-gate
-              - secure-gate/home-assistant
               - zigbee2mqtt/secure-gate
               - zigbee2mqtt/home-assistant
               - zigbee2mqtt/automations
@@ -171,7 +170,6 @@ cases:
           install:
             components:
               - secure-gate
-              - secure-gate/home-assistant
               - zigbee2mqtt/secure-gate
               - zigbee2mqtt/home-assistant
               - zigbee2mqtt/automations
@@ -217,7 +215,6 @@ cases:
           install:
             components:
               - secure-gate
-              - secure-gate/home-assistant
               - zwave/secure-gate
               - zwave/home-assistant
               - zwave/automations

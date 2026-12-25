@@ -303,7 +303,6 @@ cases:
               - home-assistant
               - zwave
               - zwave/home-assistant
-              - secure-gate/home-assistant
     exclude:
       flux:
         - name: home
@@ -340,4 +339,3 @@ cases:
           install:
             components:
               - zwave/home-assistant
-              - secure-gate/home-assistant
