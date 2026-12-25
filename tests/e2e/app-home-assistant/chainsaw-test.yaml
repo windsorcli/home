@@ -133,10 +133,13 @@ spec:
             timeout: 1m
             content: |
               ../scripts/mqtt-read.sh home-assistant homeassistant automations pico-light <<EOF
+              automations-pico-light/control/probe
               automations-pico-light/state/probe
               EOF
             check:
               ($error == null): true
+              # The runner does not retain this topic, so it is read only when the broker delivers the probe.
+              (contains($stdout, 'unread automations-pico-light/control/probe')): false
               (contains($stdout, 'unread automations-pico-light/state/probe')): true
     - name: home-assistant-cannot-read-the-panel-actions
       try:
@@ -144,8 +147,10 @@ spec:
             timeout: 1m
             content: |
               ../scripts/mqtt-read.sh home-assistant homeassistant panel panel <<EOF
+              tuya2mqtt/probe/switch/set
               panel/action/clean
               EOF
             check:
               ($error == null): true
+              (contains($stdout, 'unread tuya2mqtt/probe/switch/set')): false
               (contains($stdout, 'unread panel/action/clean')): true
