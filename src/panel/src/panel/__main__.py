@@ -20,7 +20,7 @@ def main(argv: list[str]) -> int:
     cfg = config.load(Path(argv[1]))
     ids = registry.parse_tuya_ids(_read_optional(cfg.devices_file))
     reg = registry.build(Path(cfg.rooms_file).read_text(), ids)
-    state = State(reg, cfg.units, cfg.air_device)
+    state = State(reg, cfg.units, cfg.air_device, cfg.meters)
     link = Link(cfg.mqtt, state)
     outbox = Outbox(link.publish, cfg.publish_rate)
     app = App(state, outbox, dashboards.discover(cfg.custom_dir), cfg.dashboard, cfg.actions)

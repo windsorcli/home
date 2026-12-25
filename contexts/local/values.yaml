@@ -1,4 +1,4 @@
-# The local context: Home Assistant, the bridges, the runner, and the device simulators.
+# The local context: Home Assistant, the bridges, the runner, the panel, and the device simulators.
 # The Zigbee and Z-Wave bridges run no pod. They are here for their MQTT users and grants.
 # The fake ids, keys, and addresses match src/harness/src/harness/fixture.py.
 id: local
@@ -101,6 +101,10 @@ home:
               - lutron2mqtt/4/button_2/action
             publish:
               - tuya2mqtt/harness-light-1/light_switch/set
+  panel:
+    enabled: true
+    actions:
+      - clean
 
 harness:
   enabled: true

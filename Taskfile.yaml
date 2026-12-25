@@ -39,7 +39,6 @@ tasks:
       - task: test:images
       - task: test:zigbee2mqtt-merge
       - task: test:zwave-seed
-      - task: test:zwave-grants
       - task: test:zigbee2mqtt-placement
       - task: test:zwave-placement
       - task: test:prometheus-rules
@@ -49,7 +48,6 @@ tasks:
       - task: test:home-assistant-custom-components
       - task: test:zigbee2mqtt-roll
       - task: test:panel
-      - task: test:secure-gate-grants
 
   test:e2e:
     desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e SELECTOR=facet=<facet>)
@@ -151,12 +149,6 @@ tasks:
     cmds:
       - scripts/test-prometheus-rules.sh
 
-  test:secure-gate-grants:
-    desc: Check that only the secure gate can write the secure zone
-    silent: true
-    cmds:
-      - scripts/test-secure-gate-grants.sh
-
   test:zigbee2mqtt-roll:
     desc: Check the zigbee2mqtt Deployment keeps the conditions for the ConfigMap roll
     silent: true
@@ -173,12 +165,6 @@ tasks:
         image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
         docker run --rm --entrypoint node -e NODE_PATH=/app/node_modules \
           -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/merge.test.cjs
-
-  test:zwave-grants:
-    desc: Check the zwave exports and borrower entries stay in the home zone
-    silent: true
-    cmds:
-      - scripts/test-zwave-grants.sh
 
   test:zigbee2mqtt-placement:
     desc: Run the Zigbee2MQTT placement check tests in the Zigbee2MQTT image

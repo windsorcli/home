@@ -51,10 +51,10 @@ As in the README, the first `windsor up` stops and asks you to run `windsor conf
 Once it's up, run the Chainsaw e2e tests for the facets that the `local` context deploys:
 
 ```bash
-windsor exec -- task test:e2e SELECTOR='facet in (app-tuya2mqtt, app-lutron2mqtt, app-automations, test-harness)'
+windsor exec -- task test:e2e SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-zigbee2mqtt, app-zwave, app-secure-gate, app-panel, app-automations, test-harness)'
 ```
 
-They include the harness check, which presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. To run only the harness check, use `task harness:check`. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.
+They include the harness check, which presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. The tests of Home Assistant, the secure gate, and the panel publish to topics that the broker must allow and refuse. To run only the harness check, use `task harness:check`. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.
 
 To tear it down:
 

@@ -98,6 +98,140 @@ cases:
             substitutions:
               secure_gate_unlock: "{  \"front-door\": [    \"panel\"  ],  \"garage\": [    \"home-assistant\",    \"automations/arrive-home\"  ]}"
 
+  - name: grants each client on both bridges
+    values:
+      platform: docker
+      dns:
+        private_domain: home.test
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+        panel:
+          enabled: true
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        zigbee2mqtt:
+          enabled: true
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - secure-gate
+              - secure-gate/home-assistant
+              - zigbee2mqtt/secure-gate
+              - zigbee2mqtt/home-assistant
+              - zigbee2mqtt/automations
+              - zigbee2mqtt/panel
+              - zwave/secure-gate
+              - zwave/home-assistant
+              - zwave/automations
+
+  - name: grants the clients nothing on Z-Wave when only Zigbee2MQTT is on
+    values:
+      platform: docker
+      dns:
+        private_domain: home.test
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+        panel:
+          enabled: true
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        zigbee2mqtt:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - secure-gate
+              - secure-gate/home-assistant
+              - zigbee2mqtt/secure-gate
+              - zigbee2mqtt/home-assistant
+              - zigbee2mqtt/automations
+              - zigbee2mqtt/panel
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+              - zwave/secure-gate
+              - zwave/home-assistant
+              - zwave/automations
+
+  - name: grants the clients nothing on Zigbee2MQTT when only Z-Wave is on
+    values:
+      platform: docker
+      dns:
+        private_domain: home.test
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+        panel:
+          enabled: true
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: bulb-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - secure-gate
+              - secure-gate/home-assistant
+              - zwave/secure-gate
+              - zwave/home-assistant
+              - zwave/automations
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt
+              - zigbee2mqtt/secure-gate
+              - zigbee2mqtt/home-assistant
+              - zigbee2mqtt/automations
+              - zigbee2mqtt/panel
+
   - name: deploys nothing without a bridge
     values:
       platform: docker

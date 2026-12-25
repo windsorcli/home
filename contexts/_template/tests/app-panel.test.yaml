@@ -36,6 +36,7 @@ cases:
               panel_units: imperial
               panel_air_device: tuya2mqtt/bulb-aaaa
               panel_actions: ""
+              panel_meters: "{}"
               panel_weather_enabled: "false"
         - name: home
           configMaps:
@@ -96,6 +97,75 @@ cases:
           install:
             components:
               - panel/automations
+
+  - name: passes the metered plugs of home.panel.meters
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: plug-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          meters:
+            dryer: tuya2mqtt/plug-bbbb
+            washer: tuya2mqtt/plug-aaaa
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              panel_meters: '{  "dryer": "tuya2mqtt/plug-bbbb",  "washer": "tuya2mqtt/plug-aaaa"}'
+
+  - name: refuses a meter on another bridge
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: plug-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          meters:
+            washer: zigbee2mqtt/0x00158d0001a2b3c4
+    expectError: true
+
+  - name: refuses a meter name with a capital letter
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: plug-aaaa
+              key: fake-local-key-0001
+              ip: 192.168.50.21
+        panel:
+          enabled: true
+          meters:
+            Washer: tuya2mqtt/plug-aaaa
+    expectError: true
 
   - name: lets the runner subscribe panel/action/+ when actions and the runner are on
     values:
