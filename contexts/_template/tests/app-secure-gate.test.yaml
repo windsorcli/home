@@ -1,0 +1,164 @@
+# app-secure-gate.yaml facet tests
+# The gate has no enabled key. It deploys with each bridge.
+
+cases:
+  - name: deploys the gate with Zigbee2MQTT
+    values:
+      platform: docker
+      dns:
+        private_domain: home.test
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        zigbee2mqtt:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          path: home
+          dependsOn:
+            - mqtt-install
+          install:
+            timeout: 10m
+            interval: 5m
+            components:
+              - secure-gate
+              - secure-gate/discovery
+              - zigbee2mqtt/secure-gate
+            substitutions:
+              secure_gate_zigbee: "true"
+              secure_gate_zwave: "false"
+              secure_gate_discovery: "true"
+              secure_gate_unlock: "{}"
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/secure-gate
+
+  - name: deploys the gate with Z-Wave and no discovery without the homeassistant root
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - secure-gate
+              - zwave/secure-gate
+            substitutions:
+              secure_gate_zigbee: "false"
+              secure_gate_zwave: "true"
+              secure_gate_discovery: "false"
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - secure-gate/discovery
+              - zigbee2mqtt/secure-gate
+
+  - name: renders the unlock grants of the context
+    values:
+      platform: docker
+      dns:
+        private_domain: home.test
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        zigbee2mqtt:
+          enabled: true
+        zwave:
+          enabled: true
+        secure_gate:
+          unlock:
+            front-door:
+              - panel
+            garage:
+              - home-assistant
+              - automations/arrive-home
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - secure-gate
+              - zigbee2mqtt/secure-gate
+              - zwave/secure-gate
+            substitutions:
+              secure_gate_unlock: "{  \"front-door\": [    \"panel\"  ],  \"garage\": [    \"home-assistant\",    \"automations/arrive-home\"  ]}"
+
+  - name: deploys nothing without a bridge
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        secure_gate:
+          unlock:
+            front-door:
+              - panel
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - secure-gate
+
+  - name: fails when a bridge is on and mqtt is off
+    values:
+      platform: docker
+      home:
+        zwave:
+          enabled: true
+    expectError: true
+
+  - name: rejects an unlock grant with a wildcard
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+        secure_gate:
+          unlock:
+            front-door:
+              - "*"
+    expectError: true
+
+  - name: rejects an unlock grant for an unknown client
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+        secure_gate:
+          unlock:
+            front-door:
+              - guest
+    expectError: true
+
+  - name: rejects an unknown secure_gate key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+        secure_gate:
+          enabled: true
+    expectError: true

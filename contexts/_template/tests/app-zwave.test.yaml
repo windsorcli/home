@@ -20,6 +20,7 @@ cases:
             interval: 5m
             components:
               - zwave
+              - zwave/secure-gate
             substitutions:
               zwave_keys_secret: zwave-keys
       terraform:
@@ -34,6 +35,26 @@ cases:
             components:
               - zwave/device
               - home-assistant
+
+  - name: runs the placement check with the secure node list
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          secure_nodes:
+            - "12"
+            - garage
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+            substitutions:
+              zwave_secure_nodes: 12,garage
 
   - name: deploys nothing when zwave is disabled
     values:

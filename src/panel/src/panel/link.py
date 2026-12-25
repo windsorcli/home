@@ -14,7 +14,7 @@ logger = logging.getLogger("panel")
 # State only. The panel reads no other topic of a bridge.
 SUBSCRIBE = (
     "tuya2mqtt/+/+/state",
-    "zigbee2mqtt/+",
+    "zigbee2mqtt/home/+",
     "zigbee2mqtt/bridge/devices",
 )
 

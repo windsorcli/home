@@ -73,14 +73,14 @@ class State:
                 self._tuya[(parts[1], parts[2])] = text
             elif topic == "zigbee2mqtt/bridge/devices":
                 self._read_zigbee_devices(text)
-            elif parts[0] == "zigbee2mqtt" and len(parts) == 2 and parts[1] != "bridge":
+            elif parts[0] == "zigbee2mqtt" and len(parts) == 3 and parts[1] == "home":
                 try:
                     doc = json.loads(text)
                 except json.JSONDecodeError:
                     return
                 if not isinstance(doc, dict):
                     return
-                self._zigbee[parts[1]] = doc
+                self._zigbee[f"{parts[1]}/{parts[2]}"] = doc
             else:
                 return
         self._changed()

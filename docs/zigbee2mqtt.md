@@ -6,17 +6,29 @@ To keep the Zigbee2MQTT device and group names in Git, put `devices.yaml` and `g
 
 Before each start, an init container merges the two files into `configuration.yaml` on the Zigbee2MQTT volume. For each IEEE address or group ID in your files, each key of your entry replaces the same key on the volume. Devices, groups and keys that only the volume has stay, such as a device that you paired after the last change. The merge does not change other keys, such as the network key, and it fails if a change to one of them would occur. Before it writes, it copies the last file to `configuration.yaml.windsor-backup`. On the first start the volume has no `configuration.yaml` yet, so your names apply from the next start.
 
+Each device name MUST be `home/<name>` or `secure/<name>`, where `<name>` has no `/`. Each group name MUST be `home/<name>`. The zone is the first level of the topic after `zigbee2mqtt/`, and the MQTT broker grants clients access by zone. Routines, the panel, and Home Assistant can write `zigbee2mqtt/home/<name>/set` and `zigbee2mqtt/home/<name>/get`. They cannot write the `secure` zone, a device that has only its IEEE address as a name, or the `zigbee2mqtt/bridge/request/` topics that change the Zigbee network. Put a lock, a garage door opener, an alarm panel, or a keypad in `secure`; put every other device in `home`. If a name in `devices.yaml` or `groups.yaml` breaks these rules, the merge fails and Zigbee2MQTT does not start.
+
+When you upgrade, rename every device and group in `devices.yaml` and `groups.yaml` before you apply, or Zigbee2MQTT does not start. The merge renames only the devices that your files list. A device that exists only on the volume keeps its old name, and routines and the panel cannot control it. List each such device in `devices.yaml` with its IEEE address and a `home/` or `secure/` name.
+
 After you change a file, run `windsor apply`. Windsor updates the ConfigMap and restarts Zigbee2MQTT, so the merge runs again.
+
+## Place devices in zones
+
+A placement check runs in the `placement` container of the `zigbee2mqtt` pod. It uses the `zigbee2mqtt` MQTT user. It reads `zigbee2mqtt/bridge/devices` each time Zigbee2MQTT publishes it, which happens after a join, an interview, and a rename.
+
+The check skips the coordinator, each device with an unfinished interview, and each device that Zigbee2MQTT has no definition for, because the check cannot read its capabilities. It renames each other device with `homeassistant_rename` off:
+
+- A device with a `lock` expose or a `pin_code` expose goes to `secure/<name>`, even when its name starts with `home/`. A device with a model that you list in `home.zigbee2mqtt.secure_models` also goes to `secure`.
+- A device that has no zone and no such expose goes to `home/<name>`. A device with no name yet gets its IEEE address as the name.
+- A device in `secure` MUST NOT move to `home`. Rename it in the Zigbee2MQTT web UI.
+
+A device that moves to `secure` also leaves each group, and Zigbee2MQTT stops its Home Assistant discovery. Each move is a WARN line with the device, the old and new name, and the cause.
 
 ## Zigbee2MQTT global settings
 
-The Deployment sets the global settings that Home Assistant discovery needs as `ZIGBEE2MQTT_CONFIG_*` environment variables, which take precedence over `configuration.yaml`. It always sets `homeassistant.enabled` to `true` and `advanced.last_seen` to `ISO_8601`, so each device appears in Home Assistant with a timestamp it can read. The channel, PAN ID and network key stay in `configuration.yaml` on the volume.
+The Deployment sets the global settings that Home Assistant discovery needs as `ZIGBEE2MQTT_CONFIG_*` environment variables, which take precedence over `configuration.yaml`. It always sets `homeassistant.enabled` to `true` and `advanced.last_seen` to `ISO_8601`, so each device appears in Home Assistant with a timestamp it can read. It also sets `availability.enabled` to `true`, so Zigbee2MQTT publishes the online or offline state of each device, and Home Assistant shows a device that Zigbee2MQTT cannot reach as unavailable. The channel, PAN ID and network key stay in `configuration.yaml` on the volume.
 
-| Value | Default | Effect |
-| --- | --- | --- |
-| `home.zigbee2mqtt.availability` | `true` | Publishes the online or offline state of each device. |
-
-An install whose `configuration.yaml` sets `homeassistant.enabled: false` publishes discovery topics after you upgrade, because the variable overrides the file. To keep it off, patch the Deployment in your context.
+An install whose `configuration.yaml` turns off `homeassistant.enabled` or `availability.enabled` turns it on after you upgrade, because the variable overrides the file. To keep it off, patch the Deployment in your context.
 
 A context that patches these variables into the Deployment can remove the patch.
 

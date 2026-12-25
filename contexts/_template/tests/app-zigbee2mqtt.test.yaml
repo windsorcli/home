@@ -24,6 +24,7 @@ cases:
             interval: 5m
             components:
               - zigbee2mqtt
+              - zigbee2mqtt/secure-gate
               - zigbee2mqtt/prometheus
           resources:
             - components:
@@ -36,6 +37,30 @@ cases:
           install:
             components:
               - home-assistant
+
+  - name: runs the placement check with the secure model list
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        zigbee2mqtt:
+          enabled: true
+          secure_models:
+            - GD00Z-4
+            - ZB-ALARM
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt
+            substitutions:
+              zigbee2mqtt_secure_models: GD00Z-4,ZB-ALARM
 
   - name: deploys nothing when zigbee2mqtt is disabled
     values:
@@ -451,42 +476,3 @@ cases:
           enabled: true
           node_selector: {}
     expectError: true
-
-  - name: passes the default availability
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        zigbee2mqtt:
-          enabled: true
-    expect:
-      flux:
-        - name: home
-          install:
-            substitutions:
-              zigbee2mqtt_availability: true
-
-  - name: passes a set availability
-    values:
-      platform: docker
-      mqtt:
-        enabled: true
-        shared_roots:
-          - homeassistant
-      dns:
-        private_domain: home.example.com
-      home:
-        zigbee2mqtt:
-          enabled: true
-          availability: false
-    expect:
-      flux:
-        - name: home
-          install:
-            substitutions:
-              zigbee2mqtt_availability: false

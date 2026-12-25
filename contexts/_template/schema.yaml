@@ -132,10 +132,6 @@ properties:
               - single
               - replicated
             description: StorageClass for the Zigbee2MQTT volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
-          availability:
-            type: boolean
-            default: true
-            description: Publish the online or offline state of each device, which Home Assistant shows as availability.
           secret_ttl_days:
             type: integer
             minimum: 0
@@ -144,6 +140,11 @@ properties:
           secret_rotation:
             type: string
             description: Any new value regenerates the generated token at the next apply.
+          secure_models:
+            type: array
+            items:
+              type: string
+            description: Device models that the placement check puts in the secure zone, such as garage openers and alarm panels. A device with a lock or pin_code expose is secure without a listing.
         additionalProperties: false
 
       zwave:
@@ -170,6 +171,11 @@ properties:
           secret_rotation:
             type: string
             description: Any new value regenerates the generated session secret at the next apply.
+          secure_nodes:
+            type: array
+            items:
+              type: string
+            description: Node IDs or names that the placement check puts in the secure zone, such as a garage opener on a generic class. A node with a lock, user code, barrier, entry control or door lock class is secure without a listing.
         additionalProperties: false
 
       tuya2mqtt:
@@ -225,6 +231,21 @@ properties:
             maxItems: 8 # the facet has one profile entry for each slot
             default: []
             description: Device profiles, each the YAML content of one profile file. They go to the tuya2mqtt-profiles Secret as profile-1.yaml to profile-8.yaml and mount at /run/profiles.
+        additionalProperties: false
+
+      secure_gate:
+        type: object
+        properties:
+          unlock:
+            type: object
+            additionalProperties:
+              type: array
+              items:
+                type: string
+                pattern: ^(home-assistant|panel|automations/[A-Za-z0-9_-]{1,64})$
+              uniqueItems: true
+            default: {}
+            description: Unlock grants. Each key is a secure device name, such as front-door; each value lists the clients that can unlock or open it, from home-assistant, panel, and automations/<routine>. There is no wildcard. The default is empty, so no client can unlock or open. Any client can lock and close.
         additionalProperties: false
 
       lutron2mqtt:
@@ -626,6 +647,26 @@ properties:
           - single
           - replicated
         description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+      ripper:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Deploy the Automatic Ripping Machine in the jellyfin namespace. It needs jellyfin.enabled and an optical drive on the node that runs Jellyfin. The ripper pod runs on the Jellyfin node. It runs a privileged container, so the namespace turns off Pod Security enforcement.
+          makemkv_key:
+            type: string
+            sensitive: true
+            description: MakeMKV license key. Unset leaves the key empty in arm.yaml. Set it from a secret, such as a sops reference.
+          omdb_api_key:
+            type: string
+            sensitive: true
+            description: OMDb API key that the ripper uses to name rips. Unset leaves the key empty in arm.yaml.
+          tmdb_api_key:
+            type: string
+            sensitive: true
+            description: TMDB API key that the ripper uses to name rips. Unset leaves the key empty in arm.yaml.
+        additionalProperties: false
     additionalProperties: false
 
   immich:

@@ -46,6 +46,7 @@ flux:
     install:
       components:
         - zigbee2mqtt
+        - zigbee2mqtt/secure-gate
         - "${(home.automations.enabled ?? false) == true ? 'zigbee2mqtt/automations' : ''}"
         - "${(home.panel.enabled ?? false) == true ? 'zigbee2mqtt/panel' : ''}"
         - "${(telemetry.metrics.enabled ?? true) == true ? 'zigbee2mqtt/prometheus' : ''}"
@@ -55,7 +56,7 @@ flux:
       timeout: 10m
       interval: 5m
       substitutions:
-        zigbee2mqtt_availability: ${home.zigbee2mqtt.availability ?? true}
+        zigbee2mqtt_secure_models: "${join(home.zigbee2mqtt.secure_models ?? [], ',')}"
     resources:
       - components:
           - zigbee2mqtt/gateway

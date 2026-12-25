@@ -46,15 +46,18 @@ spec:
             exec:
               command: [python3, -m, tuya2mqtt, health, --live]
             periodSeconds: 5
+            timeoutSeconds: 10
             failureThreshold: 12
           livenessProbe:
             exec:
               command: [python3, -m, tuya2mqtt, health, --live]
             periodSeconds: 30
+            timeoutSeconds: 10
           readinessProbe:
             exec:
               command: [python3, -m, tuya2mqtt, health, --ready]
             periodSeconds: 30
+            timeoutSeconds: 10
           volumeMounts:
             - name: config
               mountPath: /run/config

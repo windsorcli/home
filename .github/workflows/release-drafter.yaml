@@ -4,13 +4,25 @@ on:
   push:
     branches:
       - main
+      - 'release/**'
+  pull_request:
+    types: [opened, reopened, synchronize]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
+  # Drafts the blueprint release vX.Y.Z on main and on each patch line.
+  release-drafter:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: windsorcli/.github/.github/workflows/release-drafter.yaml@7200007fae1a94fb1013433f6e98de302a7338f6 # v1.0.2
+
   configs:
-    name: List configurations
+    name: List component configurations
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
@@ -20,12 +32,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # release-drafter.yml is the blueprint; release-drafter-<dir>.yml is one image; release-drafter-chart-<chart>.yml is one chart.
-      - name: List the release-drafter configurations
+      # release-drafter-<dir>.yml is one image; release-drafter-chart-<chart>.yml is one chart.
+      - name: List the component release-drafter configurations
         id: list
         run: |
-          matrix=$(for file in .github/release-drafter.yml .github/release-drafter-*.yml; do
+          matrix=$(for file in .github/release-drafter-*.yml; do
             [ -f "$file" ] || continue
+            [ "$file" = .github/release-drafter-patch.yml ] && continue
             name=$(basename "$file" .yml)
             printf '%s\n' "{\"config\":\"$(basename "$file")\",\"name\":\"${name#release-drafter}\"}"
           done | jq -sc '.')

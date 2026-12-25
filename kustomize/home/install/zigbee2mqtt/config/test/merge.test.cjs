@@ -35,13 +35,13 @@ test("user files win on names and options, and volume-only devices and keys stay
   assert.equal(result, "written");
   const out = load(config);
   assert.deepEqual(out.devices, {
-    "0x00124b0023b88a5b": { friendly_name: "plug-b88a5b", retain: true, qos: 1 },
-    "0x00158d0001a2b3c4": { friendly_name: "motion-a2b3c4" },
-    "0x0017880100aabbcc": { friendly_name: "bulb-aabbcc" },
+    "0x00124b0023b88a5b": { friendly_name: "home/plug-b88a5b", retain: true, qos: 1 },
+    "0x00158d0001a2b3c4": { friendly_name: "home/motion-a2b3c4" },
+    "0x0017880100aabbcc": { friendly_name: "home/bulb-aabbcc" },
   });
   assert.deepEqual(out.groups, {
-    7: { friendly_name: "studio-lights", off_state: "last_member_state" },
-    8: { friendly_name: "kitchen-lights" },
+    7: { friendly_name: "home/studio-lights", off_state: "last_member_state" },
+    8: { friendly_name: "home/kitchen-lights" },
   });
 });
 
@@ -109,7 +109,7 @@ test("a name clash with a volume-only device fails without writing", () => {
   const dir = volume();
   const config = path.join(dir, "configuration.yaml");
   const original = fs.readFileSync(config, "utf8");
-  const devices = writeYaml(dir, "user-devices.yaml", { "0x00124b0023b88a5b": { friendly_name: "motion-a2b3c4" } });
+  const devices = writeYaml(dir, "user-devices.yaml", { "0x00124b0023b88a5b": { friendly_name: "home/motion-a2b3c4" } });
   const groups = writeYaml(dir, "user-groups.yaml", {});
   assert.throws(() => run(config, devices, groups), MergeError);
   assert.equal(fs.readFileSync(config, "utf8"), original);
@@ -122,8 +122,35 @@ test("separate device files are refused", () => {
 test("invalid user entries are refused", () => {
   assert.throws(() => validateUser({ "0x00124B0023B88A5B": { friendly_name: "x" } }, {}), /IEEE/);
   assert.throws(() => validateUser({ "0x00124b0023b88a5b": {} }, {}), /friendly_name/);
-  assert.throws(() => validateUser({ "0x00124b0023b88a5b": { friendly_name: "a/+" } }, {}), /MQTT/);
-  assert.throws(() => validateUser({}, { lights: { friendly_name: "x" } }), /group ID/);
+  assert.throws(() => validateUser({ "0x00124b0023b88a5b": { friendly_name: "home/a+" } }, {}), /MQTT/);
+  assert.throws(() => validateUser({}, { lights: { friendly_name: "home/x" } }), /group ID/);
+});
+
+test("a device name needs a home or secure zone and no other slash", () => {
+  const device = (name) => validateUser({ "0x00124b0023b88a5b": { friendly_name: name } }, {});
+  assert.doesNotThrow(() => device("home/bulb"));
+  assert.doesNotThrow(() => device("secure/front-door"));
+  for (const name of ["bulb", "0x00124b0023b88a5b", "kitchen/bulb", "/bulb", "home/a/b", "secure/a/b", "Home/bulb"]) {
+    assert.throws(() => device(name), /must be home\/<name> or secure\/<name>/, name);
+  }
+});
+
+test("a group name needs the home zone", () => {
+  const group = (name) => validateUser({}, { 7: { friendly_name: name } });
+  assert.doesNotThrow(() => group("home/studio"));
+  for (const name of ["studio", "secure/studio", "home/a/b"]) {
+    assert.throws(() => group(name), /must be home\/<name>/, name);
+  }
+});
+
+test("a bad name stops the merge before it writes", () => {
+  const dir = volume();
+  const config = path.join(dir, "configuration.yaml");
+  const original = fs.readFileSync(config, "utf8");
+  const devices = writeYaml(dir, "user-devices.yaml", { "0x00124b0023b88a5b": { friendly_name: "plug" } });
+  const groups = writeYaml(dir, "user-groups.yaml", {});
+  assert.throws(() => run(config, devices, groups), MergeError);
+  assert.equal(fs.readFileSync(config, "utf8"), original);
 });
 
 test("missing user files count as empty", () => {

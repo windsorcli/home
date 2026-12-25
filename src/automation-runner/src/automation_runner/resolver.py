@@ -45,6 +45,16 @@ class Device:
     floor_id: str | None = None
     labels: tuple[str, ...] = ()
     exposes: tuple[Any, ...] = field(default=(), compare=False)
+    zone: str | None = None
+
+    @property
+    def topic_prefix(self) -> str:
+        """Return `zigbee2mqtt/<name>`, `zwave/<zone>/<id>` when zoned, else `<bridge>/<id>`."""
+        if self.bridge == ZIGBEE:
+            return f"{ZIGBEE}/{self.name}"
+        if self.bridge == ZWAVE and self.zone is not None:
+            return f"{ZWAVE}/{self.zone}/{self.id}"
+        return f"{self.bridge}/{self.id}"
 
     @property
     def key(self) -> str:
@@ -63,6 +73,7 @@ class _BridgeDevice:
     name: str
     area: str | None
     exposes: tuple[Any, ...] = ()
+    zone: str | None = None
 
 
 @dataclass(frozen=True)
@@ -237,6 +248,10 @@ def _zwave_light(node: dict[str, Any]) -> tuple[Any, ...]:
     return ({"type": "light", "features": features},)
 
 
+_ZWAVE_ZONES = ("home", "secure")
+_warned_zwave: set[tuple[str, str]] = set()
+
+
 def _parse_zwave(items: list[Any]) -> list[_BridgeDevice]:
     found = []
     for item in items:
@@ -245,12 +260,18 @@ def _parse_zwave(items: list[Any]) -> list[_BridgeDevice]:
         name = item.get("name")
         if not name:
             continue
-        area = item.get("loc")
-        found.append(
-            _BridgeDevice(
-                str(item["id"]), str(name), str(area) if area else None, _zwave_light(item)
-            )
-        )
+        zone = str(item.get("loc") or "")
+        if zone not in _ZWAVE_ZONES:
+            if (str(item["id"]), zone) not in _warned_zwave:
+                _warned_zwave.add((str(item["id"]), zone))
+                logger.warning(
+                    "Z-Wave node %s has the location %r, so it has no device; "
+                    "the placement check or a person must set the location to home or secure",
+                    item["id"],
+                    zone,
+                )
+            continue
+        found.append(_BridgeDevice(str(item["id"]), str(name), None, _zwave_light(item), zone))
     return found
 
 
@@ -407,6 +428,7 @@ class Resolver:
             floor_id,
             entry.labels if entry else (),
             item.exposes,
+            item.zone,
         )
 
     def devices(self) -> list[Device]:

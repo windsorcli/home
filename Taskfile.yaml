@@ -39,6 +39,9 @@ tasks:
       - task: test:images
       - task: test:zigbee2mqtt-merge
       - task: test:zwave-seed
+      - task: test:zwave-grants
+      - task: test:zigbee2mqtt-placement
+      - task: test:zwave-placement
       - task: test:prometheus-rules
       - task: test:home-assistant-access
       - task: test:home-assistant-project-files
@@ -46,6 +49,7 @@ tasks:
       - task: test:home-assistant-custom-components
       - task: test:zigbee2mqtt-roll
       - task: test:panel
+      - task: test:secure-gate-grants
 
   test:e2e:
     desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e SELECTOR=facet=<facet>)
@@ -84,7 +88,7 @@ tasks:
     silent: true
     cmds:
       - |
-        for dir in harness tuya2mqtt lutron2mqtt; do
+        for dir in harness tuya2mqtt lutron2mqtt secure-gate; do
           (cd "src/$dir" && uv run pytest -q --ignore=tests/integration) || exit 1
         done
 
@@ -147,6 +151,12 @@ tasks:
     cmds:
       - scripts/test-prometheus-rules.sh
 
+  test:secure-gate-grants:
+    desc: Check that only the secure gate can write the secure zone
+    silent: true
+    cmds:
+      - scripts/test-secure-gate-grants.sh
+
   test:zigbee2mqtt-roll:
     desc: Check the zigbee2mqtt Deployment keeps the conditions for the ConfigMap roll
     silent: true
@@ -163,6 +173,34 @@ tasks:
         image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
         docker run --rm --entrypoint node -e NODE_PATH=/app/node_modules \
           -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/merge.test.cjs
+
+  test:zwave-grants:
+    desc: Check the zwave exports and borrower entries stay in the home zone
+    silent: true
+    cmds:
+      - scripts/test-zwave-grants.sh
+
+  test:zigbee2mqtt-placement:
+    desc: Run the Zigbee2MQTT placement check tests in the Zigbee2MQTT image
+    silent: true
+    vars:
+      DIR: kustomize/home/install/zigbee2mqtt
+    cmds:
+      - |
+        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        docker run --rm --entrypoint node \
+          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/placement.test.cjs
+
+  test:zwave-placement:
+    desc: Run the Z-Wave placement check tests in the Z-Wave JS UI image
+    silent: true
+    vars:
+      DIR: kustomize/home/install/zwave
+    cmds:
+      - |
+        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
+        docker run --rm --entrypoint node \
+          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/placement.test.cjs
 
   test:zwave-seed:
     desc: Run the Z-Wave JS UI seed script tests in the Z-Wave JS UI image

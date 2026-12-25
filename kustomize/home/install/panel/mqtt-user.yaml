@@ -11,8 +11,8 @@ metadata:
 spec:
   subscribe:
     - tuya2mqtt/+/+/state
-    - zigbee2mqtt/+
+    - zigbee2mqtt/home/+
     - zigbee2mqtt/bridge/devices
   publish:
     - tuya2mqtt/+/+/set
-    - zigbee2mqtt/+/set
+    - zigbee2mqtt/home/+/set
