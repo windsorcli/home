@@ -3,6 +3,7 @@
 import json
 import logging
 import threading
+import time
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -16,6 +17,7 @@ logger = logging.getLogger("panel")
 
 URL = "https://api.open-meteo.com/v1/forecast"
 INTERVAL_SECONDS = 600
+MAX_AGE_SECONDS = 3600
 FORECAST_HOURS = 25
 FORECAST_DAYS = 7
 
@@ -124,13 +126,22 @@ def run(
     longitude_file: str,
     stop: threading.Event,
     getter: Callable[[str, str, str], dict[str, Any]] = fetch,
+    clock: Callable[[], float] = time.monotonic,
 ) -> None:
-    """Poll until `stop` is set. A failed poll keeps the last value and logs one line."""
+    """Poll until `stop` is set. A failed poll logs one line and keeps the last value.
+
+    The forecast rows count from the time of the poll, so a value older than
+    `MAX_AGE_SECONDS` is cleared.
+    """
     latitude = Path(latitude_file).read_text().strip()
     longitude = Path(longitude_file).read_text().strip()
+    updated = clock()
     while not stop.is_set():
         try:
             state.set_weather(getter(latitude, longitude, state.units))
+            updated = clock()
         except (OSError, ValueError, KeyError, TypeError) as error:
             logger.warning("weather poll failed: %s", type(error).__name__)
+            if state.weather is not None and clock() - updated > MAX_AGE_SECONDS:
+                state.set_weather(None)
         stop.wait(INTERVAL_SECONDS)

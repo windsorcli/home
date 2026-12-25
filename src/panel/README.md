@@ -262,7 +262,9 @@ does not decide if a machine runs or is done. A dashboard can find that from
 
 The state has a `weather` object, or `null` when the weather is off or the
 panel has no forecast yet. The panel reads it from Open-Meteo every ten
-minutes.
+minutes. A failed read keeps the last forecast. After one hour without a
+successful read, `weather` is `null`, because the `hours` and `days` rows
+count from the time of the read.
 
 | Field | Value |
 | --- | --- |

@@ -70,6 +70,30 @@ def test_weather_codes_and_poll_failure_keeps_last_value(state):
     assert state.weather == {"temperature": 1}
 
 
+def test_weather_clears_after_an_hour_of_failed_polls_and_returns(state, tmp_path):
+    (tmp_path / "a").write_text("1")
+    now = 0
+    seen = []
+
+    class Stop:
+        def is_set(self):
+            return len(seen) == 9
+
+        def wait(self, seconds):
+            nonlocal now
+            seen.append(state.weather)
+            now += seconds
+
+    def getter(*_):
+        if 0 < now < 4800:
+            raise OSError("down")
+        return {"temperature": now}
+
+    path = str(tmp_path / "a")
+    weather.run(state, path, path, Stop(), getter, clock=lambda: now)
+    assert seen == [{"temperature": 0}] * 7 + [None, {"temperature": 4800}]
+
+
 def test_config_reads_actions_and_rejects_a_bad_name(tmp_path):
     path = tmp_path / "c.yaml"
     assert config.load(_write(path, "{}")).actions == ()
