@@ -1,0 +1,80 @@
+# Asserts that Jellyfin is ready on the CPU, with its volumes bound, and answers through its Service.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-jellyfin
+  labels:
+    facet: app-jellyfin
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: jellyfin
+                namespace: jellyfin
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+      catch:
+        - events:
+            namespace: jellyfin
+        - podLogs:
+            namespace: jellyfin
+            selector: app=jellyfin
+            tail: 100
+    - name: volumes-bound
+      try:
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: PersistentVolumeClaim
+              metadata:
+                name: jellyfin-config
+                namespace: jellyfin
+              status:
+                phase: Bound
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: PersistentVolumeClaim
+              metadata:
+                name: jellyfin-cache
+                namespace: jellyfin
+              status:
+                phase: Bound
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: PersistentVolumeClaim
+              metadata:
+                name: jellyfin-media
+                namespace: jellyfin
+              status:
+                phase: Bound
+    # The CI context has no intel driver, so the pod MUST run without a GPU.
+    - name: no-gpu-request
+      try:
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                namespace: jellyfin
+                labels:
+                  app: jellyfin
+              spec:
+                (containers[?name == 'jellyfin']):
+                  - resources:
+                      (contains(keys(limits), 'gpu.intel.com/i915')): false
+    - name: health-answers-through-the-service
+      try:
+        - script:
+            timeout: 1m
+            content: kubectl get --raw /api/v1/namespaces/jellyfin/services/jellyfin:http/proxy/health
+            check:
+              ($error == null): true
+              ($stdout): Healthy
