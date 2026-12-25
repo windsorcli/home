@@ -2,10 +2,36 @@ version: '3'
 
 tasks:
   lint:
-    desc: Run yamllint
+    desc: Run yamllint and the e2e leg lint
     silent: true
     cmds:
       - yamllint .
+      - task: lint:legs
+
+  lint:legs:
+    desc: Check that each facet in tests/e2e/legs.yaml has a test, and each test's facet is in a leg
+    silent: true
+    cmds:
+      - |
+        status=0
+        facets=$(yq '.[].facets[]' tests/e2e/legs.yaml)
+        for facet in $facets; do
+          if [ ! -f "tests/e2e/$facet/chainsaw-test.yaml" ]; then
+            echo "tests/e2e/legs.yaml names $facet, but tests/e2e/$facet has no chainsaw-test.yaml." >&2
+            status=1
+          fi
+        done
+        for test in $(find tests/e2e -name chainsaw-test.yaml); do
+          facet=$(yq '.metadata.labels.facet // ""' "$test")
+          if [ ! -f "contexts/_template/facets/$facet.yaml" ]; then
+            echo "$test: set the facet label to a facet in contexts/_template/facets, not '$facet'." >&2
+            status=1
+          elif ! echo "$facets" | grep -qxF -- "$facet"; then
+            echo "$test: add '$facet' to a leg in tests/e2e/legs.yaml, or no CI job runs the test." >&2
+            status=1
+          fi
+        done
+        exit $status
 
   image:
     desc: Build src/<dir> and set its tag and digest in each reference (task image -- <dir>)
@@ -50,10 +76,22 @@ tasks:
       - task: test:panel
 
   test:e2e:
-    desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e SELECTOR=facet=<facet>)
+    desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e LEG=<leg> or SELECTOR=facet=<facet>)
     silent: true
     cmds:
-      - chainsaw test --config tests/e2e/.chainsaw.yaml --test-dir tests/e2e {{if .SELECTOR}}--selector '{{.SELECTOR}}'{{end}}
+      - |
+        selector='{{.SELECTOR}}'
+        if [ -n '{{.LEG}}' ]; then
+          facets=$(LEG='{{.LEG}}' yq -e '.[strenv(LEG)].facets | join(", ")' tests/e2e/legs.yaml) || {
+            echo "tests/e2e/legs.yaml has no leg '{{.LEG}}'." >&2
+            exit 1
+          }
+          selector="facet in ($facets)"
+        fi
+        if [ -n "$selector" ]; then
+          set -- --selector "$selector"
+        fi
+        chainsaw test --config tests/e2e/.chainsaw.yaml --test-dir tests/e2e "$@"
 
   test:blueprint:
     desc: Run Windsor blueprint tests

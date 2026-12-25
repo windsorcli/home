@@ -29,7 +29,7 @@ task lint
 task test
 ```
 
-`task lint` is yamllint. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. You can run each part separately:
+`task lint` runs yamllint and checks that each e2e test is in a leg in `tests/e2e/legs.yaml`. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. You can run each part separately:
 
 | Command | What it runs |
 | --- | --- |
@@ -51,7 +51,7 @@ As in the README, the first `windsor up` stops and asks you to run `windsor conf
 Once it's up, run the Chainsaw e2e tests for the facets that the `local` context deploys:
 
 ```bash
-windsor exec -- task test:e2e SELECTOR='facet in (app-home-assistant, app-tuya2mqtt, app-lutron2mqtt, app-zigbee2mqtt, app-zwave, app-secure-gate, app-panel, app-automations, test-harness)'
+windsor exec -- task test:e2e LEG=local
 ```
 
 They include the harness check, which presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. The tests of Home Assistant, the secure gate, and the panel publish to topics that the broker must allow and refuse. To run only the harness check, use `task harness:check`. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.

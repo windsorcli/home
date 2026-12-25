@@ -1,0 +1,86 @@
+# Asserts that Immich and its database are ready, and that the server reads the database.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-immich
+  labels:
+    facet: app-immich
+spec:
+  steps:
+    - name: database-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: postgresql.cnpg.io/v1
+              kind: Cluster
+              metadata:
+                name: immich-db
+                namespace: immich
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: postgresql.cnpg.io/v1
+            kind: Cluster
+            name: immich-db
+            namespace: immich
+        - events:
+            namespace: immich
+    # A Deployment with no replicas is Available, so each assert counts the ready pods.
+    - name: workloads-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: immich-server
+                namespace: immich
+              status:
+                readyReplicas: 1
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: immich-machine-learning
+                namespace: immich
+              status:
+                readyReplicas: 1
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: immich-valkey
+                namespace: immich
+              status:
+                readyReplicas: 1
+      catch:
+        - events:
+            namespace: immich
+        - podLogs:
+            namespace: immich
+            selector: app.kubernetes.io/instance=immich
+            tail: 100
+    # The ping reads no data, and the server config reads the user table.
+    - name: server-answers-with-the-database
+      try:
+        - script:
+            timeout: 1m
+            content: kubectl get --raw /api/v1/namespaces/immich/services/immich-server:http/proxy/api/server/ping
+            check:
+              ($error == null): true
+              (json_parse($stdout).res): pong
+        - script:
+            timeout: 1m
+            content: kubectl get --raw /api/v1/namespaces/immich/services/immich-server:http/proxy/api/server/config
+            check:
+              ($error == null): true
+              (contains(keys(json_parse($stdout)), 'isInitialized')): true
+      catch:
+        - podLogs:
+            namespace: immich
+            selector: app.kubernetes.io/name=server
+            tail: 100
