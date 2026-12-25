@@ -166,3 +166,38 @@ def test_no_action_is_allowed_by_default(state):
     with pytest.raises(commands.CommandError) as error:
         commands.plan(state, {"type": "action", "action": "clean", "room": "living_room"})
     assert error.value.status == 404
+
+
+def test_temp_reaches_only_the_bulbs_that_support_it(state):
+    state.on_message("tuya2mqtt/id1/light_color_temp/state", b"0")
+    messages = commands.plan(state, {"type": "room", "room": "living_room", "temp": 1000})
+    assert messages == [("tuya2mqtt/id1/light_color_temp/set", "1000")]
+    messages = commands.plan(state, {"type": "device", "device": "tuya2mqtt/bulb-1", "temp": 0})
+    assert messages == [("tuya2mqtt/id1/light_color_temp/set", "0")]
+
+
+@pytest.mark.parametrize("temp", [-1, 1001, 400.5, "400", True, None])
+def test_bad_temp_is_rejected(state, temp):
+    state.on_message("tuya2mqtt/id1/light_color_temp/state", b"0")
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, {"type": "device", "device": "tuya2mqtt/bulb-1", "temp": temp})
+    assert error.value.status == 400
+
+
+@pytest.mark.parametrize("extra", [{"on": True}, {"brightness": 5}, {"outlet": "outlet_1_switch"}])
+def test_temp_does_not_go_with_another_value(state, extra):
+    state.on_message("tuya2mqtt/id1/light_color_temp/state", b"0")
+    request = {"type": "device", "device": "tuya2mqtt/bulb-1", "temp": 400, **extra}
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, request)
+    assert error.value.status == 400
+
+
+@pytest.mark.parametrize(
+    "target",
+    [{"type": "device", "device": "tuya2mqtt/bulb-1"}, {"type": "room", "room": "laundry_room"}],
+)
+def test_temp_without_support_is_a_conflict(state, target):
+    with pytest.raises(commands.CommandError) as error:
+        commands.plan(state, {**target, "temp": 400})
+    assert error.value.status == 409

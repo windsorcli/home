@@ -144,3 +144,13 @@ def test_unlisted_action_is_not_found(running):
     _, base = running
     body = json.dumps({"type": "action", "action": "dock", "room": "living_room"}).encode()
     assert post(base + "/api/command", body)[0] == 404
+
+
+def test_info_lists_the_features_that_devices_have_reported(running):
+    app, base = running
+    app.state.on_message("tuya2mqtt/id1/light_color_temp/state", b"250")
+    info = json.loads(get(base + "/api/info")[1])
+    supports = {d["id"]: d["supports"] for d in info["devices"]}
+    assert supports["tuya2mqtt/bulb-1"] == ["temp"]
+    assert supports["tuya2mqtt/bulb-2"] == []
+    assert info["meters"] == []
