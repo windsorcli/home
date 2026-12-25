@@ -48,6 +48,7 @@ flux:
         - "${(home.homeassistant.database.enabled ?? (database.postgres.enabled == true)) ? 'home-assistant/database' : ''}"
         - "${(home.homeassistant.database.enabled ?? (database.postgres.enabled == true)) ? 'home-assistant/database/managed-config' : ''}"
         - "${(home.automations.enabled ?? false) == true ? 'home-assistant/automations' : ''}"
+        - "${(home.frigate.enabled ?? false) == true ? 'home-assistant/frigate' : ''}"
         - "${gateway.driver == 'cilium' ? 'home-assistant/cilium' : ''}"
       timeout: 10m
       interval: 5m

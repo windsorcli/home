@@ -207,3 +207,73 @@ cases:
               key: fake-local-key-0001
               ip: "192.168.1"
     expectError: true
+
+  - name: lets Home Assistant borrow the tuya2mqtt topics when Home Assistant is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: 192.0.2.21
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - tuya2mqtt
+              - tuya2mqtt/home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - lutron2mqtt/home-assistant
+              - zigbee2mqtt/home-assistant
+              - zwave/home-assistant
+              - home-assistant/frigate
+              - secure-gate/home-assistant
+
+  - name: grants Home Assistant nothing on tuya2mqtt when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: false
+        tuya2mqtt:
+          enabled: true
+          devices:
+            - id: bf0000000000000000aaaa
+              name: Fake plug
+              key: fake-local-key-0001
+              ip: 192.0.2.21
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - tuya2mqtt
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - tuya2mqtt/home-assistant

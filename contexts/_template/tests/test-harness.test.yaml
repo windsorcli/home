@@ -1,5 +1,5 @@
 # test-harness.yaml facet tests
-# The facet runs the simulators in a dev context and opens the bridge egress to them.
+# The facet runs the simulators in a dev context, opens the bridge egress to them, and stops the radio bridges.
 
 cases:
   - name: deploys the simulators and opens the bridge egress
@@ -49,6 +49,104 @@ cases:
             components:
               - tuya2mqtt/harness
               - lutron2mqtt/harness
+    exclude: &no-radio-harness
+      flux:
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt/harness
+              - zwave/harness
+              - home-assistant/harness
+
+  - name: runs no radio bridge pod in the harness
+    values:
+      platform: docker
+      dev: true
+      dns:
+        private_domain: home.example.com
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      harness:
+        enabled: true
+      home:
+        lutron2mqtt:
+          pairing:
+            ca: fake-ca
+        zigbee2mqtt:
+          enabled: true
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt
+              - zigbee2mqtt/harness
+              - zwave
+              - zwave/harness
+
+  - name: removes the Home Assistant user claim of the runner in the harness
+    values:
+      platform: docker
+      dev: true
+      dns:
+        private_domain: home.example.com
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      harness:
+        enabled: true
+      home:
+        homeassistant:
+          enabled: true
+        automations:
+          enabled: true
+        lutron2mqtt:
+          pairing:
+            ca: fake-ca
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/automations
+              - home-assistant/harness
+
+  - name: keeps the harness of Home Assistant out when automations are off
+    values:
+      platform: docker
+      dev: true
+      dns:
+        private_domain: home.example.com
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      harness:
+        enabled: true
+      home:
+        homeassistant:
+          enabled: true
+        lutron2mqtt:
+          pairing:
+            ca: fake-ca
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/harness
 
   - name: leaves out the harness when it is off
     values:
@@ -59,6 +157,29 @@ cases:
     exclude:
       flux:
         - name: harness
+
+  - name: runs the radio bridges when the harness is off
+    values:
+      platform: docker
+      dns:
+        private_domain: home.example.com
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      home:
+        zigbee2mqtt:
+          enabled: true
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt
+              - zwave
+    exclude: *no-radio-harness
 
   - name: fails when dev is not true
     values:

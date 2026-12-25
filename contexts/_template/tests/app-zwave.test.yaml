@@ -280,3 +280,64 @@ cases:
           enabled: true
           storage_class: single
     expectError: true
+
+  - name: lets Home Assistant borrow the Z-Wave topics when Home Assistant is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - zwave
+              - zwave/home-assistant
+              - secure-gate/home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - tuya2mqtt/home-assistant
+              - lutron2mqtt/home-assistant
+              - zigbee2mqtt/home-assistant
+              - home-assistant/frigate
+
+  - name: grants Home Assistant nothing on Z-Wave when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: false
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/home-assistant
+              - secure-gate/home-assistant

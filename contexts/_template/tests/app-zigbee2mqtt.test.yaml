@@ -476,3 +476,64 @@ cases:
           enabled: true
           node_selector: {}
     expectError: true
+
+  - name: lets Home Assistant borrow the Zigbee2MQTT topics when Home Assistant is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        zigbee2mqtt:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - zigbee2mqtt
+              - zigbee2mqtt/home-assistant
+              - secure-gate/home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - tuya2mqtt/home-assistant
+              - lutron2mqtt/home-assistant
+              - zwave/home-assistant
+              - home-assistant/frigate
+
+  - name: grants Home Assistant nothing on Zigbee2MQTT when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: false
+        zigbee2mqtt:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zigbee2mqtt/home-assistant
+              - secure-gate/home-assistant

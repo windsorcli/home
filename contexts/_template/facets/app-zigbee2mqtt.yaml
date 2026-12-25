@@ -48,6 +48,7 @@ flux:
         - zigbee2mqtt
         - zigbee2mqtt/secure-gate
         - "${(home.automations.enabled ?? false) == true ? 'zigbee2mqtt/automations' : ''}"
+        - "${(home.homeassistant.enabled ?? false) == true ? 'zigbee2mqtt/home-assistant' : ''}"
         - "${(home.panel.enabled ?? false) == true ? 'zigbee2mqtt/panel' : ''}"
         - "${(telemetry.metrics.enabled ?? true) == true ? 'zigbee2mqtt/prometheus' : ''}"
         - zigbee2mqtt/config

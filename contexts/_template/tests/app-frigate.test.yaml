@@ -467,3 +467,30 @@ cases:
     exclude:
       flux:
         - name: home
+
+  - name: grants Home Assistant nothing on Frigate when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: false
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/frigate
