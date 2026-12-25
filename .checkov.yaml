@@ -32,3 +32,6 @@ skip-check:
   - CKV_K8S_13
   # Jellyfin has no NetworkPolicy.
   - CKV2_K8S_6
+  # The ripper runs privileged to read the optical drive, and a privileged container allows privilege escalation.
+  - CKV_K8S_16
+  - CKV_K8S_20

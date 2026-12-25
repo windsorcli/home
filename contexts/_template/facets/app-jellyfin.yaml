@@ -2,11 +2,13 @@ kind: Facet
 apiVersion: blueprints.windsorcli.dev/v1alpha1
 metadata:
   name: app-jellyfin
-  description: Jellyfin media server with Intel GPU transcoding (opt-in)
+  description: Jellyfin media server with Intel GPU transcoding, and the Automatic Ripping Machine that rips discs into its library (opt-in)
 
-when: jellyfin.enabled == true
+when: jellyfin.enabled == true || (jellyfin.ripper.enabled ?? false) == true
 
 requires:
+  - when: (jellyfin.ripper.enabled ?? false) == true && jellyfin.enabled != true
+    message: jellyfin.ripper.enabled is true, but jellyfin is off. The ripper writes into the jellyfin-media volume. Set jellyfin.enabled to true, or set jellyfin.ripper.enabled to false.
   - paths:
       - dns.private_domain
     message: Jellyfin publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
@@ -17,6 +19,7 @@ requires:
 
 config:
   - name: jellyfin_gateway
+    when: jellyfin.enabled == true
     value: "${jellyfin.gateway ?? 'internal'}"
 
 # Flux
@@ -26,6 +29,7 @@ config:
 flux:
   - name: jellyfin
     path: jellyfin
+    when: jellyfin.enabled == true
     install:
       components:
         - jellyfin
@@ -39,3 +43,28 @@ flux:
           - gateway
         substitutions:
           jellyfin_domain: ${dns.private_domain}
+
+  # The ripper joins the jellyfin Flux layer, because its namespace holds the jellyfin-media volume.
+  # The ripper runs on the Jellyfin node, and that node needs the optical drive as /dev/sr0.
+  - name: jellyfin
+    when: jellyfin.enabled == true && (jellyfin.ripper.enabled ?? false) == true
+    install:
+      components:
+        - ripper
+    resources:
+      - name: routes
+        components:
+          - ripper-gateway
+        substitutions:
+          ripper_hostname: ripper.${dns.private_domain}
+
+  # API keys from the user's values. Each key is optional, and arm.yaml keeps its empty default for an unset one.
+  - name: jellyfin
+    when: jellyfin.enabled == true && (jellyfin.ripper.enabled ?? false) == true && ((jellyfin.ripper.makemkv_key ?? '') != '' || (jellyfin.ripper.omdb_api_key ?? '') != '' || (jellyfin.ripper.tmdb_api_key ?? '') != '')
+    secrets:
+      ripper-keys:
+        namespaces: [jellyfin]
+        data:
+          makemkv-key: ${jellyfin.ripper.makemkv_key ?? ''}
+          omdb-api-key: ${jellyfin.ripper.omdb_api_key ?? ''}
+          tmdb-api-key: ${jellyfin.ripper.tmdb_api_key ?? ''}
