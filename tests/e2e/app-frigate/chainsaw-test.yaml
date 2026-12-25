@@ -1,0 +1,91 @@
+# Asserts that Frigate is ready, reads the harness camera, and publishes its availability on MQTT.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-frigate
+  labels:
+    facet: app-frigate
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: frigate
+                namespace: frigate
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+      catch: &catch
+        - events:
+            namespace: frigate
+        - podLogs:
+            namespace: frigate
+            selector: app.kubernetes.io/name=frigate
+            tail: 100
+        - podLogs:
+            namespace: harness
+            selector: app.kubernetes.io/name=camera
+            tail: 100
+    - name: mqtt-user-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: frigate
+                namespace: frigate
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: frigate
+            namespace: frigate
+    - name: broker-allows-only-the-frigate-topics
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              ../scripts/mqtt-publish.sh frigate frigate <<EOF
+              frigate/e2e/probe
+              zigbee2mqtt/e2e/probe/set
+              EOF
+            check:
+              ($error == null): true
+              (contains($stdout, 'allowed frigate/e2e/probe')): true
+              (contains($stdout, 'refused zigbee2mqtt/e2e/probe/set')): true
+    - name: camera-frames-arrive
+      try:
+        - script:
+            timeout: 3m
+            content: |
+              set -u
+              for _ in $(seq 1 30); do
+                stats=$(kubectl -n frigate exec deploy/frigate -- curl -sf http://127.0.0.1:5000/api/stats)
+                echo "$stats" | jq -e '.cameras.test.camera_fps > 0' >/dev/null && exit 0
+                sleep 4
+              done
+              echo "no frames from camera test"
+              echo "$stats" | jq '.cameras'
+              exit 1
+      catch: *catch
+    - name: availability-published
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              set -eu
+              login() { kubectl -n frigate get secret mqtt-user-frigate -o jsonpath="{.data.$1}" | base64 -d; }
+              user=$(login username)
+              password=$(login password)
+              out=$(kubectl -n system-mqtt exec deploy/mosquitto -c mosquitto -- \
+                mosquitto_sub -h localhost -u "$user" -P "$password" -t frigate/available -C 1 -W 30)
+              [ "$out" = online ] || { echo "frigate/available: $out"; exit 1; }
+      catch: *catch
