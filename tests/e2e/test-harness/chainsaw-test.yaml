@@ -65,7 +65,7 @@ spec:
                 name: ($job)
                 namespace: harness
               status:
-                (length(conditions[?(type == 'Complete' || type == 'Failed') && status == 'True']) > `0`): true
+                (length(conditions[?(type == 'Complete' || type == 'Failed') && status == 'True'] || `[]`) > `0`): true
         - podLogs:
             namespace: harness
             selector: (join('=', ['job-name', $job]))
