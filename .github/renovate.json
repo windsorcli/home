@@ -188,6 +188,19 @@
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash"
+    },
+    {
+      "description": "The core digest follows latest and can carry a new minor or major; keep after the patch line rule",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/windsorcli/core"
+      ],
+      "automerge": false
     }
   ],
   "lockFileMaintenance": {
