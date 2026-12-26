@@ -69,6 +69,7 @@ spec:
         - podLogs:
             namespace: harness
             selector: (join('=', ['job-name', $job]))
+            tail: 100
         - assert:
             timeout: 10s
             resource:
