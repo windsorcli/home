@@ -1,8 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>aquaproj/aqua-renovate-config#2.13.0",
-    "github>windsorcli/.github//renovate/default#v1.0.2",
+    "github>aquaproj/aqua-renovate-config#2.16.0",
+    "github>windsorcli/.github//renovate/default#v2.0.0",
     "docker:pinDigests"
   ],
   "baseBranchPatterns": [
@@ -10,11 +10,10 @@
   ],
   "packageRules": [
     {
-      "description": "Pin GitHub Actions to specific commit SHAs",
+      "description": "Merge GitHub Actions updates once CI passes; the shared preset pins their digests",
       "matchManagers": [
         "github-actions"
       ],
-      "pinDigests": true,
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash",
@@ -167,6 +166,41 @@
         ".github/buildkit.yaml"
       ],
       "enabled": false
+    },
+    {
+      "description": "Merge major updates by hand",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Merge every patch line update once CI passes; this rule MUST stay after the review rules",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash"
+    },
+    {
+      "description": "The core digest follows latest and can carry a new minor or major; keep after the patch line rule",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/windsorcli/core"
+      ],
+      "automerge": false
     }
   ],
   "lockFileMaintenance": {
