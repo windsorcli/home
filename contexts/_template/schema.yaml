@@ -655,7 +655,16 @@ properties:
         enum:
           - single
           - replicated
-        description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+        description: StorageClass for each Jellyfin volume except jellyfin-media when media_storage_class is set. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+      media_storage_class:
+        type: string
+        pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+        maxLength: 253
+        description: Name of the StorageClass for the jellyfin-media volume, such as bulk. Overrides storage_class for that volume only. A volume keeps its class after creation, so set it before the first apply. Unset uses storage_class.
+      media_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size of the jellyfin-media volume, as a Kubernetes quantity such as 100Gi. Unset uses 500Gi.
       ripper:
         type: object
         properties:

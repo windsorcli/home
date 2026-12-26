@@ -36,6 +36,7 @@ config:
 # =============================================================================
 # Core installs before home, so the csi and gateway layers exist when these apply.
 # Jellyfin requests an Intel GPU only when a node has the intel driver in core.
+# storage/media follows the storage components, so its class wins on the jellyfin-media volume.
 flux:
   - name: jellyfin
     path: jellyfin
@@ -46,8 +47,12 @@ flux:
         - "${jellyfin_intel_gpu == true ? 'gpu/intel' : ''}"
         - "${jellyfin.storage_class == 'single' ? 'storage/single' : ''}"
         - "${jellyfin.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        - "${(jellyfin.media_storage_class ?? '') != '' ? 'storage/media' : ''}"
       timeout: 10m
       interval: 5m
+      substitutions:
+        jellyfin_media_size: ${jellyfin.media_size ?? '500Gi'}
+        jellyfin_media_storage_class: ${jellyfin.media_storage_class ?? ''}
     resources:
       - name: routes
         components:

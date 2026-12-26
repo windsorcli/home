@@ -2,6 +2,8 @@
 
 Each app keeps its data on PersistentVolumeClaims in its namespace. The `storage_class` key of the app, such as `jellyfin.storage_class`, sets the StorageClass of each claim to `single` or `replicated`. When the key is unset, a claim uses the default StorageClass of the cluster.
 
+Jellyfin has two more keys for its `jellyfin-media` volume. `jellyfin.media_size` sets the size as a Kubernetes quantity, such as `100Gi`, and an unset key keeps `500Gi`. `jellyfin.media_storage_class` sets the StorageClass to any class name, such as `bulk`, and the other Jellyfin claims stay on `jellyfin.storage_class`. A claim keeps its class after creation, so set both keys before the first apply.
+
 | App | Namespace | PVC | Mount path | Data | Can you recreate it? |
 | --- | --- | --- | --- | --- | --- |
 | Home Assistant | `home-assistant` | `home-assistant` | `/config` | Configuration, automations, and history | No |
