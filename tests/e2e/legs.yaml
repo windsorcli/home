@@ -32,7 +32,6 @@ local:
     - kustomize/home
     - src
     - charts
-    - scripts/harness-check.sh
     - tests/e2e/.chainsaw.yaml
     - tests/e2e/legs.yaml
     - tests/e2e/app-home-assistant

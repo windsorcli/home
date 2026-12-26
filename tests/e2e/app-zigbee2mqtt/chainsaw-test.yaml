@@ -7,6 +7,25 @@ metadata:
     facet: app-zigbee2mqtt
 spec:
   steps:
+    # Windsor rolls the pod on a changed ConfigMap only with these; Recreate keeps one writer on the volume.
+    - name: config-change-rolls-the-pod
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: zigbee2mqtt
+                namespace: zigbee2mqtt
+                (annotations."windsorcli.dev/configmap-roll" || ''): ''
+              spec:
+                strategy:
+                  type: Recreate
+                template:
+                  metadata:
+                    (annotations."windsorcli.dev/configmap-roll" || ''): ''
+                  spec:
+                    (length(volumes[?configMap.name == 'zigbee2mqtt-config'])): 1
     # The broker driver refuses a filter without a grant, so these entries bound every client.
     - name: only-the-gate-may-borrow-the-secure-zone
       try:

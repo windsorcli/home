@@ -38,11 +38,48 @@ spec:
                 namespace: harness
               spec:
                 suspend: true
+    # The job is made from the suspended CronJob, so the test runs what the cluster deploys.
     - name: harness-check
+      bindings:
+        - name: job
+          value: (join('-', ['harness-check', $namespace]))
       try:
-        - script:
-            timeout: 6m
-            content: ../../../scripts/harness-check.sh
+        - create:
+            bindings:
+              - name: cronjob
+                value: (x_k8s_get($client, 'batch/v1', 'CronJob', 'harness', 'harness-check'))
+            resource:
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: ($job)
+                namespace: harness
+              spec: ($cronjob.spec.jobTemplate.spec)
+        # A failed job ends this wait at once. The last assert then reports the failure.
+        - assert:
+            timeout: 5m
+            resource:
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: ($job)
+                namespace: harness
+              status:
+                (length(conditions[?(type == 'Complete' || type == 'Failed') && status == 'True']) > `0`): true
+        - podLogs:
+            namespace: harness
+            selector: (join('=', ['job-name', $job]))
+        - assert:
+            timeout: 10s
+            resource:
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: ($job)
+                namespace: harness
+              status:
+                (conditions[?type == 'Complete']):
+                  - status: 'True'
       catch:
         - events:
             namespace: harness
