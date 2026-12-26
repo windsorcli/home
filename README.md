@@ -47,7 +47,7 @@ windsor up
 windsor configure network
 ```
 
-Then run the Chainsaw e2e tests of the facets that the local context deploys. They include the harness checks, which press a button on the simulated Lutron Pico remote and expect the runner to switch on a simulated Tuya light through MQTT. The tests of Home Assistant, the secure gate, and the panel publish to topics that the broker must allow and refuse:
+Then run the Chainsaw e2e tests of the facets that the local context deploys. They include the harness checks, which press a button on the simulated Lutron Pico remote and expect the runner to switch on a simulated Tuya light through MQTT. The tests of the bridges, Home Assistant, the secure gate, and the panel compare the MQTT grants of each app with the expected filters:
 
 ```bash
 windsor exec -- task test:e2e LEG=local

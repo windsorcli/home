@@ -35,7 +35,6 @@ local:
     - scripts/harness-check.sh
     - tests/e2e/.chainsaw.yaml
     - tests/e2e/legs.yaml
-    - tests/e2e/scripts
     - tests/e2e/app-home-assistant
     - tests/e2e/app-tuya2mqtt
     - tests/e2e/app-lutron2mqtt
@@ -70,7 +69,6 @@ media:
     - src/harness
     - tests/e2e/.chainsaw.yaml
     - tests/e2e/legs.yaml
-    - tests/e2e/scripts
     - tests/e2e/app-frigate
     - tests/e2e/app-immich
     - tests/e2e/app-jellyfin
