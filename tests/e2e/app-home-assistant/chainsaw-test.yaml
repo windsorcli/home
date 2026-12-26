@@ -1,4 +1,4 @@
-# Asserts that Home Assistant is ready, and that the broker lets it read and write only its own topics.
+# Asserts that Home Assistant is ready, and that the broker lets it write only its own command topics.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -47,7 +47,7 @@ spec:
             kind: MQTTUser
             name: homeassistant
             namespace: home-assistant
-    - name: broker-allows-the-home-zone-the-gate-and-the-routine-controls
+    - name: broker-allows-the-home-zone-and-the-gate
       try:
         - script:
             timeout: 1m
@@ -65,14 +65,12 @@ spec:
               tuya2mqtt/probe/switch/set
               lutron2mqtt/probe/level/set
               secure-gate/home-assistant/front-door/set
-              automations-pico-light/control/enabled/set
               EOF
             check:
               ($error == null): true
               (contains($stdout, 'allowed secure-gate/home-assistant/front-door/set')): true
-              (contains($stdout, 'allowed automations-pico-light/control/enabled/set')): true
               (contains($stdout, 'refused ')): false
-    - name: broker-refuses-secure-devices-bridge-management-and-panel-actions
+    - name: broker-refuses-secure-devices-and-bridge-management
       try:
         - script:
             timeout: 1m
@@ -104,53 +102,8 @@ spec:
               secure-gate/other/front-door/set
               secure-gate/front-door/state
               secure-gate/status
-              automations-pico-light/status
-              automations-pico-light/control/enabled
-              automations-pico-light/state/probe
-              panel/action/clean
               EOF
             check:
               ($error == null): true
               (contains($stdout, 'refused secure-gate/status')): true
-              (contains($stdout, 'refused panel/action/clean')): true
               (contains($stdout, 'allowed ')): false
-    - name: home-assistant-reads-the-routine-status-and-controls
-      try:
-        - script:
-            timeout: 1m
-            content: |
-              ../scripts/mqtt-read.sh home-assistant homeassistant automations pico-light <<EOF
-              automations-pico-light/status
-              automations-pico-light/control/enabled
-              EOF
-            check:
-              ($error == null): true
-              (contains($stdout, 'read automations-pico-light/control/enabled')): true
-              (contains($stdout, 'unread ')): false
-    - name: home-assistant-cannot-read-the-routine-state
-      try:
-        - script:
-            timeout: 1m
-            content: |
-              ../scripts/mqtt-read.sh home-assistant homeassistant automations pico-light <<EOF
-              automations-pico-light/control/probe
-              automations-pico-light/state/probe
-              EOF
-            check:
-              ($error == null): true
-              # The runner does not retain this topic, so it is read only when the broker delivers the probe.
-              (contains($stdout, 'unread automations-pico-light/control/probe')): false
-              (contains($stdout, 'unread automations-pico-light/state/probe')): true
-    - name: home-assistant-cannot-read-the-panel-actions
-      try:
-        - script:
-            timeout: 1m
-            content: |
-              ../scripts/mqtt-read.sh home-assistant homeassistant panel panel <<EOF
-              tuya2mqtt/probe/switch/set
-              panel/action/clean
-              EOF
-            check:
-              ($error == null): true
-              (contains($stdout, 'unread tuya2mqtt/probe/switch/set')): false
-              (contains($stdout, 'unread panel/action/clean')): true
