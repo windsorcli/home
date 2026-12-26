@@ -23,6 +23,7 @@ immich:
 
 jellyfin:
   enabled: true
+  media_size: 10Gi
 
 mqtt:
   enabled: true
