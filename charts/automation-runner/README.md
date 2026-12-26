@@ -234,7 +234,7 @@ The chart does not compare the values. If a routine sets `requests.memory` above
 | `routines[].connections.mqtt.publish` | `[]` | Topic filters that the routine writes. At most 63. |
 | `routines[].connections.mqtt.rotation` | none | Change this string to get a new password. Needs `mqttUser.create`. |
 | `routines[].connections.mqtt.secretName` | `mqtt-user-<routine>` | Secret with the credential. Not allowed with `mqttUser.create`. |
-| `discovery.enabled` | `false` | Each routine with MQTT publishes one Home Assistant device message. Needs `mqttUser.create` and a `core` MQTT add-on that lets the user publish to `homeassistant/device/<namespace>-<routine>/config` and read `homeassistant/status`. |
+| `discovery.enabled` | `false` | Each routine with MQTT publishes one Home Assistant device message, and its `MQTTUser` lets the namespace `home-assistant` use its status and controls. Needs `mqttUser.create` and a `core` MQTT add-on that lets the user publish to `homeassistant/device/<namespace>-<routine>/config` and read `homeassistant/status`. |
 | `mqttUser.create` | `false` | Make an `MQTTUser` for each routine that uses MQTT. |
 | `mqtt.egress.to` | `[]` | NetworkPolicy peers of the broker. Required for MQTT unless `mqttUser.create` is `true`. |
 | `mqtt.egress.port` | `8883` with TLS, `1883` without | Port that the broker listens on. |
@@ -272,3 +272,5 @@ A filter MUST NOT start with `$`, and MUST NOT cover every topic, for example `#
 ## Topics and credentials
 
 A routine can always publish below `<namespace>-<routine>/`, and it publishes its status to `<namespace>-<routine>/status`. The pod starts before its Secret exists and connects when the Secret appears. The chart holds no password.
+
+With `discovery.enabled`, the `MQTTUser` of each routine lists the namespace `home-assistant` in `exports.borrowers`. An `MQTTUser` in that namespace can read `<namespace>-<routine>/status` and `<namespace>-<routine>/control/#`, and write `<namespace>-<routine>/control/+/set`. It MUST set `borrowAll: true`, or list these filters in its own `subscribe` and `publish`.

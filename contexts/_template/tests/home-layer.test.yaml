@@ -109,7 +109,6 @@ cases:
               - tuya2mqtt/home-assistant
               - lutron2mqtt/home-assistant
               - zwave/home-assistant
-              - secure-gate/home-assistant
           resources:
             - components:
                 - home-assistant/gateway

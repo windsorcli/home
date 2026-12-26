@@ -1,4 +1,4 @@
-# This component is below home-assistant because frigate/home-assistant would apply before home-assistant.
+# Windsor sorts the components of the home layer, so this one applies after frigate.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:
@@ -13,11 +13,3 @@ patches:
           namespace: home-assistant
           subscribe:
             - frigate/#
-  - target:
-      kind: MQTTUser
-      name: homeassistant
-      namespace: home-assistant
-    patch: |-
-      - op: add
-        path: /spec/subscribe/-
-        value: frigate/#

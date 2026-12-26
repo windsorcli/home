@@ -559,7 +559,6 @@ cases:
           install:
             components:
               - lutron2mqtt/home-assistant
-              - secure-gate/home-assistant
               - tuya2mqtt/home-assistant
               - zigbee2mqtt/home-assistant
               - zwave/home-assistant
@@ -589,7 +588,6 @@ cases:
             components:
               - home-assistant/frigate
               - lutron2mqtt/home-assistant
-              - secure-gate/home-assistant
               - tuya2mqtt/home-assistant
               - zigbee2mqtt/home-assistant
               - zwave/home-assistant

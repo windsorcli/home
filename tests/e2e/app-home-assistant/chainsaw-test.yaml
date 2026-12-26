@@ -26,7 +26,6 @@ spec:
             namespace: home-assistant
             selector: app.kubernetes.io/name=home-assistant
             tail: 100
-    # The broker driver refuses the whole user when one borrowed filter has no grant.
     - name: mqtt-user-ready
       try:
         - assert:
@@ -38,6 +37,7 @@ spec:
                 namespace: home-assistant
               spec:
                 consumer: false
+                borrowAll: true
               status:
                 (conditions[?type == 'Ready']):
                   - status: 'True'

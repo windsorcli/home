@@ -1,4 +1,4 @@
-# Windsor sorts the components of the home layer, so this one applies after home-assistant and zwave.
+# Windsor sorts the components of the home layer, so this one applies after zwave.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:
@@ -17,20 +17,3 @@ patches:
             - zwave/home/+/+/+/+/set
             - zwave/home/+/+/+/+/+/set
             - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
-  - target:
-      kind: MQTTUser
-      name: homeassistant
-      namespace: home-assistant
-    patch: |-
-      - op: add
-        path: /spec/subscribe/-
-        value: zwave/#
-      - op: add
-        path: /spec/publish/-
-        value: zwave/home/+/+/+/+/set
-      - op: add
-        path: /spec/publish/-
-        value: zwave/home/+/+/+/+/+/set
-      - op: add
-        path: /spec/publish/-
-        value: zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set

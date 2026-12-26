@@ -22,7 +22,8 @@ mqtt:
 
 discovery:
   # Each routine with MQTT publishes one Home Assistant device message with its controls and
-  # status. Needs homeassistant in the core key mqtt.shared_roots.
+  # status, and lets the namespace home-assistant use them. Needs homeassistant in the core
+  # key mqtt.shared_roots.
   enabled: false
 
 homeAssistantUser:

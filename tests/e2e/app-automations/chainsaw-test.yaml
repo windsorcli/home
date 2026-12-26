@@ -1,4 +1,4 @@
-# Asserts that the pico-light routine runs and that a Pico button press switches on harness-light-1.
+# Asserts that the pico-light routine runs, that Home Assistant may borrow only its status and controls, and that a Pico button press switches on harness-light-1.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -19,6 +19,32 @@ spec:
               status:
                 (conditions[?type == 'Available']):
                   - status: 'True'
+    - name: home-assistant-may-borrow-only-the-status-and-the-controls
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: pico-light
+                namespace: automations
+              spec:
+                exports:
+                  (length(borrowers)): 1
+                  (borrowers[?namespace == 'home-assistant'].subscribe[]):
+                    - automations-pico-light/status
+                    - automations-pico-light/control/#
+                  (borrowers[?namespace == 'home-assistant'].publish[]):
+                    - automations-pico-light/control/+/set
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: pico-light
+            namespace: automations
     - name: pico-press-switches-on-light
       try:
         - script:
