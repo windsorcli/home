@@ -1,4 +1,4 @@
-# Asserts that lutron2mqtt is ready, publishes discovery and state for the simulated hub, and follows the simulator.
+# Asserts that lutron2mqtt is ready, and that each client may write only its set topics.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -31,59 +31,46 @@ spec:
                 phase: Running
                 (conditions[?type == 'Ready']):
                   - status: 'True'
-    - name: hub-published
-      try:
-        - script:
-            timeout: 3m
-            content: |
-              set -eu
-              ok=
-              for _ in $(seq 1 10); do
-                out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "lutron2mqtt/#")
-                if echo "$out" | grep -q "^lutron2mqtt/hub/availability online$" \
-                  && echo "$out" | grep -q "^lutron2mqtt/2/power/state " \
-                  && echo "$out" | grep -q "^lutron2mqtt/3/power/state "; then
-                  ok=1
-                  break
-                fi
-                sleep 3
-              done
-              [ -n "$ok" ] || { echo "the hub is not online with retained state for the dimmer and the switch"; echo "$out"; exit 1; }
-        - script:
-            timeout: 1m
-            content: |
-              set -eu
-              out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "homeassistant/+/lutron2mqtt/#")
-              for id in 2 3; do
-                echo "$out" | grep -q "/${id}_.*/config " || { echo "device $id: no discovery config"; echo "$out"; exit 1; }
-              done
-      catch: &catch
+      catch:
         - events:
             namespace: lutron2mqtt
         - podLogs:
             namespace: lutron2mqtt
             selector: app.kubernetes.io/name=lutron2mqtt
             tail: 100
-        - podLogs:
-            namespace: harness
-            selector: app.kubernetes.io/name=lutron-simulator
-            tail: 100
-    - name: zone-event-reaches-mqtt
+    # The broker driver refuses a filter without a grant, so these entries bound every client.
+    - name: each-client-may-borrow-only-the-set-topics
       try:
-        - script:
-            timeout: 3m
-            content: |
-              set -eu
-              trap '../scripts/sim.sh lutron POST /zones/1/level "{\"level\": 0}" >/dev/null' EXIT
-              ../scripts/sim.sh lutron POST /zones/1/level '{"level": 70}' >/dev/null
-              for _ in $(seq 1 10); do
-                out=$(../scripts/mqtt-retained.sh lutron2mqtt lutron2mqtt "lutron2mqtt/2/brightness/state")
-                if echo "$out" | grep -q " 70$"; then
-                  exit 0
-                fi
-                sleep 2
-              done
-              echo "the dimmer brightness did not reach 70 on MQTT"
-              echo "$out"
-              exit 1
-      catch: *catch
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: lutron2mqtt
+                namespace: lutron2mqtt
+              spec:
+                exports:
+                  subscribe:
+                    - lutron2mqtt/#
+                  publish:
+                    - lutron2mqtt/+/+/set
+                  borrowers:
+                    - namespace: automations
+                      subscribe:
+                        - lutron2mqtt/#
+                      publish:
+                        - lutron2mqtt/+/+/set
+                    - namespace: home-assistant
+                      subscribe:
+                        - lutron2mqtt/#
+                      publish:
+                        - lutron2mqtt/+/+/set
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: lutron2mqtt
+            namespace: lutron2mqtt

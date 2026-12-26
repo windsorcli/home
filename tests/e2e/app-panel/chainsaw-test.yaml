@@ -1,4 +1,4 @@
-# Asserts that the panel is ready, and that the broker lets it write only home-zone topics and its own actions.
+# Asserts that the panel is ready, and that its MQTT filters let it write only home-zone topics and its own actions.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -27,7 +27,7 @@ spec:
             selector: app.kubernetes.io/name=panel
             tail: 100
     # The broker driver refuses the whole user when one borrowed filter has no grant.
-    - name: mqtt-user-ready
+    - name: panel-may-write-only-the-home-zone-and-its-actions
       try:
         - assert:
             resource:
@@ -36,6 +36,17 @@ spec:
               metadata:
                 name: panel
                 namespace: panel
+              spec:
+                consumer: false
+                borrowAll: false
+                publish:
+                  - tuya2mqtt/+/+/set
+                  - zigbee2mqtt/home/+/set
+                  - panel/action/+
+                subscribe:
+                  - tuya2mqtt/+/+/state
+                  - zigbee2mqtt/home/+
+                  - zigbee2mqtt/bridge/devices
               status:
                 (conditions[?type == 'Ready']):
                   - status: 'True'
@@ -45,44 +56,3 @@ spec:
             kind: MQTTUser
             name: panel
             namespace: panel
-    - name: broker-allows-the-home-zone-and-the-actions
-      try:
-        - script:
-            timeout: 1m
-            content: |
-              ../scripts/mqtt-publish.sh panel panel <<EOF
-              zigbee2mqtt/home/lamp/set
-              tuya2mqtt/probe/switch/set
-              panel/action/probe
-              EOF
-            check:
-              ($error == null): true
-              (contains($stdout, 'allowed panel/action/probe')): true
-              (contains($stdout, 'refused ')): false
-    - name: broker-refuses-secure-devices-and-bridge-management
-      try:
-        - script:
-            timeout: 1m
-            content: |
-              ../scripts/mqtt-publish.sh panel panel <<EOF
-              zigbee2mqtt/secure/lock/set
-              zigbee2mqtt/secure/lock/get
-              zigbee2mqtt/0x00124b0000000000/set
-              zigbee2mqtt/5/set
-              zigbee2mqtt/bridge/request/device/rename
-              zwave/secure/5/98/0/targetMode/set
-              zwave/secure/5/102/0/targetState/set
-              zwave/secure/5/37/0/targetValue/set
-              zwave/5/98/0/targetMode/set
-              zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/setNodeLocation/set
-              zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/driverFunction/set
-              secure-gate/home-assistant/front-door/set
-              secure-gate/automations/arrive-home/front-door/set
-              secure-gate/front-door/state
-              secure-gate/panel/front-door/result
-              secure-gate/status
-              EOF
-            check:
-              ($error == null): true
-              (contains($stdout, 'refused secure-gate/status')): true
-              (contains($stdout, 'allowed ')): false

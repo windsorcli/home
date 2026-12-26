@@ -33,4 +33,4 @@ Zigbee2MQTT discovery gives Home Assistant the topic `zigbee2mqtt/home/<name>/se
 
 The broker refuses `zigbee2mqtt/home/<name>/<endpoint>/set/<property>` from Home Assistant. Discovery uses this topic for a property of one endpoint, such as a thermostat with two endpoints.
 
-If the `MQTTUser` of an app is not ready, Home Assistant loses only the topics of that app. The e2e test `tests/e2e/app-home-assistant` signs in to the broker of the local cluster as `homeassistant` and publishes to allowed and refused topics.
+If the `MQTTUser` of an app is not ready, Home Assistant loses only the topics of that app. The e2e tests of the bridges in `tests/e2e/` compare the topics that each bridge grants to Home Assistant with the expected filters.
