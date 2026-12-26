@@ -55,7 +55,7 @@ tasks:
     desc: Run the harness checks in the current Windsor context and print their log
     silent: true
     cmds:
-      - windsor exec -- scripts/harness-check.sh
+      - windsor exec -- task test:e2e SELECTOR=facet=test-harness
 
   test:
     desc: Run all tests
@@ -72,7 +72,6 @@ tasks:
       - task: test:home-assistant-project-files
       - task: test:home-assistant-scripts
       - task: test:home-assistant-custom-components
-      - task: test:zigbee2mqtt-roll
       - task: test:panel
 
   test:e2e:
@@ -184,14 +183,13 @@ tasks:
   test:prometheus-rules:
     desc: Test the PrometheusRule alerts with promtool
     silent: true
+    vars:
+      RULE_TESTS:
+        sh: find kustomize -name prometheus-rule.test.yaml
     cmds:
-      - scripts/test-prometheus-rules.sh
-
-  test:zigbee2mqtt-roll:
-    desc: Check the zigbee2mqtt Deployment keeps the conditions for the ConfigMap roll
-    silent: true
-    cmds:
-      - scripts/test-zigbee2mqtt-roll.sh
+      - for: { var: RULE_TESTS }
+        cmd: yq '.spec' {{dir .ITEM}}/prometheus-rule.yaml > {{dir .ITEM}}/.rendered-rule.yml
+      - promtool test rules {{.RULE_TESTS | splitLines | join " "}}
 
   test:zigbee2mqtt-merge:
     desc: Run the Zigbee2MQTT merge script tests in the Zigbee2MQTT image

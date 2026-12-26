@@ -1,6 +1,6 @@
 ---
 name: windsor-test
-description: Run and fix Windsor blueprint (facet) tests. Knows .test.yaml format, how windsor test works, and how to diagnose failures.
+description: Write, run, and fix tests. Covers Windsor blueprint (facet) .test.yaml files and Chainsaw e2e tests in tests/e2e/.
 ---
 
 # Windsor Test
@@ -10,13 +10,32 @@ description: Run and fix Windsor blueprint (facet) tests. Knows .test.yaml forma
 - Adding or modifying test cases in `contexts/_template/tests/`
 - A test is failing and needs diagnosis and fixing
 - Asked to verify a feature is tested
+- A change needs a test of what runs on a cluster
 
 ## Running tests
 
 ```bash
 task test             # all tests
 task test:blueprint   # windsor test — all .test.yaml files
+task test:e2e LEG=local                    # Chainsaw tests of a CI leg, on the current cluster
+task test:e2e SELECTOR=facet=app-panel     # one facet
 ```
+
+## Which test to write
+
+| What the test checks | Test |
+|---|---|
+| What a facet composes: Kustomizations, components, substitutions | `.test.yaml` in `contexts/_template/tests/` |
+| What a cluster does: applied objects, status, a Job, MQTT or HTTP behavior | Chainsaw test in `tests/e2e/` |
+| Code that runs with no cluster, such as a script or a PrometheusRule | That code's own unit test, run from `Taskfile.yaml` |
+
+Do not add a shell test script.
+
+## Chainsaw tests
+
+Each facet has one test, `tests/e2e/<facet>/chainsaw-test.yaml`, with the label `facet: <facet>`. List a new facet in `tests/e2e/legs.yaml`, or no CI job runs its test. `task lint:legs` checks both.
+
+Use native steps: `apply`, `create`, `assert`, `error`, and `wait`. Use `script` or `command` only when no native step can make the check, such as an exec into a pod. Read a live object into a template with `x_k8s_get`, as `tests/e2e/test-harness/chainsaw-test.yaml` does.
 
 ## Blueprint test file structure
 

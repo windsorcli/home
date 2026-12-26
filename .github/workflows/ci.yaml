@@ -372,7 +372,7 @@ jobs:
         with:
           release: v0.2.15 # renovate: depName=kyverno/chainsaw
 
-      # test-harness runs scripts/harness-check.sh, so its leg makes every harness check.
+      # test-harness runs the harness-check job, so its leg makes every harness check.
       - name: Run the e2e tests
         run: windsor exec -- task test:e2e "LEG=$LEG"
 
