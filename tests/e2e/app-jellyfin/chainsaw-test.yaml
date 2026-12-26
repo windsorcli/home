@@ -53,6 +53,10 @@ spec:
               metadata:
                 name: jellyfin-media
                 namespace: jellyfin
+              spec:
+                resources:
+                  requests:
+                    storage: 10Gi
               status:
                 phase: Bound
     # The CI context has no intel driver, so the pod MUST run without a GPU.

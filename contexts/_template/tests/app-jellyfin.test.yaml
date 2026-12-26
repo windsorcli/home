@@ -173,6 +173,77 @@ cases:
               - jellyfin
               - storage/replicated
 
+  - name: sizes the media volume and sets its class
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_size: 100Gi
+        media_storage_class: bulk
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - volume/media
+            substitutions:
+              jellyfin_media_size: 100Gi
+              jellyfin_media_storage_class: bulk
+
+  - name: keeps the other volumes on storage_class when the media class is set
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+        media_storage_class: bulk
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - storage/single
+              - volume/media
+
+  - name: orders the media class after the storage class with the ripper on
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+        media_storage_class: bulk
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - ripper
+              - storage/single
+              - volume/media
+
+  - name: keeps the 500Gi media volume when media_size is unset
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            substitutions:
+              jellyfin_media_size: 500Gi
+
   - name: publishes the route under the private domain
     values:
       dns:
@@ -232,6 +303,24 @@ cases:
       jellyfin:
         enabled: true
         storage_class: fast
+    expectError: true
+
+  - name: rejects a jellyfin.media_size that is not a quantity
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_size: big
+    expectError: true
+
+  - name: rejects a jellyfin.media_storage_class that is not a name
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_storage_class: Bulk Pool
     expectError: true
 
   - name: rejects an unknown jellyfin key
