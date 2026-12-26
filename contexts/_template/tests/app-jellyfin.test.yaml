@@ -187,7 +187,7 @@ cases:
           install:
             components:
               - jellyfin
-              - storage/media
+              - volume/media
             substitutions:
               jellyfin_media_size: 100Gi
               jellyfin_media_storage_class: bulk
@@ -207,7 +207,29 @@ cases:
             components:
               - jellyfin
               - storage/single
-              - storage/media
+              - volume/media
+
+  - name: orders the media class after the storage class with the ripper on
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+        media_storage_class: bulk
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - ripper
+              - storage/single
+              - volume/media
 
   - name: keeps the 500Gi media volume when media_size is unset
     values:
