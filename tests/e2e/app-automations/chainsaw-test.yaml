@@ -1,4 +1,4 @@
-# Asserts that the pico-light routine runs and that a Pico button press switches on harness-light-1.
+# Asserts that the pico-light routine runs, and that Home Assistant may borrow only its status and controls.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -19,33 +19,35 @@ spec:
               status:
                 (conditions[?type == 'Available']):
                   - status: 'True'
-    - name: pico-press-switches-on-light
-      try:
-        - script:
-            timeout: 1m
-            content: |
-              set -eu
-              ../scripts/sim.sh tuya POST /devices/harness-light-1/dps '{"dps": {"20": false}}' >/dev/null
-              ../scripts/sim.sh lutron POST /buttons/2/press >/dev/null
-              for _ in $(seq 1 30); do
-                if ../scripts/sim.sh tuya GET /devices/harness-light-1 | grep -Eq '"20": *true'; then
-                  exit 0
-                fi
-                sleep 1
-              done
-              echo "the pico-light routine did not switch on harness-light-1"
-              exit 1
       catch:
         - events:
             namespace: automations
         - podLogs:
             namespace: automations
             tail: 100
-        - podLogs:
-            namespace: tuya2mqtt
-            selector: app.kubernetes.io/name=tuya2mqtt
-            tail: 50
-        - podLogs:
-            namespace: lutron2mqtt
-            selector: app.kubernetes.io/name=lutron2mqtt
-            tail: 50
+    - name: home-assistant-may-borrow-only-the-status-and-the-controls
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: pico-light
+                namespace: automations
+              spec:
+                exports:
+                  (length(borrowers)): 1
+                  (borrowers[?namespace == 'home-assistant'].subscribe[]):
+                    - automations-pico-light/status
+                    - automations-pico-light/control/#
+                  (borrowers[?namespace == 'home-assistant'].publish[]):
+                    - automations-pico-light/control/+/set
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: pico-light
+            namespace: automations

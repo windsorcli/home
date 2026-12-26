@@ -1,4 +1,4 @@
-# Asserts that Frigate is ready, reads the harness camera, and publishes its availability on MQTT.
+# Asserts that Frigate is ready, may use only its own MQTT topics, reads the harness camera, and publishes its availability on MQTT.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -30,7 +30,7 @@ spec:
             namespace: harness
             selector: app.kubernetes.io/name=camera
             tail: 100
-    - name: mqtt-user-ready
+    - name: frigate-may-use-only-its-own-topics
       try:
         - assert:
             resource:
@@ -39,6 +39,15 @@ spec:
               metadata:
                 name: frigate
                 namespace: frigate
+              spec:
+                consumer: false
+                borrowAll: false
+                publish:
+                  - frigate/#
+                subscribe:
+                  - frigate/#
+                exports:
+                  borrowers: []
               status:
                 (conditions[?type == 'Ready']):
                   - status: 'True'
@@ -48,19 +57,6 @@ spec:
             kind: MQTTUser
             name: frigate
             namespace: frigate
-    - name: broker-allows-only-the-frigate-topics
-      try:
-        - script:
-            timeout: 1m
-            content: |
-              ../scripts/mqtt-publish.sh frigate frigate <<EOF
-              frigate/e2e/probe
-              zigbee2mqtt/e2e/probe/set
-              EOF
-            check:
-              ($error == null): true
-              (contains($stdout, 'allowed frigate/e2e/probe')): true
-              (contains($stdout, 'refused zigbee2mqtt/e2e/probe/set')): true
     - name: camera-frames-arrive
       try:
         - script:

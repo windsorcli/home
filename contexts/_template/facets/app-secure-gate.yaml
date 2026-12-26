@@ -22,7 +22,6 @@ flux:
       components:
         - secure-gate
         - "${'homeassistant' in (mqtt.shared_roots ?? []) ? 'secure-gate/discovery' : ''}"
-        - "${(home.homeassistant.enabled ?? false) == true ? 'secure-gate/home-assistant' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:

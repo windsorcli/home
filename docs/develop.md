@@ -54,7 +54,7 @@ Once it's up, run the Chainsaw e2e tests for the facets that the `local` context
 windsor exec -- task test:e2e LEG=local
 ```
 
-They include the harness check, which presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. The tests of Home Assistant, the secure gate, and the panel publish to topics that the broker must allow and refuse. To run only the harness check, use `task harness:check`. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.
+They include the harness check, which presses a button on the fake Lutron Pico remote and waits for the automation runner to turn on a fake Tuya light over MQTT. The tests of the bridges, Home Assistant, the secure gate, and the panel compare the MQTT grants of each app with the expected filters. To run only the harness check, use `task harness:check`. [`src/harness/README.md`](../src/harness/README.md) has more on the simulators.
 
 To tear it down:
 

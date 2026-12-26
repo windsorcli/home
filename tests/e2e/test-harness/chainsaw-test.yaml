@@ -49,3 +49,14 @@ spec:
         - podLogs:
             namespace: harness
             tail: 100
+        - podLogs:
+            namespace: tuya2mqtt
+            selector: app.kubernetes.io/name=tuya2mqtt
+            tail: 100
+        - podLogs:
+            namespace: lutron2mqtt
+            selector: app.kubernetes.io/name=lutron2mqtt
+            tail: 100
+        - podLogs:
+            namespace: automations
+            tail: 100

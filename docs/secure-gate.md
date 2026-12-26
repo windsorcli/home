@@ -46,7 +46,7 @@ Each bridge lists the gate in `exports.borrowers`, with the filters that write i
 
 The gate lists each of its clients in its own `exports.borrowers`. When Home Assistant is on, its `MQTTUser` borrows `secure-gate/home-assistant/+/set` to publish and `secure-gate/#` to subscribe. It can lock each secure device through the gate, and it can unlock or open only the devices that `home.secure_gate.unlock` grants to `home-assistant`.
 
-The Chainsaw tests in `tests/e2e/` compare the grants of each bridge and of the gate with the expected filters. They also publish as the gate, Home Assistant, and the panel, and fail when the broker allows a write outside the grants of that client.
+The Chainsaw tests in `tests/e2e/` compare the grants of each bridge and of the gate with the expected filters. They also compare the topics that the gate, Home Assistant, and the panel request with the expected filters. They do not publish to the broker.
 
 When `mqtt.shared_roots` has `homeassistant`, the gate also publishes Home Assistant discovery for each secure device.
 
