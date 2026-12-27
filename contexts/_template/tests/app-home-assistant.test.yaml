@@ -1607,9 +1607,8 @@ cases:
         shared_roots:
           - homeassistant
       topology: ha
-      cluster:
-        storage:
-          driver: mayastor
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       home:
@@ -1631,9 +1630,8 @@ cases:
         shared_roots:
           - homeassistant
       topology: ha
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       dns:
         private_domain: home.example.com
       home:
@@ -1674,9 +1672,8 @@ cases:
         enabled: true
         shared_roots:
           - homeassistant
-      cluster:
-        storage:
-          driver: mayastor
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       home:

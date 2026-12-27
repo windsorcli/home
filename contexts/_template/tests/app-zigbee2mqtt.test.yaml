@@ -229,9 +229,8 @@ cases:
         enabled: true
         shared_roots:
           - homeassistant
-      cluster:
-        storage:
-          driver: mayastor
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       home:

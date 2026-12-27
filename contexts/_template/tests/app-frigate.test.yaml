@@ -19,9 +19,8 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      cluster:
-        storage:
-          driver: mayastor
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       home:
@@ -164,9 +163,8 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       dns:
         private_domain: home.example.com
       home:
@@ -181,9 +179,8 @@ cases:
       mqtt:
         enabled: true
       topology: ha
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       dns:
         private_domain: home.example.com
       home:
@@ -196,9 +193,8 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      cluster:
-        storage:
-          driver: mayastor
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       home:
@@ -211,9 +207,8 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      cluster:
-        storage:
-          driver: openebs
+      storage:
+        driver: openebs
       dns:
         private_domain: home.example.com
       home:
@@ -418,9 +413,8 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      cluster:
-        storage:
-          driver: mayastor
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       home:
