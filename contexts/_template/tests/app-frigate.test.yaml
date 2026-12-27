@@ -670,6 +670,322 @@ cases:
             substitutions:
               frigate_hwaccel_args: preset-vaapi
 
+  - name: adds no camera, stream, or secret by default
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              frigate_cameras: '{}'
+              frigate_go2rtc_streams: '{}'
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate/secrets
+        - name: home
+          secrets:
+            frigate-secrets: {}
+
+  - name: passes a camera to the Frigate config with its password as a reference
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              ffmpeg:
+                inputs:
+                  - path: rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.10:554/main
+                    roles:
+                      - detect
+          secrets:
+            FRIGATE_FRONT_PASSWORD: fake-password
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              frigate_cameras: '{"front":{"ffmpeg":{"inputs":[{"path":"rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.10:554/main","roles":["detect"]}]}}}'
+
+  - name: creates the Secret from home.frigate.secrets
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          secrets:
+            FRIGATE_FRONT_PASSWORD: fake-password
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate
+              - frigate/secrets
+          secrets:
+            frigate-secrets:
+              namespaces:
+                - frigate
+              data:
+                FRIGATE_FRONT_PASSWORD: ${home.frigate.secrets.FRIGATE_FRONT_PASSWORD}
+
+  - name: passes a go2rtc stream as a string and as a list
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          go2rtc:
+            streams:
+              front: ffmpeg:http://192.0.2.10/flv?user=admin&password={FRIGATE_FRONT_PASSWORD}#video=copy
+              back:
+                - rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.11:554/main
+          secrets:
+            FRIGATE_FRONT_PASSWORD: fake-password
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              frigate_go2rtc_streams: '{"back":["rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.11:554/main"],"front":"ffmpeg:http://192.0.2.10/flv?user=admin\u0026password={FRIGATE_FRONT_PASSWORD}#video=copy"}'
+
+  - name: rejects a go2rtc stream in map format
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          go2rtc:
+            streams:
+              front:
+                url: rtsp://192.0.2.10:554/main
+    expectError: true
+
+  - name: rejects an unknown go2rtc key
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          go2rtc:
+            webrtc: {}
+    expectError: true
+
+  - name: fails composition when home.frigate.secrets has FRIGATE_MQTT_USER
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          secrets:
+            FRIGATE_MQTT_USER: fake
+    expectError: true
+
+  - name: fails composition when home.frigate.secrets has FRIGATE_MQTT_PASSWORD
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          secrets:
+            FRIGATE_MQTT_PASSWORD: fake
+    expectError: true
+
+  - name: rejects a secret name without the FRIGATE_ prefix
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          secrets:
+            FRONT_PASSWORD: fake
+    expectError: true
+
+  - name: rejects a secret value that is not a string
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          secrets:
+            FRIGATE_FRONT_PASSWORD: 1234
+    expectError: true
+
+  - name: fails composition for a camera with a name that secrets does not have
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              ffmpeg:
+                inputs:
+                  - path: rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.10:554/main
+                    roles:
+                      - detect
+          secrets:
+            FRIGATE_BACK_PASSWORD: fake-password
+    expectError: true
+
+  - name: fails composition for a camera reference with no secrets
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              ffmpeg:
+                inputs:
+                  - path: rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.10:554/main
+                    roles:
+                      - detect
+    expectError: true
+
+  - name: fails composition for a stream with a name that secrets does not have
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          go2rtc:
+            streams:
+              front:
+                - rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.10:554/main
+          secrets:
+            FRIGATE_BACK_PASSWORD: fake-password
+    expectError: true
+
+  - name: fails composition for a plain text password in an RTSP URL
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              ffmpeg:
+                inputs:
+                  - path: rtsp://admin:fake-password@192.0.2.10:554/main
+                    roles:
+                      - detect
+    expectError: true
+
+  - name: fails composition for a plain text password in a stream query
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          go2rtc:
+            streams:
+              front: http://192.0.2.10/flv?user=admin&password=fake-password
+    expectError: true
+
+  - name: fails composition for a plain text ONVIF password
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              onvif:
+                host: 192.0.2.10
+                password: fake-password
+    expectError: true
+
+  - name: accepts a camera URL with no login
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              ffmpeg:
+                inputs:
+                  - path: rtsp://192.0.2.10:554/main
+                    roles:
+                      - detect
+
   - name: reads the harness camera in a dev context with the harness
     values:
       platform: docker
@@ -683,9 +999,86 @@ cases:
       home:
         frigate:
           enabled: true
+          secrets:
+            FRIGATE_HARNESS_PASSWORD: fake-password
     expect:
       flux:
         - name: home
           install:
             substitutions:
-              frigate_cameras: '{"test": {"detect": {"fps": 5,"height": 240,"width": 320},"ffmpeg": {"inputs": [{"path": "rtsp://camera.harness.svc:8554/test","roles": ["detect"]}]}}}'
+              frigate_cameras: '{"test":{"detect":{"fps":5,"height":240,"width":320},"ffmpeg":{"inputs":[{"path":"rtsp://viewer:{FRIGATE_HARNESS_PASSWORD}@camera.harness.svc:8554/test","roles":["detect"]}]}}}'
+
+  - name: adds the harness camera to the cameras of the context
+    values:
+      platform: docker
+      dev: true
+      harness:
+        enabled: true
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              ffmpeg:
+                inputs:
+                  - path: rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.10:554/main
+                    roles:
+                      - detect
+          secrets:
+            FRIGATE_FRONT_PASSWORD: fake-password
+            FRIGATE_HARNESS_PASSWORD: fake-password
+    expect:
+      flux:
+        - name: home
+          install:
+            substitutions:
+              frigate_cameras: '{"front":{"ffmpeg":{"inputs":[{"path":"rtsp://admin:{FRIGATE_FRONT_PASSWORD}@192.0.2.10:554/main","roles":["detect"]}]}},"test":{"detect":{"fps":5,"height":240,"width":320},"ffmpeg":{"inputs":[{"path":"rtsp://viewer:{FRIGATE_HARNESS_PASSWORD}@camera.harness.svc:8554/test","roles":["detect"]}]}}}'
+
+  - name: allows the cilium gateway when gateway.driver is cilium
+    values:
+      platform: docker
+      gateway:
+        driver: cilium
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate
+              - frigate/cilium
+
+  - name: omits the cilium policy when gateway.driver is envoy
+    values:
+      platform: docker
+      gateway:
+        driver: envoy
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - frigate/cilium

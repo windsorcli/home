@@ -30,6 +30,13 @@ spec:
           ports:
             - name: rtsp
               containerPort: 8554
+          env:
+            # Index 1 is the user viewer in mediamtx.yml.
+            - name: MTX_AUTHINTERNALUSERS_1_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: camera
+                  key: password
           resources:
             requests:
               cpu: 50m

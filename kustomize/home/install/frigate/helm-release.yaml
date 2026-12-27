@@ -98,6 +98,14 @@ spec:
         port: 1883
         user: "{FRIGATE_MQTT_USER}"
         password: "{FRIGATE_MQTT_PASSWORD}"
+      # The gateway terminates TLS and sends HTTP to port 8971.
+      tls:
+        enabled: false
+      auth:
+        enabled: true
+        cookie_secure: true
       ffmpeg:
         hwaccel_args: ${frigate_hwaccel_args}
+      go2rtc:
+        streams: ${frigate_go2rtc_streams}
       cameras: ${frigate_cameras}

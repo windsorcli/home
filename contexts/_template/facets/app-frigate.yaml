@@ -18,6 +18,18 @@ requires:
     message: home.frigate.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.frigate.gateway to internal, or remove it.
   - when: (home.frigate.hostname ?? '') != '' && !(home.frigate.hostname endsWith ('.' + dns.private_domain))
     message: home.frigate.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove home.frigate.hostname.
+  - when: home.frigate.secrets.FRIGATE_MQTT_USER != nil || home.frigate.secrets.FRIGATE_MQTT_PASSWORD != nil
+    message: home.frigate.secrets has FRIGATE_MQTT_USER or FRIGATE_MQTT_PASSWORD, but Frigate reads its broker login from those names. Use a different name.
+  # Each piece after a split at '{FRIGATE_' starts with the rest of one name.
+  - when: >-
+      any(split(jsonString([home.frigate.cameras ?? {}, home.frigate.go2rtc.streams ?? {}]), '{FRIGATE_')[1:],
+      !(('FRIGATE_' + split(#, '}')[0]) in keys(home.frigate.secrets ?? {})))
+    message: home.frigate.cameras or home.frigate.go2rtc.streams refers to a {FRIGATE_NAME} that home.frigate.secrets does not have. Add the name to home.frigate.secrets, or correct the reference.
+  # The cameras and streams go into a ConfigMap, so a password there must be a reference.
+  - when: >-
+      jsonString([home.frigate.cameras ?? {}, home.frigate.go2rtc.streams ?? {}])
+      matches '://[^/@"]*:[^/@"{][^/@"]*@|password=[^{"]|"password":"[^{"]'
+    message: home.frigate.cameras or home.frigate.go2rtc.streams has a password in plain text. Set the password in home.frigate.secrets, and write {FRIGATE_NAME} in its place.
 
 config:
   - name: frigate_gateway
@@ -28,6 +40,20 @@ config:
       ${'intel' in (devices.gpu.drivers ?? [])
         || any(concat(values(cluster.controlplanes.nodes ?? {}), values(cluster.workers.nodes ?? {}), [cluster.controlplanes ?? {}, cluster.workers ?? {}]),
           'intel' in (get(get(get(#, 'devices') ?? {}, 'gpu') ?? {}, 'drivers') ?? []))}
+  # The harness publishes the test pattern and requires a login.
+  - name: frigate_all_cameras
+    value: >-
+      ${fromPairs(concat(toPairs(home.frigate.cameras ?? {}), toPairs((harness.enabled ?? false) == true
+        ? {"test": {"detect": {"width": 320, "height": 240, "fps": 5},
+          "ffmpeg": {"inputs": [{"path": "rtsp://viewer:{FRIGATE_HARNESS_PASSWORD}@camera.harness.svc:8554/test", "roles": ["detect"]}]}}}
+        : {})))}
+  # Each data value is a reference, which Windsor resolves when it applies the Secret.
+  - name: frigate_secrets
+    value: >-
+      ${len(home.frigate.secrets ?? {}) > 0
+        ? {"frigate-secrets": {"namespaces": ["frigate"],
+          "data": fromPairs(map(keys(home.frigate.secrets), [#, 'home.frigate.secrets.' + #]))}}
+        : nil}
 
 # Flux
 # =============================================================================
@@ -44,6 +70,8 @@ flux:
         - "${home.frigate.storage_class == 'single' ? 'frigate/storage/single' : ''}"
         - "${home.frigate.storage_class == 'replicated' ? 'frigate/storage/replicated' : ''}"
         - "${frigate_intel_gpu ? 'frigate/gpu/intel' : ''}"
+        - "${len(home.frigate.secrets ?? {}) > 0 ? 'frigate/secrets' : ''}"
+        - "${gateway.driver == 'cilium' ? 'frigate/cilium' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
@@ -51,12 +79,9 @@ flux:
         frigate_media_size: ${home.frigate.media_size ?? '50Gi'}
         frigate_node_selector: '${replace(toJSON(home.frigate.node_selector ?? {}), "\n", "")}'
         frigate_hwaccel_args: "${frigate_intel_gpu ? 'preset-vaapi' : '[]'}"
-        # The harness publishes the test pattern. Other contexts add no camera.
-        frigate_cameras: >-
-          ${replace(replace(toJSON((harness.enabled ?? false) == true
-            ? {"test": {"detect": {"width": 320, "height": 240, "fps": 5},
-              "ffmpeg": {"inputs": [{"path": "rtsp://camera.harness.svc:8554/test", "roles": ["detect"]}]}}}
-            : {}), "\n", ""), "  ", "")}
+        frigate_cameras: ${jsonString(frigate_all_cameras)}
+        frigate_go2rtc_streams: ${jsonString(home.frigate.go2rtc.streams ?? {})}
+    secrets: ${frigate_secrets}
     resources:
       - components:
           - frigate/gateway
