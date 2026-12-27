@@ -16,6 +16,8 @@ After you change a password, run `windsor apply`. Windsor updates the Secret and
 
 ## Add a Reolink camera
 
+Use a camera that has a power cable. A [battery camera](https://support.reolink.com/articles/360004441753-Can-Reolink-Battery-Powered-Cameras-Work-with-3rd-Party-Software/), such as the Argus series, has no RTSP, HTTP, or ONVIF stream when it operates alone. Some battery cameras get these protocols through a Reolink Home Hub, but a continuous stream drains the battery.
+
 The [Frigate documentation](https://docs.frigate.video/configuration/camera_specific#reolink-cameras) selects the stream type by resolution and generation:
 
 | Camera | Stream type |
