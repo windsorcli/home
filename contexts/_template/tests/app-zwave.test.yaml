@@ -172,9 +172,8 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       home:
         zwave:
           enabled: true
@@ -197,9 +196,8 @@ cases:
       mqtt:
         enabled: true
       topology: ha
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       home:
         zwave:
           enabled: true
@@ -217,6 +215,29 @@ cases:
               - zwave/storage/single
 
   - name: uses the replicated storage class on mayastor
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      storage:
+        driver: mayastor
+      home:
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/replicated
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/single
+
+  - name: uses the replicated storage class with the deprecated cluster.storage.driver key
     values:
       platform: docker
       mqtt:
