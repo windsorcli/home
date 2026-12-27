@@ -41,7 +41,7 @@ flux:
     install:
       components:
         - home-assistant
-        - "${(topology ?? 'single-node') == 'ha' && ((cluster.storage.driver ?? 'openebs') == 'mayastor' || (cluster.storage.driver ?? 'openebs') == 'longhorn') ? 'home-assistant/storage/replicated' : ''}"
+        - "${(topology ?? 'single-node') == 'ha' && (storage_effective.driver == 'mayastor' || storage_effective.driver == 'longhorn') ? 'home-assistant/storage/replicated' : ''}"
         - "${len(home.homeassistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
         - home-assistant/config
         - "${home.homeassistant.config.secrets != nil ? 'home-assistant/secrets' : ''}"

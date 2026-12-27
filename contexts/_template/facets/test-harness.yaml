@@ -54,7 +54,9 @@ flux:
 
   # Egress from each bridge to the simulators. The radio bridges have no simulator and run no pod.
   # The Home Assistant component removes the user claim of the runner, which needs onboarding.
+  # The ordinal places the harness patches after the app components that they change.
   - name: home
+    ordinal: 500
     path: home
     dependsOn:
       - mqtt-install

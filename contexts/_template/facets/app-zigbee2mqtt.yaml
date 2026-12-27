@@ -14,7 +14,7 @@ requires:
   - paths:
       - dns.private_domain
     message: Zigbee2MQTT publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
-  - when: (home.zigbee2mqtt.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+  - when: (home.zigbee2mqtt.storage_class ?? 'single') == 'replicated' && !(storage_effective.driver == 'mayastor' || (storage_effective.driver == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: home.zigbee2mqtt.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.zigbee2mqtt.storage_class.
   - when: (home.zigbee2mqtt.gateway ?? 'internal') == 'external' || (home.zigbee2mqtt.gateway ?? 'internal') == 'both'
     message: home.zigbee2mqtt.gateway is external or both, but home v0.1.0 has no external gateway. Set home.zigbee2mqtt.gateway to internal, or remove it.

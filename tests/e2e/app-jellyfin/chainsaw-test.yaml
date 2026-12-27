@@ -82,3 +82,24 @@ spec:
             check:
               ($error == null): true
               ($stdout): Healthy
+    - name: server-reports-the-pinned-version
+      try:
+        - script:
+            timeout: 1m
+            content: kubectl get --raw /api/v1/namespaces/jellyfin/services/jellyfin:http/proxy/System/Info/Public
+            outputs:
+              - name: info
+                value: (json_parse($stdout))
+        # The server reports 12.4.0 for the tag 12.4.
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: jellyfin
+                namespace: jellyfin
+              spec:
+                template:
+                  spec:
+                    (containers[?name == 'jellyfin']):
+                      - (starts_with($info.Version, split(split(image, '@')[0], ':')[1])): true
