@@ -1,6 +1,6 @@
 # Frigate cameras and sign-in
 
-Frigate reads the cameras in `home.frigate.cameras` and the streams in `home.frigate.go2rtc.streams`. The two maps have the format of the [`cameras`](https://docs.frigate.video/configuration/cameras) and [`go2rtc.streams`](https://docs.frigate.video/guides/configuring_go2rtc) sections of the Frigate config file. You cannot save a change to the config in the Frigate web UI, because Windsor writes the file from `values.yaml`.
+Frigate reads the cameras in `home.frigate.cameras` and the streams in `home.frigate.go2rtc.streams`. The two maps have the format of the [`cameras`](https://docs.frigate.video/configuration/cameras) and [`go2rtc.streams`](https://docs.frigate.video/guides/configuring_go2rtc) sections of the Frigate config file. Make each config change in `values.yaml`. The config file in the pod is read-only, so a change in the Frigate web UI is not saved, although Frigate can report success.
 
 ## Camera passwords
 
