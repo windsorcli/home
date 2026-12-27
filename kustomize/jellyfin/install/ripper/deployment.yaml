@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: seed-config
-          # renovate: datasource=docker depName=docker.io/automaticrippingmachine/automatic-ripping-machine
+          # artifact: type=image name=docker.io/automaticrippingmachine/automatic-ripping-machine
           image: docker.io/automaticrippingmachine/automatic-ripping-machine:2.24.4@sha256:4c8fc93f05e29fede199bb14c96eb27c549bd4520af439fe4b07c6a55a5abe1f
           command:
             - /bin/sh
@@ -72,7 +72,7 @@ spec:
               subPath: config
       containers:
         - name: ripper
-          # renovate: datasource=docker depName=docker.io/automaticrippingmachine/automatic-ripping-machine
+          # artifact: type=image name=docker.io/automaticrippingmachine/automatic-ripping-machine
           image: docker.io/automaticrippingmachine/automatic-ripping-machine:2.24.4@sha256:4c8fc93f05e29fede199bb14c96eb27c549bd4520af439fe4b07c6a55a5abe1f
           ports:
             - name: http

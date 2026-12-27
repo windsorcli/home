@@ -21,6 +21,22 @@ Jellyfin has two more keys for its `jellyfin-media` volume. `jellyfin.media_size
 
 Flux does not delete the Home Assistant and Zigbee2MQTT claims when you turn those two apps off. The Jellyfin, ripper, Immich and Frigate claims have no such protection. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes) for how to delete them.
 
+## Update Jellyfin from 10.x to 12
+
+Jellyfin 12 changes the database, so the only way back to 10.x is a restore of `jellyfin-config`. Before the update, check these items:
+
+1. Stop all playback and library scans, and back up the volume:
+
+   ```bash
+   kubectl exec -n jellyfin deploy/jellyfin -- tar -C /config -czf - . > jellyfin-config.tar.gz
+   ```
+
+2. Remove the plugins that you installed from a repository.
+3. Rename any users whose names differ only in case.
+4. Make sure that the config and cache volumes each have 2 GiB free. Jellyfin does not start with less.
+
+The first start migrates the database, and the pod is not ready until the migration ends. After that, run a full library scan from **Dashboard** > **Libraries** > **Scan All Libraries**. Jellyfin 12 also turns off legacy authorization and removes the `/emby` and `/mediabrowser` routes, so an old client app can stop working.
+
 tuya2mqtt has no volume. Its device list is in `home.tuya2mqtt.devices` in `values.yaml`.
 
 lutron2mqtt has no volume. Its hub address and fingerprint are in `home.lutron2mqtt` in `values.yaml`, and the pairing files are in the `lutron2mqtt-pairing` Secret.
