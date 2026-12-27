@@ -21,6 +21,60 @@ Jellyfin has two more keys for its `jellyfin-media` volume. `jellyfin.media_size
 
 Flux does not delete the Home Assistant and Zigbee2MQTT claims when you turn those two apps off. The Jellyfin, ripper, Immich and Frigate claims have no such protection. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes) for how to delete them.
 
+## Update Jellyfin from 10.x to 12
+
+Jellyfin 12 changes the database, so the only way back to 10.x is a restore of `jellyfin-config`. Before the update, do these steps:
+
+1. Remove the plugins that you installed from a repository.
+2. Rename any users whose names differ only in case.
+3. Make sure that the config and cache volumes each have 2 GiB free. Jellyfin does not start with less.
+4. Stop Jellyfin, because a copy of a running database can be corrupt. Suspend Flux first, or it starts Jellyfin again. `kubectl get kustomization -n windsor-system` shows the name of the Jellyfin Kustomization.
+
+   ```bash
+   flux suspend kustomization jellyfin-install -n windsor-system
+   kubectl scale -n jellyfin deploy/jellyfin --replicas=0
+   kubectl wait -n jellyfin --for=delete pod -l app=jellyfin --timeout=5m
+   ```
+
+5. Copy the volume through a temporary pod:
+
+   ```bash
+   kubectl apply -f - <<'EOF'
+   apiVersion: v1
+   kind: Pod
+   metadata:
+     name: jellyfin-backup
+     namespace: jellyfin
+   spec:
+     securityContext:
+       runAsUser: 1000
+       runAsGroup: 1000
+     containers:
+       - name: backup
+         image: docker.io/jellyfin/jellyfin:10.10.7@sha256:7ae36aab93ef9b6aaff02b37f8bb23df84bb2d7a3f6054ec8fc466072a648ce2
+         command: ["sleep", "3600"]
+         volumeMounts:
+           - name: config
+             mountPath: /config
+             readOnly: true
+     volumes:
+       - name: config
+         persistentVolumeClaim:
+           claimName: jellyfin-config
+   EOF
+   kubectl wait -n jellyfin --for=condition=Ready pod/jellyfin-backup --timeout=5m
+   kubectl exec -n jellyfin jellyfin-backup -- tar -C /config -czf - . > jellyfin-config.tar.gz
+   kubectl delete pod -n jellyfin jellyfin-backup
+   ```
+
+6. Resume Flux, which starts Jellyfin again, and then update:
+
+   ```bash
+   flux resume kustomization jellyfin-install -n windsor-system
+   ```
+
+The first start migrates the database, and the pod is not ready until the migration ends. After that, run a full library scan from **Dashboard** > **Libraries** > **Scan All Libraries**. Jellyfin 12 also turns off legacy authorization and removes the `/emby` and `/mediabrowser` routes, so an old client app can stop working.
+
 tuya2mqtt has no volume. Its device list is in `home.tuya2mqtt.devices` in `values.yaml`.
 
 lutron2mqtt has no volume. Its hub address and fingerprint are in `home.lutron2mqtt` in `values.yaml`, and the pairing files are in the `lutron2mqtt-pairing` Secret.
