@@ -61,9 +61,9 @@ cases:
 
   - name: adds the replicated storage class to each volume and the database
     values:
-      cluster:
-        storage:
-          driver: mayastor
+      platform: docker
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       immich:
@@ -86,9 +86,9 @@ cases:
 
   - name: accepts an immich.storage_class override
     values:
-      cluster:
-        storage:
-          driver: mayastor
+      platform: docker
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       immich:
@@ -285,6 +285,7 @@ cases:
 
   - name: fails composition for immich.storage_class replicated on the default driver
     values:
+      platform: docker
       dns:
         private_domain: home.example.com
       immich:
@@ -294,9 +295,9 @@ cases:
 
   - name: fails composition for immich.storage_class replicated on longhorn without ha
     values:
-      cluster:
-        storage:
-          driver: longhorn
+      platform: docker
+      storage:
+        driver: longhorn
       dns:
         private_domain: home.example.com
       immich:
@@ -306,10 +307,10 @@ cases:
 
   - name: accepts immich.storage_class replicated on longhorn with ha
     values:
+      platform: docker
       topology: ha
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       dns:
         private_domain: home.example.com
       immich:
@@ -318,9 +319,9 @@ cases:
 
   - name: accepts immich.storage_class replicated on mayastor
     values:
-      cluster:
-        storage:
-          driver: mayastor
+      platform: docker
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       immich:
@@ -329,9 +330,9 @@ cases:
 
   - name: fails composition for immich.storage_class replicated on openebs
     values:
-      cluster:
-        storage:
-          driver: openebs
+      platform: docker
+      storage:
+        driver: openebs
       dns:
         private_domain: home.example.com
       immich:
