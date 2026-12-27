@@ -28,7 +28,7 @@ requires:
   # The cameras and streams go into a ConfigMap, so a password there must be a reference.
   - when: >-
       jsonString([home.frigate.cameras ?? {}, home.frigate.go2rtc.streams ?? {}])
-      matches '://[^/@"]*:[^/@"{][^/@"]*@|password=[^{"]|"password":"[^{"]'
+      matches '://[^/@"]*:[^"{][^"]*@|password=[^{"]|"password":("[^{"]|[-0-9tf])'
     message: home.frigate.cameras or home.frigate.go2rtc.streams has a password in plain text. Set the password in home.frigate.secrets, and write {FRIGATE_NAME} in its place.
 
 config:

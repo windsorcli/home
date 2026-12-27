@@ -968,6 +968,42 @@ cases:
                 password: fake-password
     expectError: true
 
+  - name: fails composition for a plain text password with a slash in a URL
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              ffmpeg:
+                inputs:
+                  - path: rtsp://admin:fake/password@192.0.2.10/main
+                    roles:
+                      - detect
+    expectError: true
+
+  - name: fails composition for a numeric ONVIF password
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      home:
+        frigate:
+          enabled: true
+          cameras:
+            front:
+              onvif:
+                host: 192.0.2.10
+                password: 1234
+    expectError: true
+
   - name: accepts a camera URL with no login
     values:
       platform: docker

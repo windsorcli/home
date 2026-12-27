@@ -104,6 +104,6 @@ A later pod does not write the password again. If the log is gone, or you forget
 
 Frigate keeps its users in the database on the `frigate-config` volume, so the password stays when the pod restarts. If you lose the volume, Frigate makes a new `admin` password.
 
-A NetworkPolicy lets only the gateway connect to Frigate, and only on port 8971, which needs the login. Another pod in the cluster cannot reach port 5000 or the go2rtc ports. Anyone who can forward a port with `kubectl` has admin access to Frigate.
+A NetworkPolicy lets only the gateway connect to Frigate, and only on port 8971, which needs the login. On a cluster whose CNI enforces NetworkPolicy, such as Cilium, another pod cannot reach port 5000 or the go2rtc ports. Flannel does not enforce NetworkPolicy. On Docker Desktop, or with `cluster.cni.driver: flannel`, each pod in the cluster can reach port 5000 and has admin access to Frigate. Anyone who can forward a port with `kubectl` has admin access to Frigate.
 
 Home Assistant reads Frigate through the MQTT topics below `frigate/`, which need no Frigate login.
