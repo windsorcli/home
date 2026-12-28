@@ -17,6 +17,17 @@ DEPLOYMENT = Path(__file__).resolve().parents[1] / "deployment.yaml"
 SCRIPT = subprocess.check_output(["yq", QUERY, str(DEPLOYMENT)], text=True)
 
 
+def mounts(container):
+    """Return the mountPath, volume, and subPath of each PVC mount of a container."""
+    query = (
+        f".spec.template.spec | (.initContainers[], .containers[]) | select(.name == \"{container}\")"
+        " | .volumeMounts[] | select(.name == \"data\" or .name == \"library\")"
+        ' | .mountPath + " " + .name + " " + (.subPath // "")'
+    )
+    lines = subprocess.check_output(["yq", query, str(DEPLOYMENT)], text=True)
+    return {line.split()[0]: line.split()[1:] for line in lines.splitlines()}
+
+
 class SeedConfig(unittest.TestCase):
     def run_script(self, values):
         with tempfile.TemporaryDirectory() as tmp:
@@ -51,6 +62,13 @@ class SeedConfig(unittest.TestCase):
     def test_empty_keys(self):
         self.check(dict.fromkeys(KEYS, ""))
         self.check({**dict.fromkeys(KEYS, ""), "OMDB_API_KEY": "omdb-value"})
+
+    def test_owns_each_volume_that_arm_writes(self):
+        self.assertEqual(mounts("seed-config"), mounts("ripper"))
+        chown = next(line for line in SCRIPT.splitlines() if line.startswith("chown "))
+        owner, *paths = chown.split()[1:]
+        self.assertEqual(owner, "1000:1000")
+        self.assertLessEqual({*mounts("ripper"), "/home/arm/media"}, set(paths))
 
 
 if __name__ == "__main__":

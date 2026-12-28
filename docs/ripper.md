@@ -26,7 +26,7 @@ Blu-ray rips through MakeMKV may need the `SYS_RAWIO` capability, and some drive
 
 **Scratch space.** Raw and transcoded files go to two `emptyDir` volumes on the node disk, each limited to 50Gi. They never fill the library volume. Kubernetes evicts the pod when a scratch volume passes its limit.
 
-**Settings.** The volume `ripper-data` holds the ripper home directory, database, logs, and `arm.yaml`. An init container copies the default `arm.yaml` to the volume when the file is absent, and then writes each API key that you set.
+**Settings.** The volume `ripper-data` holds the ripper home directory, database, logs, and `arm.yaml`. An init container copies the default `arm.yaml` to the volume when the file is absent, and then writes each API key that you set. The same container gives UID and GID 1000 the ripper directories and the top directory of `jellyfin-media`, because ARM does not start without that ownership. It does not change the owner of files below them.
 
 **Web UI.** The route is `ripper.<dns.private_domain>` on the internal gateway, with the certificate of that gateway. The ripper default login is `admin` with the password `password`. Change it at first sign-in.
 
