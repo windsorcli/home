@@ -47,6 +47,7 @@ flux:
         - "${(devices.enabled ?? false) == true ? 'zwave/device' : ''}"
         - "${(home.automations.enabled ?? false) == true ? 'zwave/automations' : ''}"
         - "${(home.homeassistant.enabled ?? false) == true ? 'zwave/home-assistant' : ''}"
+        - "${(home.panel.enabled ?? false) == true ? 'zwave/panel' : ''}"
         - "${(storage_effective.driver == 'mayastor' || (storage_effective.driver == 'longhorn' && (topology ?? 'single-node') == 'ha')) ? 'zwave/storage/replicated' : 'zwave/storage/single'}"
       timeout: 10m
       interval: 5m

@@ -77,7 +77,9 @@ class App:
         registry = self.state.registry
         public = registry.public()
         for device in public["devices"]:
-            device["supports"] = self.state.supports(registry.devices[device["id"]])
+            found = registry.devices[device["id"]]
+            device["dimmable"] = self.state.dimmable(found)
+            device["supports"] = self.state.supports(found)
         return {
             **public,
             "air": self.state.air_specs(),

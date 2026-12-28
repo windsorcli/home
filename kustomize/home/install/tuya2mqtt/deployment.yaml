@@ -26,7 +26,7 @@ spec:
       containers:
         - name: tuya2mqtt
           # artifact: type=image name=ghcr.io/windsorcli/tuya2mqtt
-          image: ghcr.io/windsorcli/tuya2mqtt:0.3.0@sha256:64110dc29154db5fbc632f838bb2f295e89bfe47244b00f3266e12f85f281d99
+          image: ghcr.io/windsorcli/tuya2mqtt:0.4.0@sha256:b55aa5508662c59b53ec28af44674bb405cf93dc7e8bfdfc748ed34638e9413a
           args:
             - --config
             - /run/config/tuya2mqtt.yaml

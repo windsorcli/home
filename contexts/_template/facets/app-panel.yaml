@@ -9,8 +9,8 @@ when: home.panel.enabled == true
 requires:
   - when: mqtt.enabled != true
     message: home.panel.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set home.panel.enabled to false.
-  - when: "(home.tuya2mqtt.enabled ?? false) != true && (home.zigbee2mqtt.enabled ?? false) != true"
-    message: home.panel.enabled is true, but neither tuya2mqtt nor zigbee2mqtt is enabled. The panel has no device to show. Enable one of them, or set home.panel.enabled to false.
+  - when: "(home.tuya2mqtt.enabled ?? false) != true && (home.zigbee2mqtt.enabled ?? false) != true && (home.zwave.enabled ?? false) != true"
+    message: home.panel.enabled is true, but none of tuya2mqtt, zigbee2mqtt and zwave is enabled. The panel has no device to show. Enable one of them, or set home.panel.enabled to false.
   - when: "(home.panel.weather.enabled ?? false) == true && (home.panel.weather.location.latitude ?? home.automations.location.latitude ?? '') == ''"
     message: home.panel.weather.enabled is true, but there is no location. Set home.panel.weather.location, or home.automations.location.
   - when: "((home.panel.weather.location.latitude ?? home.automations.location.latitude ?? '') == '') != ((home.panel.weather.location.longitude ?? home.automations.location.longitude ?? '') == '')"
@@ -38,6 +38,7 @@ flux:
     install:
       components:
         - panel
+        - "${(home.zwave.enabled ?? false) == true ? 'panel/zwave' : ''}"
         - "${(home.panel.weather.enabled ?? false) == true ? 'panel/weather' : ''}"
         - "${len(home.panel.actions ?? []) > 0 ? 'panel/actions' : ''}"
         - "${len(home.panel.actions ?? []) > 0 && (home.automations.enabled ?? false) == true ? 'panel/automations' : ''}"

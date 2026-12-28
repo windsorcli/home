@@ -230,3 +230,23 @@ def test_exposes_of_a_switch_profile() -> None:
             ],
         }
     ]
+
+
+def test_a_light_with_color_has_hs_topics_and_an_exposed_color() -> None:
+    reported = {20: True, 21: "white", 22: 500, 23: 0, 24: "000003e803e8"}
+    profile = profiles.select_profile(
+        profiles.load_catalog(), device_id=DEVICE.device_id, category="dj", reported=reported
+    )
+    msgs = discovery.device_messages(SETTINGS, DEVICE, profile)
+    payload = json.loads(next(m for m in msgs if "/light/" in m.topic).payload)
+    assert payload["hs_command_topic"] == "tuya2mqtt/bf1234/light_color/set"
+    assert payload["hs_state_topic"] == "tuya2mqtt/bf1234/light_color/state"
+    # Home Assistant holds hue and saturation as floats, and the bridge takes integers.
+    assert payload["hs_command_template"] == "{{ hue | round | int }},{{ sat | round | int }}"
+    assert payload["color_mode_state_topic"] == "tuya2mqtt/bf1234/light_mode/state"
+    assert discovery.exposes(profile)[0]["features"][-1] == {
+        "type": "composite",
+        "name": "color_hs",
+        "property": "light_color",
+        "access": 7,
+    }
