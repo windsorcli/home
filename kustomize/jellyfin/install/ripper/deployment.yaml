@@ -37,6 +37,8 @@ spec:
             - |
               # No set -u: an optional key can be unset, and Flux would replace a braced default.
               set -e
+              # ARM exits unless 1000:1000 owns these. Not recursive, so the media library keeps its owners.
+              chown 1000:1000 /home/arm /home/arm/media /home/arm/media/completed /home/arm/logs /home/arm/music /etc/arm/config
               cfg=/etc/arm/config/arm.yaml
               [ -f "$cfg" ] || cp /opt/arm/setup/arm.yaml "$cfg"
               set_key() {
@@ -71,8 +73,19 @@ spec:
             allowPrivilegeEscalation: false
           volumeMounts:
             - name: data
+              mountPath: /home/arm
+              subPath: home
+            - name: data
+              mountPath: /home/arm/logs
+              subPath: logs
+            - name: data
+              mountPath: /home/arm/music
+              subPath: music
+            - name: data
               mountPath: /etc/arm/config
               subPath: config
+            - name: library
+              mountPath: /home/arm/media/completed
       containers:
         - name: ripper
           # artifact: type=image name=docker.io/automaticrippingmachine/automatic-ripping-machine
