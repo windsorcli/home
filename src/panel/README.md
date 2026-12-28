@@ -164,7 +164,7 @@ Each device in `/api/info` has a `supports` list and a `dimmable` flag:
 | --- | --- | --- | --- |
 | Tuya light | Always | tuya2mqtt has published `light_color_temp` | tuya2mqtt has published `light_color` |
 | Zigbee light | The definition exposes `brightness` | It exposes `color_temp` | It exposes `color_hs` or `color_xy` |
-| Z-Wave light | The node has a Multilevel Switch value | The node has the Color Switch channels warm white and cold white | Never |
+| Z-Wave light | The node has a Multilevel Switch value | The node has the Color Switch channels warm white and cold white | The node has the Color Switch channels red, green, and blue |
 
 The panel reads the definition of a Zigbee device from
 `zigbee2mqtt/bridge/devices`. A plug or a strip has neither feature.

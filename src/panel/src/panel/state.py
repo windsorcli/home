@@ -11,10 +11,13 @@ from typing import Any
 from panel.registry import Device, Registry
 from panel.trace import Trace
 from panel.zwave import (
+    CHANNEL_MAX,
+    COLOR,
     DIMMER,
     DIMMER_MAX,
     GATEWAY,
-    WHITE,
+    RGB,
+    WHITES,
     Node,
     parse_nodes,
 )
@@ -279,7 +282,23 @@ class State:
         temp = self._temp(device)
         if temp is not None:
             state["temp"] = temp
+        if "color" in self.supports(device):
+            state["color"] = self._zwave_color(node)
         return state
+
+    def _zwave_channels(self, node: Node, keys: tuple[str, ...]) -> list[float] | None:
+        values = [self._zwave_number(node, f"{COLOR}/currentColor/{k}") for k in keys]
+        return None if None in values else values
+
+    def _zwave_color(self, node: Node) -> dict[str, int] | None:
+        """The color of a bulb that shows one. None while a white channel is on."""
+        if node.white and any(self._zwave_channels(node, WHITES) or ()):
+            return None
+        rgb = self._zwave_channels(node, RGB)
+        if rgb is None or max(rgb) <= 0:
+            return None
+        hue, saturation, _ = colorsys.rgb_to_hsv(*(v / CHANNEL_MAX for v in rgb))
+        return _hs(hue * 360, saturation * 100)
 
     def _zigbee_device(self, device: Device) -> dict[str, Any]:
         doc = self._zigbee.get(self.zigbee_name(device)) or {}
@@ -329,10 +348,10 @@ class State:
             node = self.zwave_node(device)
             if node is None or not node.white:
                 return None
-            warm = self._zwave_number(node, f"{WHITE}/currentColor/0")
-            cold = self._zwave_number(node, f"{WHITE}/currentColor/1")
-            if warm is None or cold is None or warm + cold <= 0:
+            whites = self._zwave_channels(node, WHITES)
+            if whites is None or sum(whites) <= 0:
                 return None
+            warm, cold = whites
             return _clamp(cold * MAX_TEMP / (warm + cold), 0, MAX_TEMP)
         if device.bridge == "zigbee2mqtt":
             span = self.mireds(device)
@@ -356,7 +375,7 @@ class State:
             if device.bridge == "zwave":
                 node = self.zwave_node(device)
                 temp = device.kind == "light" and node is not None and node.white
-                color = False
+                color = device.kind == "light" and node is not None and node.color
             elif device.bridge == "zigbee2mqtt":
                 features = self._features(device)
                 temp = self.mireds(device) is not None

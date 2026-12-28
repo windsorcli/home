@@ -4,6 +4,7 @@ A command names a room or a device of the registry. Anything else is an error, s
 cannot write to a topic that the registry does not list.
 """
 
+import colorsys
 import json
 from collections.abc import Sequence
 from typing import Any
@@ -19,7 +20,15 @@ from panel.state import (
     ZIGBEE_MAX_LEVEL,
     State,
 )
-from panel.zwave import DIMMER, DIMMER_LAST_LEVEL, DIMMER_MAX, WHITE, WHITE_MAX
+from panel.zwave import (
+    CHANNEL_MAX,
+    COLOR,
+    DIMMER,
+    DIMMER_LAST_LEVEL,
+    DIMMER_MAX,
+    RGB,
+    WHITES,
+)
 
 
 class CommandError(ValueError):
@@ -63,6 +72,16 @@ def _zigbee_set(state: State, device: Device, payload: dict[str, Any]) -> list[M
 def _zwave_set(state: State, device: Device, path: str, value: int | bool) -> list[Message]:
     node = state.zwave_node(device)
     return [] if node is None else [(node.topic(f"{path}/set"), json.dumps(value))]
+
+
+def _zwave_channels(
+    state: State, device: Device, keys: Sequence[str], values: Sequence[int]
+) -> list[Message]:
+    return [
+        message
+        for key, value in zip(keys, values, strict=True)
+        for message in _zwave_set(state, device, f"{COLOR}/targetColor/{key}", value)
+    ]
 
 
 def _zwave_switch(state: State, device: Device, on: bool) -> list[Message]:
@@ -117,11 +136,11 @@ def _temp(state: State, device: Device, value: int) -> list[Message]:
         mired = round(high - value * (high - low) / MAX_TEMP)
         return _zigbee_set(state, device, {"color_temp": mired})
     if device.bridge == "zwave":
-        cold = round(WHITE_MAX * value / MAX_TEMP)
-        return [
-            *_zwave_set(state, device, f"{WHITE}/targetColor/0", WHITE_MAX - cold),
-            *_zwave_set(state, device, f"{WHITE}/targetColor/1", cold),
-        ]
+        cold = round(CHANNEL_MAX * value / MAX_TEMP)
+        messages = _zwave_channels(state, device, WHITES, (CHANNEL_MAX - cold, cold))
+        if state.zwave_node(device).color:
+            messages += _zwave_channels(state, device, RGB, (0, 0, 0))
+        return messages
     return [(f"tuya2mqtt/{state.tuya_id(device)}/{TEMP_KEY}/set", str(value))]
 
 
@@ -130,6 +149,12 @@ def _color(state: State, device: Device, hue: int, saturation: int) -> list[Mess
         return []
     if device.bridge == "zigbee2mqtt":
         return _zigbee_set(state, device, {"color": {"hue": hue, "saturation": saturation}})
+    if device.bridge == "zwave":
+        rgb = colorsys.hsv_to_rgb(hue / 360, saturation / 100, 1)
+        messages = _zwave_channels(state, device, RGB, [round(v * CHANNEL_MAX) for v in rgb])
+        if state.zwave_node(device).white:
+            messages += _zwave_channels(state, device, WHITES, (0, 0))
+        return messages
     topic = f"tuya2mqtt/{state.tuya_id(device)}/{COLOR_KEY}/set"
     return [(topic, f"{hue},{saturation}")]
 

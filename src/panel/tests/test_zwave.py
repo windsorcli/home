@@ -18,10 +18,12 @@ def value(command_class, prop, key=None):
     return {"commandClass": command_class, "endpoint": 0, "property": prop, "propertyKey": key}
 
 
-def node(node_id=7, loc="home", white=True):
+def node(node_id=7, loc="home", white=True, color=False):
     values = [value(38, "targetValue")]
     if white:
         values += [value(51, "targetColor", 0), value(51, "targetColor", 1)]
+    if color:
+        values += [value(51, "targetColor", k) for k in (2, 3, 4)]
     return {"id": node_id, "name": "Paper Lantern", "loc": loc, "values": values}
 
 
@@ -90,3 +92,38 @@ def test_commands(state, request_, messages):
 def test_a_node_outside_the_home_location_takes_no_command():
     with pytest.raises(commands.CommandError):
         commands.plan(with_node(loc="secure"), {"type": "device", "device": LANTERN, "on": True})
+
+
+def channels(state, *values):
+    for key, level in enumerate(values):
+        feed(state, f"zwave/home/7/51/0/currentColor/{key}", str(level))
+
+
+def sets(*values, first=0):
+    return [
+        (f"zwave/home/7/51/0/targetColor/{key}/set", str(level))
+        for key, level in enumerate(values, first)
+    ]
+
+
+def test_a_node_with_red_green_and_blue_takes_a_color():
+    made = with_node(color=True)
+    assert made.supports(made.registry.devices[LANTERN]) == ["temp", "color"]
+    command = {"type": "device", "device": LANTERN, "color": {"h": 120, "s": 100}}
+    assert commands.plan(made, command) == [*sets(0, 255, 0, first=2), *sets(0, 0)]
+
+
+def test_warmth_turns_the_color_channels_off():
+    made = with_node(color=True)
+    command = {"type": "device", "device": LANTERN, "temp": 0}
+    assert commands.plan(made, command) == [*sets(255, 0), *sets(0, 0, 0, first=2)]
+
+
+def test_a_color_node_reports_its_color_until_a_white_is_on():
+    made = with_node(color=True)
+    channels(made, 0, 0, 0, 0, 255)
+    assert shown(made)["color"] == {"h": 240, "s": 100}
+    assert "temp" not in shown(made)
+    channels(made, 255, 0, 0, 0, 0)
+    assert shown(made)["color"] is None
+    assert shown(made)["temp"] == 0

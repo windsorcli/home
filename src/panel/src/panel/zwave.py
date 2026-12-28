@@ -15,16 +15,19 @@ ZONE = "home"
 # Command class 38 is a dimmer, 37 a switch, and 51 a color switch.
 DIMMER = "38/0"
 BINARY = "37/0"
-WHITE = "51/0"
+COLOR = "51/0"
 DIMMER_MAX = 99
 DIMMER_LAST_LEVEL = 255
-WHITE_MAX = 255
+# The color switch keys of the warm and cold white, and of red, green, and blue.
+WHITES = ("0", "1")
+RGB = ("2", "3", "4")
+CHANNEL_MAX = 255
 
 SUBSCRIBE = (
     GATEWAY,
     f"zwave/{ZONE}/+/{DIMMER}/currentValue",
     f"zwave/{ZONE}/+/{BINARY}/currentValue",
-    f"zwave/{ZONE}/+/{WHITE}/currentColor/+",
+    f"zwave/{ZONE}/+/{COLOR}/currentColor/+",
 )
 
 
@@ -35,6 +38,7 @@ class Node:
     id: str
     switch: str | None
     white: bool
+    color: bool
 
     def topic(self, path: str) -> str:
         return f"zwave/{ZONE}/{self.id}/{path}"
@@ -72,6 +76,8 @@ def parse_nodes(text: str) -> dict[str, Node] | None:
             continue
         values = _values(item)
         switch = next((c for c in (DIMMER, BINARY) if (c, "targetValue", "") in values), None)
-        white = all((WHITE, "targetColor", k) in values for k in ("0", "1"))
-        nodes[str(item["name"])] = Node(str(item["id"]), switch, white)
+        white, color = (
+            all((COLOR, "targetColor", k) in values for k in keys) for keys in (WHITES, RGB)
+        )
+        nodes[str(item["name"])] = Node(str(item["id"]), switch, white, color)
     return nodes
