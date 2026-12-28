@@ -25,6 +25,7 @@ FORBIDDEN_TOPICS = (
 HOME_TOPIC = "zigbee2mqtt/home/bulb/set"
 GATE = "secure-gate borrower secure-gate"
 SECURE_ZONE = "zigbee2mqtt/secure/"
+GATE_FILTERS = ["zigbee2mqtt/secure/+/get", "zigbee2mqtt/secure/+/set"]
 
 
 def _matches(topic_filter: str, topic: str) -> bool:
@@ -48,7 +49,9 @@ def _publish_filters() -> list[tuple[str, str]]:
     for component in sorted(ZIGBEE.glob("*/kustomization.yaml")):
         for patch in yaml.safe_load(component.read_text()).get("patches", []):
             ops = yaml.safe_load(patch.get("patch", "")) if isinstance(patch, dict) else None
-            # A strategic merge patch is a mapping and adds no borrower.
+            # A strategic merge patch replaces the borrowers list, so it must not set exports.
+            if isinstance(ops, dict):
+                assert "exports" not in ops.get("spec", {}), f"{component.parent.name} sets exports"
             for op in ops if isinstance(ops, list) else []:
                 value = op.get("value")
                 if isinstance(value, dict) and "namespace" in value:
@@ -60,6 +63,10 @@ def _publish_filters() -> list[tuple[str, str]]:
 def test_the_exports_and_each_borrower_entry_publish_filters() -> None:
     sources = {source.split(" ")[0] for source, _ in _publish_filters()}
     assert {"exports", "automations", "panel"} <= sources
+
+
+def test_the_secure_gate_publishes_only_to_secure_device_commands() -> None:
+    assert sorted(f for source, f in _publish_filters() if source == GATE) == GATE_FILTERS
 
 
 @pytest.mark.parametrize("topic", FORBIDDEN_TOPICS)
