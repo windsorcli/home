@@ -19,6 +19,7 @@ from panel.state import (
     ZIGBEE_MAX_LEVEL,
     State,
 )
+from panel.zwave import DIMMER, DIMMER_LAST_LEVEL, DIMMER_MAX, WHITE, WHITE_MAX
 
 
 class CommandError(ValueError):
@@ -59,6 +60,21 @@ def _zigbee_set(state: State, device: Device, payload: dict[str, Any]) -> list[M
     return [(f"zigbee2mqtt/{state.zigbee_name(device)}/set", json.dumps(payload))]
 
 
+def _zwave_set(state: State, device: Device, path: str, value: int | bool) -> list[Message]:
+    node = state.zwave_node(device)
+    return [] if node is None else [(node.topic(f"{path}/set"), json.dumps(value))]
+
+
+def _zwave_switch(state: State, device: Device, on: bool) -> list[Message]:
+    node = state.zwave_node(device)
+    if node is None or node.switch is None:
+        return []
+    value: int | bool = on
+    if node.switch == DIMMER:
+        value = DIMMER_LAST_LEVEL if on else 0
+    return _zwave_set(state, device, f"{node.switch}/targetValue", value)
+
+
 def _switch(state: State, device: Device, on: bool, outlet: str | None = None) -> list[Message]:
     word = "ON" if on else "OFF"
     if outlet is not None:
@@ -69,6 +85,8 @@ def _switch(state: State, device: Device, on: bool, outlet: str | None = None) -
         return [(f"tuya2mqtt/{state.tuya_id(device)}/{outlet}/set", word)]
     if device.bridge == "zigbee2mqtt":
         return _zigbee_set(state, device, {"state": word})
+    if device.bridge == "zwave":
+        return _zwave_switch(state, device, on)
     did = state.tuya_id(device)
     if device.kind == "strip":
         return [(f"tuya2mqtt/{did}/{key}/set", word) for key in state.tuya_switch_keys(device)]
@@ -81,6 +99,9 @@ def _brightness(state: State, device: Device, percent: int) -> list[Message]:
     if device.bridge == "zigbee2mqtt":
         level = max(1, round(percent * ZIGBEE_MAX_LEVEL / 100))
         return _zigbee_set(state, device, {"state": "ON", "brightness": level})
+    if device.bridge == "zwave":
+        level = max(1, round(percent * DIMMER_MAX / 100))
+        return _zwave_set(state, device, f"{DIMMER}/targetValue", level)
     did = state.tuya_id(device)
     return [
         (f"tuya2mqtt/{did}/light_brightness/set", str(percent * LEVEL_PER_PERCENT)),
@@ -95,6 +116,12 @@ def _temp(state: State, device: Device, value: int) -> list[Message]:
         low, high = state.mireds(device)
         mired = round(high - value * (high - low) / MAX_TEMP)
         return _zigbee_set(state, device, {"color_temp": mired})
+    if device.bridge == "zwave":
+        cold = round(WHITE_MAX * value / MAX_TEMP)
+        return [
+            *_zwave_set(state, device, f"{WHITE}/targetColor/0", WHITE_MAX - cold),
+            *_zwave_set(state, device, f"{WHITE}/targetColor/1", cold),
+        ]
     return [(f"tuya2mqtt/{state.tuya_id(device)}/{TEMP_KEY}/set", str(value))]
 
 

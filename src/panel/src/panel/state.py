@@ -10,6 +10,14 @@ from typing import Any
 
 from panel.registry import Device, Registry
 from panel.trace import Trace
+from panel.zwave import (
+    DIMMER,
+    DIMMER_MAX,
+    GATEWAY,
+    WHITE,
+    Node,
+    parse_nodes,
+)
 
 # The dimmable bulbs take a level from 10 to 1000, which the page shows as 1 to 100.
 LEVEL_PER_PERCENT = 10
@@ -131,6 +139,7 @@ class State:
         self._traces = {
             did: Trace(clock(), TRACE_STEP_SECONDS, TRACE_POINTS) for did in self._meters.values()
         }
+        self.has_zwave = any(d.bridge == "zwave" for d in registry.devices.values())
         self.connected = False
         self.weather: dict[str, Any] | None = None
         self._lock = threading.RLock()
@@ -138,6 +147,8 @@ class State:
         self._zigbee: dict[str, dict[str, Any]] = {}
         self._zigbee_names: dict[str, str] = {}
         self._zigbee_lights: dict[str, dict[str, dict[str, Any]]] = {}
+        self._zwave: dict[str, str] = {}
+        self._zwave_nodes: dict[str, Node] = {}
         self._on_change: list[Any] = []
 
     def _bridge_id(self, key: str) -> str:
@@ -177,6 +188,13 @@ class State:
                 self._tuya[(parts[1], parts[2])] = text
                 if parts[2] == POWER_KEY and parts[1] in self._traces:
                     self._traces[parts[1]].set(_number(text), self._clock())
+            elif topic == GATEWAY:
+                nodes = parse_nodes(text)
+                if nodes is None:
+                    return
+                self._zwave_nodes = nodes
+            elif parts[0] == "zwave" and len(parts) >= 6:
+                self._zwave[topic] = text
             elif topic == "zigbee2mqtt/bridge/devices":
                 self._read_zigbee_devices(text)
             elif parts[0] == "zigbee2mqtt" and len(parts) == 3 and parts[1] == "home":
@@ -211,6 +229,10 @@ class State:
         with self._lock:
             return self._zigbee_names.get(device.name, device.name)
 
+    def zwave_node(self, device: Device) -> Node | None:
+        with self._lock:
+            return self._zwave_nodes.get(device.name)
+
     def tuya_switch_keys(self, device: Device) -> list[str]:
         """The outlet keys of a power strip, from the keys that it has published."""
         did = self.tuya_id(device)
@@ -233,7 +255,31 @@ class State:
 
     def dimmable(self, device: Device) -> bool:
         with self._lock:
+            if device.bridge == "zwave":
+                node = self.zwave_node(device)
+                return device.kind == "light" and node is not None and node.switch == DIMMER
             return device.dimmable or "brightness" in self._features(device)
+
+    def _zwave_number(self, node: Node, path: str) -> float | None:
+        return _number(self._zwave.get(node.topic(path)))
+
+    def _zwave_device(self, device: Device) -> dict[str, Any]:
+        state: dict[str, Any] = {"on": None, "brightness": None}
+        node = self.zwave_node(device)
+        if node is None or node.switch is None:
+            return state
+        text = self._zwave.get(node.topic(f"{node.switch}/currentValue"))
+        if text in ("true", "false"):
+            state["on"] = text == "true"
+        level = _number(text)
+        if level is not None:
+            state["on"] = level > 0
+            if level > 0 and self.dimmable(device):
+                state["brightness"] = _clamp(level * 100 / DIMMER_MAX, 1, 100)
+        temp = self._temp(device)
+        if temp is not None:
+            state["temp"] = temp
+        return state
 
     def _zigbee_device(self, device: Device) -> dict[str, Any]:
         doc = self._zigbee.get(self.zigbee_name(device)) or {}
@@ -250,6 +296,8 @@ class State:
         return state
 
     def _device(self, device: Device) -> dict[str, Any]:
+        if device.bridge == "zwave":
+            return self._zwave_device(device)
         if device.bridge == "zigbee2mqtt":
             return self._zigbee_device(device)
         did = self.tuya_id(device)
@@ -277,6 +325,15 @@ class State:
         return state
 
     def _temp(self, device: Device) -> int | None:
+        if device.bridge == "zwave":
+            node = self.zwave_node(device)
+            if node is None or not node.white:
+                return None
+            warm = self._zwave_number(node, f"{WHITE}/currentColor/0")
+            cold = self._zwave_number(node, f"{WHITE}/currentColor/1")
+            if warm is None or cold is None or warm + cold <= 0:
+                return None
+            return _clamp(cold * MAX_TEMP / (warm + cold), 0, MAX_TEMP)
         if device.bridge == "zigbee2mqtt":
             span = self.mireds(device)
             doc = self._zigbee.get(self.zigbee_name(device)) or {}
@@ -292,10 +349,15 @@ class State:
     def supports(self, device: Device) -> list[str]:
         """The optional features of a device.
 
-        A Zigbee bulb names them in its definition, and a Tuya bulb in the state it publishes.
+        A Zigbee bulb names them in its definition, a Z-Wave bulb in its values, and a Tuya bulb
+        in the state it publishes.
         """
         with self._lock:
-            if device.bridge == "zigbee2mqtt":
+            if device.bridge == "zwave":
+                node = self.zwave_node(device)
+                temp = device.kind == "light" and node is not None and node.white
+                color = False
+            elif device.bridge == "zigbee2mqtt":
                 features = self._features(device)
                 temp = self.mireds(device) is not None
                 color = "color_hs" in features or "color_xy" in features

@@ -31,7 +31,7 @@ Set the keys below `home.panel` in the context values. The facet is
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Run the panel. Needs `mqtt.enabled` and `home.tuya2mqtt` or `home.zigbee2mqtt`. |
+| `enabled` | `false` | Run the panel. Needs `mqtt.enabled` and `home.tuya2mqtt`, `home.zigbee2mqtt`, or `home.zwave`. |
 | `client_namespace` | `kiosk` | The namespace whose pods may reach the panel. |
 | `dashboard` | `default` | The dashboard that `/` opens: `default`, or a name in `dashboards`. |
 | `dashboards` | none | The names of your dashboards, at most four. Each is the folder `dashboard/<name>/`. |
@@ -55,8 +55,9 @@ ConfigMap of the panel namespace.
 
 - `areas` gives the rooms: id, name, and icon.
 - `devices` maps a device key to a room and a label. The key is
-  `tuya2mqtt/<name>` or `zigbee2mqtt/<ieee address>`. The panel sends a Zigbee command to
-  `zigbee2mqtt/<friendly name>/set`, and the friendly name MUST start with `home/`.
+  `tuya2mqtt/<name>`, `zigbee2mqtt/<ieee address>`, or `zwave/<node name>`. The panel sends a
+  Zigbee command to `zigbee2mqtt/<friendly name>/set`, and the friendly name MUST start with
+  `home/`. A Z-Wave node MUST have the location `home`.
 - The label `light`, `strip`, or `plug` sets the kind. A device with another
   label or another bridge is ignored.
 
@@ -64,22 +65,27 @@ tuya2mqtt topics use the device ID, not the name. The facet writes the map of
 names to IDs from `home.tuya2mqtt.devices` into the `panel-devices`
 ConfigMap. The map holds no local key.
 
+A Z-Wave value topic carries the node number, so the panel asks Z-Wave JS UI for its nodes and
+matches them by name. It asks when it connects and then each minute, and it reads the answer on
+`zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes`. A Z-Wave strip is ignored.
+
 The panel builds its rooms and devices once at start. Restart it after a
 change to `rooms.yaml`.
 
 ## MQTT access
 
 The facet creates an `MQTTUser` named `panel` with these filters, and no
-others:
+others. The `panel/zwave` component adds the `zwave` filters only when
+`home.zwave.enabled` is `true`:
 
 | Direction | Filters |
 | --- | --- |
-| Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/home/+`, `zigbee2mqtt/bridge/devices` |
-| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/home/+/set`, and `panel/action/+` when `actions` is not empty |
+| Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/home/+`, `zigbee2mqtt/bridge/devices`, `zwave/home/+/38/0/currentValue`, `zwave/home/+/37/0/currentValue`, `zwave/home/+/51/0/currentColor/+`, and the `getNodes` answer |
+| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/home/+/set`, `zwave/home/+/38/0/targetValue/set`, `zwave/home/+/37/0/targetValue/set`, `zwave/home/+/51/0/targetColor/+/set`, the `getNodes` request, and `panel/action/+` when `actions` is not empty |
 
-The panel borrows the bridge filters from the tuya2mqtt and zigbee2mqtt bridges.
+The panel borrows the bridge filters from the tuya2mqtt, zigbee2mqtt, and zwave users.
 The facet adds the `panel` namespace to `exports.borrowers` of each bridge
-user through the `tuya2mqtt/panel` and `zigbee2mqtt/panel` components. The
+user through the `tuya2mqtt/panel`, `zigbee2mqtt/panel`, and `zwave/panel` components. The
 broker listeners do not change.
 
 The panel owns `panel/action/+`. When `actions` is not empty, the
@@ -91,7 +97,8 @@ under `exports.borrowers`, so a routine can set `mqtt.subscribe:
 [panel/action/+]`.
 
 The panel cannot publish to a `get` topic, a bridge request topic, or the
-Home Assistant discovery root. A compromised page or a compromised panel
+Home Assistant discovery root. The `getNodes` request is the one gateway API
+call it has. A compromised page or a compromised panel
 process can switch lights and plugs, and publish a room id to a
 `panel/action/<name>` topic when `actions` is set. It can do nothing else on
 the broker.
@@ -157,6 +164,7 @@ Each device in `/api/info` has a `supports` list and a `dimmable` flag:
 | --- | --- | --- | --- |
 | Tuya light | Always | tuya2mqtt has published `light_color_temp` | tuya2mqtt has published `light_color` |
 | Zigbee light | The definition exposes `brightness` | It exposes `color_temp` | It exposes `color_hs` or `color_xy` |
+| Z-Wave light | The node has a Multilevel Switch value | The node has the Color Switch channels warm white and cold white | Never |
 
 The panel reads the definition of a Zigbee device from
 `zigbee2mqtt/bridge/devices`. A plug or a strip has neither feature.

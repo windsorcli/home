@@ -11,6 +11,14 @@ from panel.outbox import Outbox
 from panel.server import App, serve
 from panel.state import State
 
+NODE_REFRESH_SECONDS = 60
+
+
+def _refresh_nodes(link: Link, stop: threading.Event) -> None:
+    """Ask for the Z-Wave nodes each minute, which finds a gateway or a node that starts late."""
+    while not stop.wait(NODE_REFRESH_SECONDS):
+        link.request_nodes()
+
 
 def main(argv: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -33,6 +41,10 @@ def main(argv: list[str]) -> int:
             args=(state, cfg.weather.latitude_file, cfg.weather.longitude_file, stop),
             name="weather",
             daemon=True,
+        ).start()
+    if state.has_zwave:
+        threading.Thread(
+            target=_refresh_nodes, args=(link, stop), name="zwave", daemon=True
         ).start()
     server = serve(app, cfg.listen_host, cfg.listen_port)
     logging.getLogger("panel").info(
