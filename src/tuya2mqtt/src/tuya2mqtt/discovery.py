@@ -272,8 +272,11 @@ def _light_payload(settings: Settings, device: Device, light: Light) -> dict[str
         payload["hs_state_topic"] = topics.state(dev, light.color.key)
         payload["hs_command_topic"] = topics.command(dev, light.color.key)
         payload["hs_command_template"] = "{{ hue | round | int }},{{ sat | round | int }}"
-        payload["color_mode_state_topic"] = topics.state(dev, light.mode.key)
-        payload["color_mode_value_template"] = "{{ 'hs' if value == 'colour' else 'color_temp' }}"
+        # A light with no warmth has one mode in Home Assistant, which is hs.
+        if light.color_temp is not None:
+            payload["color_mode_state_topic"] = topics.state(dev, light.mode.key)
+            template = "{{ 'hs' if value == 'colour' else 'color_temp' }}"
+            payload["color_mode_value_template"] = template
     return payload
 
 
