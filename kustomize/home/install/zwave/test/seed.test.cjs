@@ -1,5 +1,5 @@
-// Tests for seed.cjs. Run with:
-//   node --test kustomize/home/install/zwave/test/seed.test.cjs
+// Tests for seed.cjs.
+// Run with `task test:zwave`.
 "use strict";
 
 const assert = require("node:assert/strict");
