@@ -38,19 +38,46 @@ tasks:
       - windsor exec -- task test:e2e SELECTOR=facet=test-harness
 
   test:
-    desc: Run all tests except the charts (task test:charts), which need the helm-unittest plugin
+    desc: Run all tests except the e2e tests and the charts (task test:e2e, task test:charts)
     silent: true
+    vars:
+      RULE_TESTS:
+        sh: find kustomize -name prometheus-rule.test.yaml
+      PROJECTS:
+        sh: find src -mindepth 2 -maxdepth 2 -name pyproject.toml ! -path 'src/panel/*' | sort
     cmds:
-      - task: test:blueprint
-      - task: test:images
-      - task: test:prometheus-rules
-      - task: test:zigbee2mqtt
-      - task: test:zwave
-      - task: test:ripper
-      - task: test:home-assistant
-      - task: test:home-assistant-custom-components
-      - task: test:src
-      - task: test:panel
+      - windsor test
+      - python3 -B -m unittest discover -s scripts
+      - python3 -B -m unittest discover -s kustomize/jellyfin/install/ripper/test
+      - for: { var: RULE_TESTS }
+        cmd: yq '.spec' {{dir .ITEM}}/prometheus-rule.yaml > {{dir .ITEM}}/.rendered-rule.yml
+      - promtool test rules {{.RULE_TESTS | splitLines | join " "}}
+      - task: in-image
+        vars:
+          DIR: kustomize/home/install/zigbee2mqtt
+          OPTIONS: -e NODE_PATH=/app/node_modules
+          RUNNER: node
+          ARGS: --test '**/*.test.cjs'
+      - task: in-image
+        vars:
+          DIR: kustomize/home/install/zwave
+          RUNNER: node
+          ARGS: --test '**/*.test.cjs'
+      - task: in-image
+        vars:
+          DIR: kustomize/home/install/home-assistant
+          RUNNER: python3
+          ARGS: -B -m unittest discover
+      - task: in-image
+        vars:
+          DIR: kustomize/home/install/home-assistant/custom-components
+          RUNNER: python3
+          ARGS: -B -m unittest discover
+      - for: { var: PROJECTS }
+        cmd: cd {{dir .ITEM}} && uv run --locked pytest -q --ignore=tests/integration
+      - cd src/panel && uv run --locked ruff check .
+      - cd src/panel && uv run --locked ruff format --check .
+      - cd src/panel && uv run --locked pytest -q
 
   test:e2e:
     desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e LEG=<leg> or SELECTOR=facet=<facet>)
@@ -76,90 +103,11 @@ tasks:
     cmds:
       - windsor test
 
-  test:images:
-    desc: Test the image scripts that need no Docker
-    silent: true
-    cmds:
-      - python3 -B -m unittest discover -s scripts
-
   test:charts:
     desc: Run the helm unittest suites of each chart; needs the helm-unittest plugin
     silent: true
     cmds:
       - helm unittest charts/*
-
-  test:src:
-    desc: Run the pytest suite of each src/ project except panel
-    silent: true
-    vars:
-      PROJECTS:
-        sh: find src -mindepth 2 -maxdepth 2 -name pyproject.toml ! -path 'src/panel/*' | sort
-    cmds:
-      - for: { var: PROJECTS }
-        cmd: cd {{dir .ITEM}} && uv run --locked pytest -q --ignore=tests/integration
-
-  test:panel:
-    desc: Run the panel service tests and lint
-    silent: true
-    dir: src/panel
-    cmds:
-      - uv run --locked ruff check .
-      - uv run --locked ruff format --check .
-      - uv run --locked pytest -q
-
-  test:ripper:
-    desc: Run the ripper script tests with each set of API keys
-    silent: true
-    cmds:
-      - python3 -B -m unittest discover -s kustomize/jellyfin/install/ripper/test
-
-  test:prometheus-rules:
-    desc: Test the PrometheusRule alerts with promtool
-    silent: true
-    vars:
-      RULE_TESTS:
-        sh: find kustomize -name prometheus-rule.test.yaml
-    cmds:
-      - for: { var: RULE_TESTS }
-        cmd: yq '.spec' {{dir .ITEM}}/prometheus-rule.yaml > {{dir .ITEM}}/.rendered-rule.yml
-      - promtool test rules {{.RULE_TESTS | splitLines | join " "}}
-
-  test:zigbee2mqtt:
-    desc: Run the Zigbee2MQTT script tests in the Zigbee2MQTT image
-    cmds:
-      - task: in-image
-        vars:
-          DIR: kustomize/home/install/zigbee2mqtt
-          OPTIONS: -e NODE_PATH=/app/node_modules
-          RUNNER: node
-          ARGS: --test '**/*.test.cjs'
-
-  test:zwave:
-    desc: Run the Z-Wave script tests in the Z-Wave JS UI image
-    cmds:
-      - task: in-image
-        vars:
-          DIR: kustomize/home/install/zwave
-          RUNNER: node
-          ARGS: --test '**/*.test.cjs'
-
-  test:home-assistant:
-    desc: Run the Home Assistant script tests in the Home Assistant image
-    cmds:
-      - task: in-image
-        vars:
-          DIR: kustomize/home/install/home-assistant
-          RUNNER: python3
-          ARGS: -B -m unittest discover
-
-  test:home-assistant-custom-components:
-    desc: Run the custom-components script tests in the image of that Deployment
-    cmds:
-      - task: in-image
-        vars:
-          DIR: kustomize/home/install/home-assistant/custom-components
-          RUNNER: python3
-          ARGS: -B -m unittest discover
 
   # Runs a test runner in the image of DIR/deployment.yaml, with DIR mounted read-only.
   in-image:

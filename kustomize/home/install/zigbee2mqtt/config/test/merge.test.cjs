@@ -1,5 +1,5 @@
 // Tests for merge.cjs.
-// Run with `task test:zigbee2mqtt`.
+// Run with `task test`.
 "use strict";
 
 const assert = require("node:assert/strict");

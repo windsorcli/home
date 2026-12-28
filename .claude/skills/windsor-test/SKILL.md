@@ -32,7 +32,7 @@ task test:e2e SELECTOR=facet=app-panel     # one facet
 
 Do not add a shell test script.
 
-A task only starts a test runner. Do not put a test file list, a loop over test files, or an assertion in `Taskfile.yaml`. Name a new test so that its runner finds it:
+A task only starts test runners. Add the runner of a new test group to `task test`, not to a new task. Do not put a test file list, a loop over test files, or an assertion in `Taskfile.yaml`. Name a new test so that its runner finds it:
 
 | Code | Test file | Runner |
 |---|---|---|

@@ -408,7 +408,7 @@ uv run pytest -q
 uv run ruff check .
 ```
 
-`task test:panel` from the repository root runs the same commands. Start the
+`task test` from the repository root also runs them, with a format check. Start the
 panel against a local broker with `uv run python -m panel <config.yaml>`.
 
 ## Not yet covered
