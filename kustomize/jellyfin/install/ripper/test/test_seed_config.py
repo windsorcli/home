@@ -1,6 +1,6 @@
 """Run the seed-config script of the ripper Deployment with any set of API keys.
 
-SEED_SCRIPT holds the script. Its two arm.yaml paths move to a temporary directory.
+yq reads the script from deployment.yaml. Its two arm.yaml paths move to a temporary directory.
 """
 
 import itertools
@@ -12,6 +12,9 @@ from pathlib import Path
 
 KEYS = ("MAKEMKV_PERMA_KEY", "OMDB_API_KEY", "TMDB_API_KEY")
 DEFAULT = "".join(f'{key}: ""\n' for key in KEYS)
+QUERY = '.spec.template.spec.initContainers[] | select(.name == "seed-config") | .command[2]'
+DEPLOYMENT = Path(__file__).resolve().parents[1] / "deployment.yaml"
+SCRIPT = subprocess.check_output(["yq", QUERY, str(DEPLOYMENT)], text=True)
 
 
 class SeedConfig(unittest.TestCase):
@@ -20,8 +23,7 @@ class SeedConfig(unittest.TestCase):
             source = Path(tmp, "default.yaml")
             config = Path(tmp, "arm.yaml")
             source.write_text(DEFAULT)
-            script = os.environ["SEED_SCRIPT"]
-            script = script.replace("/opt/arm/setup/arm.yaml", str(source))
+            script = SCRIPT.replace("/opt/arm/setup/arm.yaml", str(source))
             script = script.replace("/etc/arm/config/arm.yaml", str(config))
             # Only root can give the file to UID 1000.
             result = subprocess.run(
