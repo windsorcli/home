@@ -72,20 +72,44 @@ class SeedConfig(unittest.TestCase):
 
 
 class DriveAccess(unittest.TestCase):
-    def test_gives_each_present_drive_node_to_cdrom(self):
+    def run_script(self, tmp, host_names, types):
+        """Run the start script with fake nodes; host_names maps a pod node to its host name."""
         query = '.spec.template.spec.containers[] | select(.name == "ripper") | .command[2]'
         script = subprocess.check_output(["yq", query, str(DEPLOYMENT)], text=True)
-        for present in (("sr0",), ("sr0", "sg0")):
-            with self.subTest(present=present), tempfile.TemporaryDirectory() as tmp:
-                for name in present:
-                    Path(tmp, name).touch()
-                stub = 'chgrp() { echo "chgrp $*"; }\nchmod() { echo "chmod $*"; }\n'
-                body = script.replace("/dev/", f"{tmp}/").replace("exec /sbin/my_init", "echo my_init")
-                output = subprocess.check_output(["/bin/sh", "-c", stub + body], text=True)
+        stubs = ['chgrp() { echo "chgrp $*"; }', 'chmod() { echo "chmod $*"; }']
+        cases = []
+        sysfs = Path(tmp, "sys-dev", "char")
+        sysfs.mkdir(parents=True)
+        for minor, (node, host_name) in enumerate(host_names.items()):
+            Path(tmp, node).touch()
+            device = Path(tmp, "sysfs", host_name, "device")
+            device.mkdir(parents=True)
+            device.joinpath("type").write_text(types.get(node, "5") + "\n")
+            sysfs.joinpath(f"11:{minor}").symlink_to(Path(tmp, "sysfs", host_name))
+            cases.append(f'*{node}) [ "$2" = %t ] && echo b || echo {minor};;')
+        stubs.append('stat() { case "$3" in ' + " ".join(cases) + " esac; }")
+        body = script.replace("/sys/dev/", f"{tmp}/sys-dev/").replace("/dev/", f"{tmp}/")
+        body = body.replace("exec /sbin/my_init", "echo my_init")
+        return subprocess.check_output(["/bin/sh", "-c", "\n".join([*stubs, body])], text=True)
+
+    def test_opens_each_present_node_to_cdrom_and_links_its_host_name(self):
+        for host_names in ({"sr0": "sr1"}, {"sr0": "sr1", "sg0": "sg3"}, {"sr0": "sr0"}):
+            with self.subTest(host_names=host_names), tempfile.TemporaryDirectory() as tmp:
+                output = self.run_script(tmp, host_names, {})
                 expected = []
-                for name in present:
-                    expected += [f"chgrp cdrom {tmp}/{name}", f"chmod 0660 {tmp}/{name}"]
+                for node, host_name in host_names.items():
+                    expected += [f"chgrp cdrom {tmp}/{node}", f"chmod 0660 {tmp}/{node}"]
+                    link = Path(tmp, host_name)
+                    self.assertEqual(link.is_symlink(), node != host_name)
+                    self.assertTrue(link.samefile(Path(tmp, node)))
                 self.assertEqual(output.splitlines(), [*expected, "my_init"])
+
+    def test_leaves_a_node_that_is_not_optical_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = self.run_script(tmp, {"sr0": "sr1", "sg0": "sg3"}, {"sg0": "0"})
+            expected = [f"chgrp cdrom {tmp}/sr0", f"chmod 0660 {tmp}/sr0", "my_init"]
+            self.assertEqual(output.splitlines(), expected)
+            self.assertFalse(Path(tmp, "sg3").exists())
 
 
 if __name__ == "__main__":

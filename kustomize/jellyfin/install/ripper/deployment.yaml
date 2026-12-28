@@ -98,8 +98,21 @@ spec:
               set -e
               for dev in /dev/sr0 /dev/sg0; do
                 [ -e "$dev" ] || continue
+                kind=char
+                [ ! -b "$dev" ] || kind=block
+                major=$(printf %d "0x$(stat -c %t "$dev")")
+                minor=$(printf %d "0x$(stat -c %T "$dev")")
+                sys=/sys/dev/$kind/$major:$minor
+                # A wrong sg number can point at a disk, so open only SCSI type 5, optical.
+                if [ "$(cat "$sys/device/type")" != 5 ]; then
+                  echo "$dev is not an optical drive, so it stays closed" >&2
+                  continue
+                fi
                 chgrp cdrom "$dev"
                 chmod 0660 "$dev"
+                # ARM's udev hook uses the host's name, such as sr1, so link that name too.
+                name=$(basename "$(readlink -f "$sys")")
+                [ -e "/dev/$name" ] || ln -s "$dev" "/dev/$name"
               done
               exec /sbin/my_init
           ports:
