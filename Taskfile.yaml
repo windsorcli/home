@@ -67,6 +67,7 @@ tasks:
       - task: test:zwave-seed
       - task: test:zigbee2mqtt-placement
       - task: test:zwave-placement
+      - task: test:ripper-seed
       - task: test:prometheus-rules
       - task: test:home-assistant-access
       - task: test:home-assistant-project-files
@@ -179,6 +180,16 @@ tasks:
       - uv run --locked ruff check .
       - uv run --locked ruff format --check .
       - uv run --locked pytest -q
+
+  test:ripper-seed:
+    desc: Run the ripper seed-config script with each set of API keys
+    silent: true
+    vars:
+      DIR: kustomize/jellyfin/install/ripper
+    cmds:
+      - |
+        SEED_SCRIPT=$(yq '.spec.template.spec.initContainers[] | select(.name == "seed-config") | .command[2]' {{.DIR}}/deployment.yaml) \
+          PYTHONDONTWRITEBYTECODE=1 python3 {{.DIR}}/test/seed-config.test.py
 
   test:prometheus-rules:
     desc: Test the PrometheusRule alerts with promtool

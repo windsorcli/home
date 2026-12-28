@@ -1,0 +1,55 @@
+"""Run the seed-config script of the ripper Deployment with any set of API keys.
+
+SEED_SCRIPT holds the script. Its two arm.yaml paths move to a temporary directory.
+"""
+
+import itertools
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+KEYS = ("MAKEMKV_PERMA_KEY", "OMDB_API_KEY", "TMDB_API_KEY")
+DEFAULT = "".join(f'{key}: ""\n' for key in KEYS)
+
+
+class SeedConfig(unittest.TestCase):
+    def run_script(self, values):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp, "default.yaml")
+            config = Path(tmp, "arm.yaml")
+            source.write_text(DEFAULT)
+            script = os.environ["SEED_SCRIPT"]
+            script = script.replace("/opt/arm/setup/arm.yaml", str(source))
+            script = script.replace("/etc/arm/config/arm.yaml", str(config))
+            # Only root can give the file to UID 1000.
+            result = subprocess.run(
+                ["/bin/sh", "-c", "chown() { :; }\n" + script],
+                env={"PATH": os.environ["PATH"], **values},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return config.read_text()
+
+    def check(self, values):
+        expected = "".join(
+            f"{key}: '{values[key]}'\n" if values.get(key) else f'{key}: ""\n'
+            for key in KEYS
+        )
+        self.assertEqual(self.run_script(values), expected)
+
+    def test_each_set_of_unset_keys(self):
+        for count in range(len(KEYS) + 1):
+            for names in itertools.combinations(KEYS, count):
+                with self.subTest(set=names):
+                    self.check({name: f"{name.lower()}-value" for name in names})
+
+    def test_empty_keys(self):
+        self.check(dict.fromkeys(KEYS, ""))
+        self.check({**dict.fromkeys(KEYS, ""), "OMDB_API_KEY": "omdb-value"})
+
+
+if __name__ == "__main__":
+    unittest.main()
