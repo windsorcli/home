@@ -494,3 +494,40 @@ def test_brightness_in_color_mode_writes_the_color(tmp_path: Path) -> None:
 def test_warmth_leaves_color_mode_and_keeps_the_brightness(tmp_path: Path) -> None:
     factory, _ = command_a_color_light(tmp_path, COLOR_DPS, "light_color_temp", "900")
     assert factory.sent == [{"23": 900, "21": "white", "22": 800}]
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "written"),
+    [
+        (
+            ("light_color", "240,50"),
+            ("light_brightness", "300"),
+            {"24": "00f001f4012c", "20": True},
+        ),
+        (
+            ("light_brightness", "300"),
+            ("light_color", "240,50"),
+            {"24": "00f001f4012c", "21": "colour"},
+        ),
+    ],
+)
+def test_a_command_counts_the_writes_before_its_report(
+    tmp_path: Path,
+    first: tuple[str, str],
+    second: tuple[str, str],
+    written: dict[str, object],
+) -> None:
+    factory = FakeClientFactory(initial={**COLOR_DPS, "21": "white"})
+    rt = runtime(tmp_path, factory, (LIGHT,))
+    topics = rt.bridge.topics
+
+    async def body(stop: asyncio.Event) -> None:
+        await rt.bridge.wait_connected()
+        client = FakeClient.instances[0]
+        await until(lambda: published(client, topics.state(LIGHT.id, "light_brightness")))
+        assert rt.handle_command(Command(LIGHT.id, *first)) == "pending"
+        assert rt.handle_command(Command(LIGHT.id, *second)) == "pending"
+        await until(lambda: len(factory.sent) == 2)
+
+    serve(rt, body)
+    assert factory.sent[-1] == written

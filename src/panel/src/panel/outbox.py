@@ -27,8 +27,8 @@ class OutboxFull(RuntimeError):
 class Outbox:
     """Sends queued messages at most `rate` a second from one thread.
 
-    A coalescing message replaces the queued payload of the same topic, so a slider that sends
-    many levels sends the last one. JSON objects merge only when they set the same attributes,
+    A coalescing message replaces the queued payload of the same topic and moves to the end of
+    the queue, so a slider that sends many levels sends the last one, after the commands before it. JSON objects merge only when they set the same attributes,
     because a Zigbee bulb takes each attribute on one topic. A message put with `coalesce=False` is
     kept apart, and only an identical topic and payload that is still queued merges with it.
     """
@@ -57,6 +57,8 @@ class Outbox:
                 raise OutboxFull("too many queued messages")
             for key, topic, payload in keyed:
                 self._queue[key] = (topic, payload)
+                if coalesce:
+                    self._queue.move_to_end(key)
             self._cond.notify()
 
     def _run(self) -> None:

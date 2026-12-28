@@ -20,7 +20,7 @@ def test_sends_in_order_and_coalesces_a_topic():
     box.start()
     assert done.wait(2)
     box.stop()
-    assert sent == [("a/set", "2"), ("b/set", "1")]
+    assert sent == [("b/set", "1"), ("a/set", "2")]
 
 
 def test_refuses_more_than_the_limit():
@@ -52,3 +52,22 @@ def test_keeps_two_payloads_of_one_topic_when_not_coalescing():
         ("act/clean", '{"room": "b"}'),
         ("act/clean", '{"room": "c"}'),
     ]
+
+
+def test_a_replaced_message_goes_after_the_messages_before_it():
+    sent = []
+    done = threading.Event()
+
+    def send(topic, payload):
+        sent.append(payload)
+        if len(sent) == 2:
+            done.set()
+
+    box = Outbox(send, rate=1000)
+    box.put([("bulb/set", '{"brightness": 100}')])
+    box.put([("bulb/set", '{"state": "OFF"}')])
+    box.put([("bulb/set", '{"brightness": 50}')])
+    box.start()
+    assert done.wait(2)
+    box.stop()
+    assert sent == ['{"state": "OFF"}', '{"brightness": 50}']

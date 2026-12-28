@@ -156,6 +156,8 @@ class _Device:
     bucket: TokenBucket
     worker: DeviceWorker | None = None
     reported: dict[int, object] = field(default_factory=dict)
+    # Values of the DPs that a command wrote and the device did not report yet.
+    written: dict[int, object] = field(default_factory=dict)
     online: bool = False
     connects: int = 0
     pending: int = 0
@@ -167,23 +169,23 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def _color(dev: "_Device", light: Light) -> tuple[int, int, int] | None:
-    """Return the reported color of a light that is in color mode, or None."""
+def _color(state: Mapping[int, object], light: Light) -> tuple[int, int, int] | None:
+    """Return the color of a light that is in color mode, or None."""
     if light.color is None or light.mode is None:
         return None
-    if dev.reported.get(light.mode.dp) != "colour":
+    if state.get(light.mode.dp) != "colour":
         return None
-    return parse_color(dev.reported.get(light.color.dp))
+    return parse_color(state.get(light.color.dp))
 
 
-def _level(dev: "_Device", light: Light) -> int | None:
+def _level(state: Mapping[int, object], light: Light) -> int | None:
     """Return the brightness of a light: the value of its color in color mode."""
-    color = _color(dev, light)
+    color = _color(state, light)
     if color is not None:
         return color[2]
     if light.brightness is None:
         return None
-    level = dev.reported.get(light.brightness.dp)
+    level = state.get(light.brightness.dp)
     return level if isinstance(level, int) and not isinstance(level, bool) else None
 
 
@@ -191,15 +193,17 @@ def _command_dps(dev: "_Device", entity: Entity, value: DpValue) -> dict[str, Dp
     """Return the DPs to write for a valid command on one entity.
 
     A light with color holds two brightness levels, one in the brightness DP and one in the
-    color DP. The write goes to the one that the mode of the light shows.
+    color DP. The write goes to the one that the mode of the light shows, which counts the
+    writes that the device did not report yet.
     """
+    state = {**dev.reported, **dev.written}
     dps: dict[str, DpValue] = {str(entity.dp): value}
     for light in dev.profile.lights:
         if entity not in light.members or entity is light.switch:
             continue
-        color = _color(dev, light)
+        color = _color(state, light)
         if entity is light.color and light.mode is not None:
-            level = _level(dev, light)
+            level = _level(state, light)
             if level is None:
                 level = MAX_COLOR_LEVEL
             dps[str(entity.dp)] = f"{value}{level:04x}"
@@ -487,6 +491,10 @@ class Runtime:
                 changed[dp] = value
         new_dps = not changed.keys() <= dev.reported.keys()
         dev.reported.update(changed)
+        # With no command in flight, a report is newer than each write.
+        for dp, value in changed.items():
+            if dev.pending == 0 or dev.written.get(dp) == value:
+                dev.written.pop(dp, None)
         if new_dps and self._reselect(dev):
             changed = dev.reported
         for dp, value in changed.items():
@@ -541,7 +549,7 @@ class Runtime:
         """Publish the brightness of a light with color, which depends on its mode."""
         if light.brightness is None:
             return
-        level = _level(dev, light)
+        level = _level(dev.reported, light)
         if level is not None:
             self.bridge.publish_state(dev.spec.id, light.brightness.key, str(level))
 
@@ -550,6 +558,8 @@ class Runtime:
         if dev is None:
             return
         dev.online = event.online
+        if not event.online:
+            dev.written.clear()
         self.registry.set_device_connected(dev.spec.id, event.online)
         if event.online:
             dev.connects += 1
@@ -580,6 +590,7 @@ class Runtime:
         dev.pending = max(0, dev.pending - 1)
         self.registry.count_command(dev.spec.id, "accepted" if event.ok else "failed")
         if not event.ok:
+            dev.written.clear()
             log.warning(
                 "The device did not take a command",
                 extra={"event": "command_failed", "device_id": dev.spec.id},
@@ -626,5 +637,6 @@ class Runtime:
             dev.worker.submit(dps)
         except queue.Full:
             return "rate_limited"
+        dev.written.update((int(dp), written) for dp, written in dps.items())
         dev.pending += 1
         return "pending"

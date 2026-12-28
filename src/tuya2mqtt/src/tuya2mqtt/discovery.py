@@ -271,6 +271,7 @@ def _light_payload(settings: Settings, device: Device, light: Light) -> dict[str
     if light.color is not None and light.mode is not None:
         payload["hs_state_topic"] = topics.state(dev, light.color.key)
         payload["hs_command_topic"] = topics.command(dev, light.color.key)
+        payload["hs_command_template"] = "{{ hue | round | int }},{{ sat | round | int }}"
         payload["color_mode_state_topic"] = topics.state(dev, light.mode.key)
         payload["color_mode_value_template"] = "{{ 'hs' if value == 'colour' else 'color_temp' }}"
     return payload

@@ -126,6 +126,6 @@ def test_the_outbox_keeps_different_zigbee_attributes_apart():
     box.put([("z/set", '{"color_temp": 200}'), ("z/set", '{"state": "ON", "brightness": 9}')])
     box.put([("z/set", '{"color_temp": 300}')])
     assert [p for _, p in box._queue.values()] == [
-        '{"color_temp": 300}',
         '{"state": "ON", "brightness": 9}',
+        '{"color_temp": 300}',
     ]

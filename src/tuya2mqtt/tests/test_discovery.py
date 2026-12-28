@@ -241,6 +241,8 @@ def test_a_light_with_color_has_hs_topics_and_an_exposed_color() -> None:
     payload = json.loads(next(m for m in msgs if "/light/" in m.topic).payload)
     assert payload["hs_command_topic"] == "tuya2mqtt/bf1234/light_color/set"
     assert payload["hs_state_topic"] == "tuya2mqtt/bf1234/light_color/state"
+    # Home Assistant holds hue and saturation as floats, and the bridge takes integers.
+    assert payload["hs_command_template"] == "{{ hue | round | int }},{{ sat | round | int }}"
     assert payload["color_mode_state_topic"] == "tuya2mqtt/bf1234/light_mode/state"
     assert discovery.exposes(profile)[0]["features"][-1] == {
         "type": "composite",
