@@ -1,5 +1,6 @@
 """Device state from MQTT messages, and the snapshot that pages read."""
 
+import colorsys
 import json
 import math
 import threading
@@ -16,6 +17,15 @@ LEVEL_PER_PERCENT = 10
 # A tunable bulb takes a color temperature from 0, the warmest, to this value.
 MAX_TEMP = 1000
 TEMP_KEY = "light_color_temp"
+
+# A color is a hue of 0 to 359 degrees and a saturation of 0 to 100 percent.
+MAX_HUE = 359
+MAX_SATURATION = 100
+COLOR_KEY = "light_color"
+MODE_KEY = "light_mode"
+
+# A Zigbee bulb takes a brightness from 1 to this level.
+ZIGBEE_MAX_LEVEL = 254
 
 # The power topic of a metered plug is in watts.
 POWER_KEY = "power"
@@ -46,6 +56,62 @@ def _number(text: str | None) -> float | None:
     return value if value is not None and math.isfinite(value) else None
 
 
+def _clamp(value: float, low: int, high: int) -> int:
+    return max(low, min(high, round(value)))
+
+
+def _hs(hue: float, saturation: float) -> dict[str, int]:
+    return {"h": round(hue) % 360, "s": _clamp(saturation, 0, MAX_SATURATION)}
+
+
+def _tuya_color(text: str | None) -> dict[str, int] | None:
+    """Parse the `<hue>,<saturation>` that tuya2mqtt publishes."""
+    hue, _, saturation = (text or "").partition(",")
+    h, s = _number(hue), _number(saturation)
+    return None if h is None or s is None else _hs(h, s)
+
+
+def _xy_to_hs(x: float, y: float) -> dict[str, int]:
+    """Convert a CIE xy color to hue and saturation, at full brightness."""
+    big_x, big_z = x / y, (1 - x - y) / y
+    linear = (
+        big_x * 3.2406 - 1.5372 - big_z * 0.4986,
+        -big_x * 0.9689 + 1.8758 + big_z * 0.0415,
+        big_x * 0.0557 - 0.2040 + big_z * 1.0570,
+    )
+    top = max(*linear, 1e-9)
+    rgb = [max(0.0, v / top) for v in linear]
+    rgb = [12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055 for v in rgb]
+    hue, saturation, _ = colorsys.rgb_to_hsv(*rgb)
+    return _hs(hue * 360, saturation * 100)
+
+
+def _zigbee_color(doc: Mapping[str, Any]) -> dict[str, int] | None:
+    """The color of a bulb that shows one. None in color temperature mode."""
+    color = doc.get("color")
+    if doc.get("color_mode") not in ("hs", "xy") or not isinstance(color, dict):
+        return None
+    values = {k: _number(str(color.get(k))) for k in ("hue", "saturation", "x", "y")}
+    if values["hue"] is not None and values["saturation"] is not None:
+        return _hs(values["hue"], values["saturation"])
+    if values["x"] is None or not values["y"]:
+        return None
+    return _xy_to_hs(values["x"], values["y"])
+
+
+def _light_features(item: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The light features that a Zigbee device exposes, by name."""
+    definition = item.get("definition")
+    exposes = definition.get("exposes") if isinstance(definition, dict) else None
+    return {
+        str(f.get("name")): f
+        for e in exposes or []
+        if isinstance(e, dict) and e.get("type") == "light"
+        for f in e.get("features") or []
+        if isinstance(f, dict)
+    }
+
+
 class State:
     """Holds the last message of each topic that the panel reads. Thread-safe."""
 
@@ -71,6 +137,7 @@ class State:
         self._tuya: dict[tuple[str, str], str] = {}
         self._zigbee: dict[str, dict[str, Any]] = {}
         self._zigbee_names: dict[str, str] = {}
+        self._zigbee_lights: dict[str, dict[str, dict[str, Any]]] = {}
         self._on_change: list[Any] = []
 
     def _bridge_id(self, key: str) -> str:
@@ -129,12 +196,13 @@ class State:
             items = json.loads(text)
         except json.JSONDecodeError:
             return
-        if isinstance(items, list):
-            self._zigbee_names = {
-                str(i["ieee_address"]): str(i["friendly_name"])
-                for i in items
-                if isinstance(i, dict) and i.get("ieee_address") and i.get("friendly_name")
-            }
+        if not isinstance(items, list):
+            return
+        found = [i for i in items if isinstance(i, dict) and i.get("ieee_address")]
+        self._zigbee_names = {
+            str(i["ieee_address"]): str(i["friendly_name"]) for i in found if i.get("friendly_name")
+        }
+        self._zigbee_lights = {str(i["ieee_address"]): _light_features(i) for i in found}
 
     def tuya_id(self, device: Device) -> str:
         return self.registry.tuya_ids.get(device.name, device.name)
@@ -149,11 +217,41 @@ class State:
         with self._lock:
             return sorted(k for (i, k) in self._tuya if i == did and k.endswith("_switch"))
 
+    def _features(self, device: Device) -> dict[str, dict[str, Any]]:
+        if device.bridge != "zigbee2mqtt" or device.kind != "light":
+            return {}
+        return self._zigbee_lights.get(device.name, {})
+
+    def mireds(self, device: Device) -> tuple[int, int] | None:
+        """The coolest and warmest color temperature of a Zigbee bulb, in mireds."""
+        with self._lock:
+            feature = self._features(device).get("color_temp", {})
+        low, high = feature.get("value_min"), feature.get("value_max")
+        if isinstance(low, int) and isinstance(high, int) and low < high:
+            return low, high
+        return None
+
+    def dimmable(self, device: Device) -> bool:
+        with self._lock:
+            return device.dimmable or "brightness" in self._features(device)
+
+    def _zigbee_device(self, device: Device) -> dict[str, Any]:
+        doc = self._zigbee.get(self.zigbee_name(device)) or {}
+        on = str(doc["state"]).upper() == "ON" if "state" in doc else None
+        state: dict[str, Any] = {"on": on, "brightness": None}
+        level = _number(str(doc.get("brightness")))
+        if level is not None and self.dimmable(device):
+            state["brightness"] = _clamp(level * 100 / ZIGBEE_MAX_LEVEL, 1, 100)
+        temp = self._temp(device)
+        if temp is not None:
+            state["temp"] = temp
+        if "color" in self.supports(device):
+            state["color"] = _zigbee_color(doc)
+        return state
+
     def _device(self, device: Device) -> dict[str, Any]:
         if device.bridge == "zigbee2mqtt":
-            doc = self._zigbee.get(self.zigbee_name(device))
-            on = None if doc is None or "state" not in doc else str(doc["state"]).upper() == "ON"
-            return {"on": on, "brightness": None}
+            return self._zigbee_device(device)
         did = self.tuya_id(device)
         if device.kind == "strip":
             outlets = {
@@ -171,18 +269,40 @@ class State:
         percent = None if level is None else max(1, min(100, round(level / LEVEL_PER_PERCENT)))
         state = {"on": None if switch is None else switch == "ON", "brightness": percent}
         temp = self._temp(device)
-        return state if temp is None else {**state, "temp": temp}
+        if temp is not None:
+            state["temp"] = temp
+        if "color" in self.supports(device):
+            shown = self._tuya.get((did, MODE_KEY)) == "colour"
+            state["color"] = _tuya_color(self._tuya.get((did, COLOR_KEY))) if shown else None
+        return state
 
     def _temp(self, device: Device) -> int | None:
+        if device.bridge == "zigbee2mqtt":
+            span = self.mireds(device)
+            doc = self._zigbee.get(self.zigbee_name(device)) or {}
+            mired = _number(str(doc.get("color_temp")))
+            if span is None or mired is None:
+                return None
+            return _clamp((span[1] - mired) * MAX_TEMP / (span[1] - span[0]), 0, MAX_TEMP)
         value = _number(self._tuya.get((self.tuya_id(device), TEMP_KEY)))
         if value is None or not device.dimmable:
             return None
-        return max(0, min(MAX_TEMP, round(value)))
+        return _clamp(value, 0, MAX_TEMP)
 
     def supports(self, device: Device) -> list[str]:
-        """The optional features of a device, from the state that it has published."""
+        """The optional features of a device.
+
+        A Zigbee bulb names them in its definition, and a Tuya bulb in the state it publishes.
+        """
         with self._lock:
-            return [] if self._temp(device) is None else ["temp"]
+            if device.bridge == "zigbee2mqtt":
+                features = self._features(device)
+                temp = self.mireds(device) is not None
+                color = "color_hs" in features or "color_xy" in features
+            else:
+                temp = self._temp(device) is not None
+                color = device.dimmable and (self.tuya_id(device), COLOR_KEY) in self._tuya
+            return [name for name, found in (("temp", temp), ("color", color)) if found]
 
     def _air_entries(self) -> list[tuple[str, str, str, str, int]]:
         return [a for a in AIR if a[0] not in OPTIONAL_AIR or (self.air_id, a[2]) in self._tuya]
@@ -231,7 +351,7 @@ class State:
                 levels = [
                     devices[d.id]["brightness"]
                     for d in on
-                    if d.dimmable and devices[d.id]["brightness"] is not None
+                    if self.dimmable(d) and devices[d.id]["brightness"] is not None
                 ]
                 rooms[room.id] = {
                     "on": bool(on),

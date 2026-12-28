@@ -112,12 +112,21 @@ def _state_feature(entity: Entity) -> dict[str, object]:
     }
 
 
+def _color_feature(entity: Entity) -> dict[str, object]:
+    return {
+        "type": "composite",
+        "name": "color_hs",
+        "property": entity.key,
+        "access": _EXPOSE_ACCESS,
+    }
+
+
 def exposes(profile: Profile) -> list[dict[str, Any]]:
     """Return the `exposes` of a device: one `light` or `switch` item for each controllable entity.
 
     The format is a subset of the Zigbee2MQTT exposes format. The items follow the order of the
     profile entities. A light has `state` and, when the profile has them, `brightness` and
-    `color_temp`. A `property` is the key level of the state and `set` topics.
+    `color_temp` and `color_hs`. A `property` is the key level of the state and `set` topics.
     """
     lights = {light.switch.key: light for light in profile.lights}
     members = profile.light_members
@@ -130,6 +139,8 @@ def exposes(profile: Profile) -> list[dict[str, Any]]:
                 features.append(_level(light.brightness, "brightness"))
             if light.color_temp is not None:
                 features.append(_level(light.color_temp, "color_temp", kelvin=True))
+            if light.color is not None:
+                features.append(_color_feature(light.color))
             out.append({"type": "light", "features": features})
         elif entity.key not in members and entity.component is Component.SWITCH and entity.writable:
             out.append({"type": "switch", "features": [_state_feature(entity)]})
@@ -257,6 +268,11 @@ def _light_payload(settings: Settings, device: Device, light: Light) -> dict[str
         to_kelvin = f"{LIGHT_MIN_KELVIN} + (value | float - {lo}) * {span} / {hi - lo}"
         payload["color_temp_command_template"] = f"{{{{ ({to_raw}) | round | int }}}}"
         payload["color_temp_value_template"] = f"{{{{ ({to_kelvin}) | round | int }}}}"
+    if light.color is not None and light.mode is not None:
+        payload["hs_state_topic"] = topics.state(dev, light.color.key)
+        payload["hs_command_topic"] = topics.command(dev, light.color.key)
+        payload["color_mode_state_topic"] = topics.state(dev, light.mode.key)
+        payload["color_mode_value_template"] = "{{ 'hs' if value == 'colour' else 'color_temp' }}"
     return payload
 
 

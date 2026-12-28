@@ -129,6 +129,7 @@ A command is a JSON object of at most 4096 bytes with the content type
 {"type": "room", "room": "kitchen", "on": true}
 {"type": "room", "room": "kitchen", "brightness": 40}
 {"type": "room", "room": "kitchen", "temp": 400}
+{"type": "room", "room": "kitchen", "color": {"h": 200, "s": 80}}
 {"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "on": false}
 {"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "temp": 400}
 {"type": "device", "device": "tuya2mqtt/strip-2a91c4", "outlet": "lantern_switch", "on": true}
@@ -146,21 +147,35 @@ coolest. A room command sends it only to the devices that support it, and the
 panel answers 409 when the room has none. The panel sends `temp` without a
 switch command, and answers 400 for `temp` with `on` or `brightness`.
 
-Each device in `/api/info` has a `supports` list, which contains `temp` when
-tuya2mqtt has published `light_color_temp` for the device. In the state, that
-device has a `temp`, and so does its room. The `temp` of a room is the
-average of the devices that are on, or `null` when they are all off.
+`color` is an object with a hue `h` from 0 to 359 and a saturation `s` from 0
+to 100, both integers. Like `temp`, it goes only to the devices that support
+it, does not switch them, and does not go with `on`, `brightness`, or `temp`.
+
+Each device in `/api/info` has a `supports` list and a `dimmable` flag:
+
+| Device | `dimmable` | `temp` | `color` |
+| --- | --- | --- | --- |
+| Tuya light | Always | tuya2mqtt has published `light_color_temp` | tuya2mqtt has published `light_color` |
+| Zigbee light | The definition exposes `brightness` | It exposes `color_temp` | It exposes `color_hs` or `color_xy` |
+
+The panel reads the definition of a Zigbee device from
+`zigbee2mqtt/bridge/devices`. A plug or a strip has neither feature.
+
+A device with `temp` has a `temp` in the state, and so does its room. The
+`temp` of a room is the average of the devices that are on, or `null` when
+they are all off. A device with `color` has a `color` in the state, which is
+`null` when the bulb shows white light.
 
 `supports` and the optional air specs come from messages that the panel has
 received, so they can be incomplete in the first seconds after the panel
 starts. A page that keeps `/api/info` for a long time can test each device in
-the state for `temp`, or read `/api/info` again after a reconnect.
+the state for `temp` and `color`, or read `/api/info` again after a reconnect.
 
 A device command without `outlet` switches every outlet of a strip together.
 With `outlet`, it switches one outlet of a strip. The value is an outlet key
 that the strip has published, such as `lantern_switch`. `outlet` takes only
-`on`: the panel answers 400 for `outlet` with `brightness` or `temp`, or with
-a room command, 404 for an outlet the strip has not published, and 409 when the
+`on`: the panel answers 400 for `outlet` with `brightness`, `temp`, or
+`color`, or with a room command, 404 for an outlet the strip has not published, and 409 when the
 device is not a strip.
 
 The state of a strip has an `outlets` object that maps each outlet key to
@@ -169,8 +184,11 @@ builds `outlets` from the outlet keys that tuya2mqtt has published, so a key
 appears after the strip first reports it. The dashboard chooses the outlet
 names to show.
 
-Commands go through a paced queue that coalesces by topic, so dragging a
-slider sends only the latest value. Responses carry a Content-Security-Policy
+Commands go through a paced queue, so dragging a slider sends only the latest
+value. The queue replaces a message with a later one for the same topic. Two
+Zigbee messages for one bulb merge only when they set the same attributes.
+
+Responses carry a Content-Security-Policy
 with `connect-src 'self'`, so a dashboard can reach only this API.
 
 ## Room actions

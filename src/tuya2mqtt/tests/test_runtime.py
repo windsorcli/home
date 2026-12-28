@@ -443,3 +443,54 @@ def test_brightness_turns_a_light_on_in_one_command(tmp_path: Path) -> None:
 
     serve(rt, body)
     assert factory.sent == [{"22": 500, "20": True}]
+
+
+COLOR_DPS = {"20": True, "21": "colour", "22": 500, "23": 0, "24": "007803e80320"}
+
+
+def command_a_color_light(
+    tmp_path: Path, initial: dict[str, Any], key: str, value: str
+) -> tuple[FakeClientFactory, dict[str, bytes]]:
+    """Send one command to a bulb. Return the factory and the last value of each state topic."""
+    factory = FakeClientFactory(initial=initial)
+    rt = runtime(tmp_path, factory, (LIGHT,))
+    topics = rt.bridge.topics
+
+    async def body(stop: asyncio.Event) -> FakeClient:
+        await rt.bridge.wait_connected()
+        client = FakeClient.instances[0]
+        await until(lambda: published(client, topics.state(LIGHT.id, "light_brightness")))
+        assert rt.handle_command(Command(LIGHT.id, key, value)) == "pending"
+        await until(lambda: factory.sent)
+        return client
+
+    client = serve(rt, body)
+    keys = ("light_mode", "light_color", "light_brightness")
+    seen = {k: published(client, topics.state(LIGHT.id, k)) for k in keys}
+    return factory, {k: v[-1] for k, v in seen.items() if v}
+
+
+def test_a_light_in_color_mode_reports_its_color_and_level(tmp_path: Path) -> None:
+    _, state = command_a_color_light(tmp_path, COLOR_DPS, "light_color", "0,100")
+    assert state == {
+        "light_mode": b"colour",
+        "light_color": b"120,100",
+        "light_brightness": b"800",
+    }
+
+
+def test_a_color_keeps_the_brightness_of_white_mode(tmp_path: Path) -> None:
+    white = {**COLOR_DPS, "21": "white"}
+    factory, state = command_a_color_light(tmp_path, white, "light_color", "240,50")
+    assert state["light_brightness"] == b"500"
+    assert factory.sent == [{"24": "00f001f401f4", "21": "colour"}]
+
+
+def test_brightness_in_color_mode_writes_the_color(tmp_path: Path) -> None:
+    factory, _ = command_a_color_light(tmp_path, COLOR_DPS, "light_brightness", "300")
+    assert factory.sent == [{"24": "007803e8012c", "20": True}]
+
+
+def test_warmth_leaves_color_mode_and_keeps_the_brightness(tmp_path: Path) -> None:
+    factory, _ = command_a_color_light(tmp_path, COLOR_DPS, "light_color_temp", "900")
+    assert factory.sent == [{"23": 900, "21": "white", "22": 800}]

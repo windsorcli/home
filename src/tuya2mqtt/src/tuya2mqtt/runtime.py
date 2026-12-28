@@ -38,7 +38,18 @@ from tuya2mqtt.devices import (
 from tuya2mqtt.metrics import MetricsServer, Registry
 from tuya2mqtt.mqtt import Backoff as MqttBackoff
 from tuya2mqtt.mqtt import Bridge, Command
-from tuya2mqtt.profiles import Catalog, FormatError, Profile, ValidationError, select_profile
+from tuya2mqtt.profiles import (
+    MAX_COLOR_LEVEL,
+    Catalog,
+    DpValue,
+    Entity,
+    FormatError,
+    Light,
+    Profile,
+    ValidationError,
+    parse_color,
+    select_profile,
+)
 from tuya2mqtt.rediscovery import Rediscovery
 
 log = logging.getLogger(__name__)
@@ -154,6 +165,56 @@ class _Device:
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _color(dev: "_Device", light: Light) -> tuple[int, int, int] | None:
+    """Return the reported color of a light that is in color mode, or None."""
+    if light.color is None or light.mode is None:
+        return None
+    if dev.reported.get(light.mode.dp) != "colour":
+        return None
+    return parse_color(dev.reported.get(light.color.dp))
+
+
+def _level(dev: "_Device", light: Light) -> int | None:
+    """Return the brightness of a light: the value of its color in color mode."""
+    color = _color(dev, light)
+    if color is not None:
+        return color[2]
+    if light.brightness is None:
+        return None
+    level = dev.reported.get(light.brightness.dp)
+    return level if isinstance(level, int) and not isinstance(level, bool) else None
+
+
+def _command_dps(dev: "_Device", entity: Entity, value: DpValue) -> dict[str, DpValue]:
+    """Return the DPs to write for a valid command on one entity.
+
+    A light with color holds two brightness levels, one in the brightness DP and one in the
+    color DP. The write goes to the one that the mode of the light shows.
+    """
+    dps: dict[str, DpValue] = {str(entity.dp): value}
+    for light in dev.profile.lights:
+        if entity not in light.members or entity is light.switch:
+            continue
+        color = _color(dev, light)
+        if entity is light.color and light.mode is not None:
+            level = _level(dev, light)
+            if level is None:
+                level = MAX_COLOR_LEVEL
+            dps[str(entity.dp)] = f"{value}{level:04x}"
+            dps[str(light.mode.dp)] = "colour"
+        elif entity is light.brightness and isinstance(value, int) and value >= 1:
+            if color is not None and light.color is not None:
+                del dps[str(entity.dp)]
+                dps[str(light.color.dp)] = f"{color[0]:04x}{color[1]:04x}{value:04x}"
+            dps[str(light.switch.dp)] = True
+        elif entity is light.color_temp and light.mode is not None:
+            dps[str(light.mode.dp)] = "white"
+            if color is not None and light.brightness is not None:
+                low = light.brightness.minimum or 0
+                dps[str(light.brightness.dp)] = max(low, color[2])
+    return dps
 
 
 class Runtime:
@@ -450,7 +511,16 @@ class Runtime:
         return True
 
     def _publish_dp(self, dev: _Device, dp: int, value: object) -> None:
+        dimmer = None
+        for light in dev.profile.lights:
+            if light.color is None or light.mode is None or light.brightness is None:
+                continue
+            if dp in (light.brightness.dp, light.mode.dp, light.color.dp):
+                dimmer = light.brightness
+                self._publish_level(dev, light)
         for entity in dev.profile.entities_for_dp(dp):
+            if entity is dimmer:
+                continue
             try:
                 text = entity.format(value)
             except FormatError as err:
@@ -466,6 +536,14 @@ class Runtime:
                 continue
             dev.bad_dps.discard((dp, entity.key))
             self.bridge.publish_state(dev.spec.id, entity.key, text)
+
+    def _publish_level(self, dev: _Device, light: Light) -> None:
+        """Publish the brightness of a light with color, which depends on its mode."""
+        if light.brightness is None:
+            return
+        level = _level(dev, light)
+        if level is not None:
+            self.bridge.publish_state(dev.spec.id, light.brightness.key, str(level))
 
     def _on_availability(self, event: Availability) -> None:
         dev = self._devices.get(event.device_id)
@@ -543,10 +621,7 @@ class Runtime:
             return "offline"
         if not dev.bucket.take():
             return "rate_limited"
-        dps = {str(entity.dp): value}
-        light = next((x for x in dev.profile.lights if x.brightness is entity), None)
-        if light is not None and isinstance(value, int) and value >= 1:
-            dps[str(light.switch.dp)] = True
+        dps = _command_dps(dev, entity, value)
         try:
             dev.worker.submit(dps)
         except queue.Full:
