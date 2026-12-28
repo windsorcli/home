@@ -46,6 +46,7 @@ tasks:
       - task: test:prometheus-rules
       - task: test:zigbee2mqtt
       - task: test:zwave
+      - task: test:ripper
       - task: test:home-assistant
       - task: test:home-assistant-custom-components
       - task: test:src
@@ -105,6 +106,12 @@ tasks:
       - uv run --locked ruff check .
       - uv run --locked ruff format --check .
       - uv run --locked pytest -q
+
+  test:ripper:
+    desc: Run the ripper script tests with each set of API keys
+    silent: true
+    cmds:
+      - python3 -B -m unittest discover -s kustomize/jellyfin/install/ripper/test
 
   test:prometheus-rules:
     desc: Test the PrometheusRule alerts with promtool

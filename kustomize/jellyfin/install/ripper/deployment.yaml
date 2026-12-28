@@ -35,11 +35,14 @@ spec:
             - /bin/sh
             - -c
             - |
-              set -eu
+              # No set -u: an optional key can be unset, and Flux would replace a braced default.
+              set -e
               cfg=/etc/arm/config/arm.yaml
               [ -f "$cfg" ] || cp /opt/arm/setup/arm.yaml "$cfg"
               set_key() {
-                [ -z "$2" ] || K="$1" V="$2" awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; gsub(/\047/, "\047\047", v) } index($0, k ":") == 1 { print k ": \047" v "\047"; next } { print }' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
+                [ -n "$2" ] || return 0
+                K="$1" V="$2" awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; gsub(/\047/, "\047\047", v) } index($0, k ":") == 1 { print k ": \047" v "\047"; next } { print }' "$cfg" > "$cfg.new"
+                mv "$cfg.new" "$cfg"
               }
               set_key MAKEMKV_PERMA_KEY "$MAKEMKV_PERMA_KEY"
               set_key OMDB_API_KEY "$OMDB_API_KEY"
