@@ -71,3 +71,13 @@ def test_a_replaced_message_goes_after_the_messages_before_it():
     assert done.wait(2)
     box.stop()
     assert sent == ['{"state": "OFF"}', '{"brightness": 50}']
+
+
+def test_a_restore_of_the_last_zwave_level_follows_the_level_before_it():
+    box = Outbox(lambda topic, payload: None)
+    level = "zwave/home/7/38/0/targetValue/set"
+    box.put([(level, "40")])
+    box.put([(level, "255")])
+    assert list(box._queue.values()) == [(level, "40"), (level, "255")]
+    box.put([(level, "0")])
+    assert list(box._queue.values()) == [(level, "255"), (level, "0")]
