@@ -16,11 +16,16 @@ devices:
   optical:
     ripper:
       block: ['usb-HL-DT-ST_DVD-ROM_*']
+      generic: /dev/sg1
 ```
 
 The ripper pod requests the resource `devices.windsorcli.dev/ripper`. Core advertises it only on a node where a pattern matches, and mounts the drive at `/dev/sr0` in the pod. `jellyfin.ripper.device` sets the key when it is not `ripper`. The pod runs without `privileged`, and the `jellyfin` namespace keeps Pod Security `baseline`. The ripper has no access to other devices of the node.
 
-Blu-ray rips through MakeMKV may need the `SYS_RAWIO` capability, and some drives need the SCSI generic node, `/dev/sg0`, which core mounts when you set `generic` on the device. Neither is tested. `jellyfin.ripper.raw_io` adds `SYS_RAWIO`. Pod Security `baseline` rejects that capability, so the `jellyfin` namespace then enforces `privileged`, and every pod in it can run privileged. The audit and warn levels stay at `baseline`.
+**Device permissions.** Talos creates the drive nodes with mode `0600` and owner `root:root`, and ARM runs as UID 1000. Before ARM starts, the ripper container gives `/dev/sr0` and `/dev/sg0` to the `cdrom` group with mode `0660`. The `arm` user is a member of that group. This changes only the nodes in the pod, not the nodes of the host.
+
+**SCSI generic node.** MakeMKV reads a drive through its SCSI generic node, so set `generic` on the device. Core mounts that node at `/dev/sg0`. To find the node, list `/sys/class/block/sr0/device/scsi_generic` on the node that has the drive. The number can change after the node restarts or the drive moves. A wrong number gives the pod raw access to another disk, so check it after each change. A rip through the `sg` node is not tested.
+
+Blu-ray rips through MakeMKV may also need the `SYS_RAWIO` capability. This is not tested. `jellyfin.ripper.raw_io` adds `SYS_RAWIO`. Pod Security `baseline` rejects that capability, so the `jellyfin` namespace then enforces `privileged`, and every pod in it can run privileged. The audit and warn levels stay at `baseline`.
 
 **Architecture.** The pinned image is a multi-architecture index with `amd64`, `arm64`, and `arm` entries, and the init container uses the same image. The repository has no test on arm64 hardware, and nothing in this app has run on it yet.
 

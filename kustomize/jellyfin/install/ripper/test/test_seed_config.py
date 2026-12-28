@@ -71,5 +71,22 @@ class SeedConfig(unittest.TestCase):
         self.assertLessEqual({*mounts("ripper"), "/home/arm/media"}, set(paths))
 
 
+class DriveAccess(unittest.TestCase):
+    def test_gives_each_present_drive_node_to_cdrom(self):
+        query = '.spec.template.spec.containers[] | select(.name == "ripper") | .command[2]'
+        script = subprocess.check_output(["yq", query, str(DEPLOYMENT)], text=True)
+        for present in (("sr0",), ("sr0", "sg0")):
+            with self.subTest(present=present), tempfile.TemporaryDirectory() as tmp:
+                for name in present:
+                    Path(tmp, name).touch()
+                stub = 'chgrp() { echo "chgrp $*"; }\nchmod() { echo "chmod $*"; }\n'
+                body = script.replace("/dev/", f"{tmp}/").replace("exec /sbin/my_init", "echo my_init")
+                output = subprocess.check_output(["/bin/sh", "-c", stub + body], text=True)
+                expected = []
+                for name in present:
+                    expected += [f"chgrp cdrom {tmp}/{name}", f"chmod 0660 {tmp}/{name}"]
+                self.assertEqual(output.splitlines(), [*expected, "my_init"])
+
+
 if __name__ == "__main__":
     unittest.main()

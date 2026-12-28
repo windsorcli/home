@@ -90,6 +90,18 @@ spec:
         - name: ripper
           # artifact: type=image name=docker.io/automaticrippingmachine/automatic-ripping-machine
           image: docker.io/automaticrippingmachine/automatic-ripping-machine:2.24.4@sha256:4c8fc93f05e29fede199bb14c96eb27c549bd4520af439fe4b07c6a55a5abe1f
+          # Talos makes the drive nodes 0600 root:root, and the arm user is in the cdrom group.
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              for dev in /dev/sr0 /dev/sg0; do
+                [ -e "$dev" ] || continue
+                chgrp cdrom "$dev"
+                chmod 0660 "$dev"
+              done
+              exec /sbin/my_init
           ports:
             - name: http
               containerPort: 8080
