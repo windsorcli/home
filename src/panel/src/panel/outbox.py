@@ -13,10 +13,10 @@ MAX_QUEUED = 512
 
 def _key(topic: str, payload: str) -> Hashable:
     """The topic, with the attribute names of a JSON object payload."""
-    # A restore needs the level before it to reach the dimmer first.
-    restore = str(zwave.DIMMER_LAST_LEVEL)
-    if payload == restore and topic.endswith(f"/{zwave.DIMMER}/targetValue/set"):
-        return (topic, restore)
+    # An off or a restore must not replace the level that the restore returns to.
+    switching = ("0", str(zwave.DIMMER_LAST_LEVEL))
+    if payload in switching and topic.endswith(f"/{zwave.DIMMER}/targetValue/set"):
+        return (topic, payload)
     if not payload.startswith("{"):
         return topic
     try:
@@ -36,8 +36,9 @@ class Outbox:
     A coalescing message replaces the queued payload of the same topic and moves to the end of
     the queue, so a slider that sends many levels sends the last one, after the commands before it.
     JSON objects merge only when they set the same attributes, because a Zigbee bulb takes each
-    attribute on one topic. A Z-Wave restore of the last level does not replace a queued level.
-    A message put with `coalesce=False` is kept apart, and only an identical topic and payload that is still queued merges with it.
+    attribute on one topic. A Z-Wave dimmer off or restore of the last level does not replace a
+    queued level. A message put with `coalesce=False` is kept apart, and only an identical topic
+    and payload that is still queued merges with it.
     """
 
     def __init__(self, send: Callable[[str, str], None], rate: float = 20.0) -> None:

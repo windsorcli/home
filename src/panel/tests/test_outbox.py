@@ -80,4 +80,12 @@ def test_a_restore_of_the_last_zwave_level_follows_the_level_before_it():
     box.put([(level, "255")])
     assert list(box._queue.values()) == [(level, "40"), (level, "255")]
     box.put([(level, "0")])
-    assert list(box._queue.values()) == [(level, "255"), (level, "0")]
+    assert list(box._queue.values()) == [(level, "40"), (level, "255"), (level, "0")]
+
+
+def test_a_zwave_off_keeps_the_level_that_a_restore_returns_to():
+    box = Outbox(lambda topic, payload: None)
+    level = "zwave/home/7/38/0/targetValue/set"
+    for payload in ("40", "0", "255"):
+        box.put([(level, payload)])
+    assert list(box._queue.values()) == [(level, "40"), (level, "0"), (level, "255")]

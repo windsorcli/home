@@ -195,8 +195,8 @@ names to show.
 Commands go through a paced queue, so dragging a slider sends only the latest
 value. The queue replaces a message with a later one for the same topic. Two
 Zigbee messages for one bulb merge only when they set the same attributes.
-A Z-Wave command that restores the last level of a dimmer does not replace a
-queued level.
+A Z-Wave command that turns a dimmer off or restores its last level does not
+replace a queued level.
 
 Responses carry a Content-Security-Policy
 with `connect-src 'self'`, so a dashboard can reach only this API.
