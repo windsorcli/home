@@ -15,7 +15,7 @@ requires:
       - dns.private_domain
     message: Home Assistant publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
   - when: (home.homeassistant.gateway ?? 'internal') == 'external' || (home.homeassistant.gateway ?? 'internal') == 'both'
-    message: home.homeassistant.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.homeassistant.gateway to internal, or remove it.
+    message: home.homeassistant.gateway is external or both, but home v0.1.0 has no external gateway, because home does not support dns.public_domain. Set home.homeassistant.gateway to internal, or remove it.
   - when: home.homeassistant.database.enabled == true && database.postgres.enabled != true
     message: home.homeassistant.database.enabled is true, but database.postgres.enabled is off, so core runs no CloudNativePG operator. Set database.postgres.enabled to true, or set home.homeassistant.database.enabled to false.
   - when: >-
@@ -41,7 +41,7 @@ flux:
     install:
       components:
         - home-assistant
-        - "${(topology ?? 'single-node') == 'ha' && ((cluster.storage.driver ?? 'openebs') == 'mayastor' || (cluster.storage.driver ?? 'openebs') == 'longhorn') ? 'home-assistant/storage/replicated' : ''}"
+        - "${(topology ?? 'single-node') == 'ha' && (storage_effective.driver == 'mayastor' || storage_effective.driver == 'longhorn') ? 'home-assistant/storage/replicated' : ''}"
         - "${len(home.homeassistant.custom_components ?? []) > 0 ? 'home-assistant/custom-components' : ''}"
         - home-assistant/config
         - "${home.homeassistant.config.secrets != nil ? 'home-assistant/secrets' : ''}"

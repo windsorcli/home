@@ -157,9 +157,9 @@ cases:
 
   - name: adds the replicated storage class to each volume
     values:
-      cluster:
-        storage:
-          driver: mayastor
+      platform: docker
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -172,6 +172,77 @@ cases:
             components:
               - jellyfin
               - storage/replicated
+
+  - name: sizes the media volume and sets its class
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_size: 100Gi
+        media_storage_class: bulk
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - volume/media
+            substitutions:
+              jellyfin_media_size: 100Gi
+              jellyfin_media_storage_class: bulk
+
+  - name: keeps the other volumes on storage_class when the media class is set
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+        media_storage_class: bulk
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - storage/single
+              - volume/media
+
+  - name: orders the media class after the storage class with the ripper on
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        storage_class: single
+        media_storage_class: bulk
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - ripper
+              - storage/single
+              - volume/media
+
+  - name: keeps the 500Gi media volume when media_size is unset
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            substitutions:
+              jellyfin_media_size: 500Gi
 
   - name: publishes the route under the private domain
     values:
@@ -208,9 +279,9 @@ cases:
 
   - name: accepts a jellyfin.storage_class override
     values:
-      cluster:
-        storage:
-          driver: mayastor
+      platform: docker
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -234,7 +305,34 @@ cases:
         storage_class: fast
     expectError: true
 
+  - name: rejects a jellyfin.media_size that is not a quantity
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_size: big
+    expectError: true
+
+  - name: rejects a jellyfin.media_storage_class that is not a name
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        media_storage_class: Bulk Pool
+    expectError: true
+
   - name: rejects an unknown jellyfin key
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_name: worker-1
+    expectError: true
+
+  - name: passes the node selector to the Jellyfin workload
     values:
       dns:
         private_domain: home.example.com
@@ -242,6 +340,58 @@ cases:
         enabled: true
         node_selector:
           disk: ssd
+          zone: a
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - node-selector
+            substitutions:
+              jellyfin_node_selector: '{  "disk": "ssd",  "zone": "a"}'
+
+  - name: passes the node selector to the ripper
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: ssd
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - ripper
+              - ripper-node-selector
+
+  - name: adds no node-selector component for an empty jellyfin selector
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector: {}
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - node-selector
+
+  - name: rejects a jellyfin.node_selector value that is not a string
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: 1
     expectError: true
 
   - name: fails composition without dns.private_domain
@@ -300,6 +450,7 @@ cases:
 
   - name: fails composition for jellyfin.storage_class replicated on the default driver
     values:
+      platform: docker
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -309,9 +460,9 @@ cases:
 
   - name: fails composition for jellyfin.storage_class replicated on longhorn without ha
     values:
-      cluster:
-        storage:
-          driver: longhorn
+      platform: docker
+      storage:
+        driver: longhorn
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -321,10 +472,10 @@ cases:
 
   - name: accepts jellyfin.storage_class replicated on longhorn with ha
     values:
+      platform: docker
       topology: ha
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -333,9 +484,9 @@ cases:
 
   - name: accepts jellyfin.storage_class replicated on mayastor
     values:
-      cluster:
-        storage:
-          driver: mayastor
+      platform: docker
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -344,9 +495,9 @@ cases:
 
   - name: fails composition for jellyfin.storage_class replicated on openebs
     values:
-      cluster:
-        storage:
-          driver: openebs
+      platform: docker
+      storage:
+        driver: openebs
       dns:
         private_domain: home.example.com
       jellyfin:
@@ -566,4 +717,188 @@ cases:
         ripper:
           enabled: true
           privileged: false
+    expectError: true
+
+  - name: deploys the read-only share with its address and login
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - share
+            substitutions:
+              jellyfin_share_ip: 192.168.1.50
+              jellyfin_share_hostname: share.home.example.com
+              jellyfin_share_read_only: "true"
+          secrets:
+            jellyfin-share:
+              namespaces: [jellyfin]
+              data:
+                username: "${jellyfin.share.username ?? ''}"
+                password: "${jellyfin.share.password ?? ''}"
+
+  - name: makes the share writable
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+          writable: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            substitutions:
+              jellyfin_share_read_only: "false"
+
+  - name: pins the share with the Jellyfin node selector
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: ssd
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - node-selector
+              - share
+              - share-node-selector
+
+  - name: deploys no share when the share is off
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: false
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - share
+
+  - name: fails composition for the share without jellyfin
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: false
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+    expectError: true
+
+  - name: fails composition for the share without share.ip
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          username: viewer
+          password: test-only-password
+    expectError: true
+
+  - name: fails composition for the share without share.username
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          password: test-only-password
+    expectError: true
+
+  - name: fails composition for the share without share.password
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+    expectError: true
+
+  - name: rejects an invalid share address
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: nas.local
+          username: viewer
+          password: test-only-password
+    expectError: true
+
+  - name: rejects an unknown share key
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+          guest: true
+    expectError: true
+
+  - name: fails composition for the share on a cloud platform
+    values:
+      platform: aws
+      aws:
+        region: us-east-2
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
     expectError: true

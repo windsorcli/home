@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: share
+  namespace: jellyfin
+  annotations:
+    # Each load balancer driver reads its own annotation.
+    lbipam.cilium.io/ips: "${jellyfin_share_ip}"
+    kube-vip.io/loadbalancerIPs: "${jellyfin_share_ip}"
+    metallb.io/loadBalancerIPs: "${jellyfin_share_ip}"
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  selector:
+    app: share
+  ports:
+    - name: smb
+      port: 445
+      targetPort: smb

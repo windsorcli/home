@@ -4,7 +4,7 @@ metadata:
   name: app-jellyfin
   description: Jellyfin media server with Intel GPU transcoding where the cluster has one, and the Automatic Ripping Machine that rips discs into its library (opt-in)
 
-when: jellyfin.enabled == true || (jellyfin.ripper.enabled ?? false) == true
+when: jellyfin.enabled == true || (jellyfin.ripper.enabled ?? false) == true || (jellyfin.share.enabled ?? false) == true
 
 requires:
   - when: (jellyfin.ripper.enabled ?? false) == true && jellyfin.enabled != true
@@ -12,13 +12,24 @@ requires:
   - paths:
       - dns.private_domain
     message: Jellyfin publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
-  - when: (jellyfin.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+  - when: (jellyfin.storage_class ?? 'single') == 'replicated' && !(storage_effective.driver == 'mayastor' || (storage_effective.driver == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: jellyfin.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove jellyfin.storage_class.
   - when: (jellyfin.gateway ?? 'internal') == 'external' || (jellyfin.gateway ?? 'internal') == 'both'
-    message: jellyfin.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set jellyfin.gateway to internal, or remove it.
+    message: jellyfin.gateway is external or both, but home v0.1.0 has no external gateway, because home does not support dns.public_domain. Set jellyfin.gateway to internal, or remove it.
 
   - when: (jellyfin.ripper.enabled ?? false) == true && (devices.enabled ?? false) != true
     message: The ripper gets the optical drive from the core device plugin. Set devices.enabled to true, and add the drive under devices.optical.<name>.block in core.
+
+  - when: (jellyfin.share.enabled ?? false) == true && jellyfin.enabled != true
+    message: jellyfin.share.enabled is true, but jellyfin is off. The share serves the jellyfin-media volume. Set jellyfin.enabled to true, or set jellyfin.share.enabled to false.
+  - when: (jellyfin.share.enabled ?? false) == true
+    paths:
+      - jellyfin.share.ip
+      - jellyfin.share.username
+      - jellyfin.share.password
+    message: The media share needs its own load balancer address and a login. Set jellyfin.share.ip, jellyfin.share.username, and jellyfin.share.password from a secret.
+  - when: (jellyfin.share.enabled ?? false) == true && (platform ?? '') in ['aws', 'azure', 'gcp', 'hetzner']
+    message: jellyfin.share.enabled is true, but a load balancer on this platform can get a public address. The share is for a home network, so set jellyfin.share.enabled to false.
 
 config:
   - name: jellyfin_gateway
@@ -36,6 +47,7 @@ config:
 # =============================================================================
 # Core installs before home, so the csi and gateway layers exist when these apply.
 # Jellyfin requests an Intel GPU only when a node has the intel driver in core.
+# volume/media sorts after storage/*, so its class wins on the jellyfin-media volume.
 flux:
   - name: jellyfin
     path: jellyfin
@@ -46,8 +58,15 @@ flux:
         - "${jellyfin_intel_gpu == true ? 'gpu/intel' : ''}"
         - "${jellyfin.storage_class == 'single' ? 'storage/single' : ''}"
         - "${jellyfin.storage_class == 'replicated' ? 'storage/replicated' : ''}"
+        - "${(jellyfin.media_storage_class ?? '') != '' ? 'volume/media' : ''}"
+        # An empty selector adds no patch.
+        - "${len(jellyfin.node_selector ?? {}) > 0 ? 'node-selector' : ''}"
       timeout: 10m
       interval: 5m
+      substitutions:
+        jellyfin_media_size: ${jellyfin.media_size ?? '500Gi'}
+        jellyfin_media_storage_class: ${jellyfin.media_storage_class ?? ''}
+        jellyfin_node_selector: '${replace(toJSON(jellyfin.node_selector ?? {}), "\n", "")}'
     resources:
       - name: routes
         components:
@@ -64,6 +83,8 @@ flux:
       components:
         - ripper
         - "${(jellyfin.ripper.raw_io ?? false) == true ? 'ripper-rawio' : ''}"
+        # A selector change also restarts the ripper, which releases the media volume.
+        - "${len(jellyfin.node_selector ?? {}) > 0 ? 'ripper-node-selector' : ''}"
       substitutions:
         ripper_device: ${jellyfin.ripper.device ?? 'ripper'}
     resources:
@@ -83,3 +104,22 @@ flux:
           makemkv-key: ${jellyfin.ripper.makemkv_key ?? ''}
           omdb-api-key: ${jellyfin.ripper.omdb_api_key ?? ''}
           tmdb-api-key: ${jellyfin.ripper.tmdb_api_key ?? ''}
+
+  # The SMB share joins the jellyfin Flux layer, and its pod affinity keeps it on the Jellyfin node.
+  - name: jellyfin
+    when: jellyfin.enabled == true && (jellyfin.share.enabled ?? false) == true
+    install:
+      components:
+        - share
+        # A selector change also restarts the share, which releases the media volume.
+        - "${len(jellyfin.node_selector ?? {}) > 0 ? 'share-node-selector' : ''}"
+      substitutions:
+        jellyfin_share_ip: ${jellyfin.share.ip ?? ''}
+        jellyfin_share_hostname: share.${dns.private_domain}
+        jellyfin_share_read_only: "${(jellyfin.share.writable ?? false) == true ? 'false' : 'true'}"
+    secrets:
+      jellyfin-share:
+        namespaces: [jellyfin]
+        data:
+          username: ${jellyfin.share.username ?? ''}
+          password: ${jellyfin.share.password ?? ''}

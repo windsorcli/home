@@ -12,10 +12,10 @@ requires:
   - paths:
       - dns.private_domain
     message: Frigate publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
-  - when: (home.frigate.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+  - when: (home.frigate.storage_class ?? 'single') == 'replicated' && !(storage_effective.driver == 'mayastor' || (storage_effective.driver == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: home.frigate.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.frigate.storage_class.
   - when: (home.frigate.gateway ?? 'internal') == 'external' || (home.frigate.gateway ?? 'internal') == 'both'
-    message: home.frigate.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.frigate.gateway to internal, or remove it.
+    message: home.frigate.gateway is external or both, but home v0.1.0 has no external gateway, because home does not support dns.public_domain. Set home.frigate.gateway to internal, or remove it.
   - when: (home.frigate.hostname ?? '') != '' && !(home.frigate.hostname endsWith ('.' + dns.private_domain))
     message: home.frigate.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove home.frigate.hostname.
 

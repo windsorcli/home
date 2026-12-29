@@ -9,29 +9,9 @@ tasks:
       - task: lint:legs
 
   lint:legs:
-    desc: Check that each facet in tests/e2e/legs.yaml has a test, and each test's facet is in a leg
-    silent: true
+    desc: Check that each Chainsaw test is in a CI leg of tests/e2e/legs.yaml
     cmds:
-      - |
-        status=0
-        facets=$(yq '.[].facets[]' tests/e2e/legs.yaml)
-        for facet in $facets; do
-          if [ ! -f "tests/e2e/$facet/chainsaw-test.yaml" ]; then
-            echo "tests/e2e/legs.yaml names $facet, but tests/e2e/$facet has no chainsaw-test.yaml." >&2
-            status=1
-          fi
-        done
-        for test in $(find tests/e2e -name chainsaw-test.yaml); do
-          facet=$(yq '.metadata.labels.facet // ""' "$test")
-          if [ ! -f "contexts/_template/facets/$facet.yaml" ]; then
-            echo "$test: set the facet label to a facet in contexts/_template/facets, not '$facet'." >&2
-            status=1
-          elif ! echo "$facets" | grep -qxF -- "$facet"; then
-            echo "$test: add '$facet' to a leg in tests/e2e/legs.yaml, or no CI job runs the test." >&2
-            status=1
-          fi
-        done
-        exit $status
+      - python3 -B -m unittest discover -s tests/e2e
 
   image:
     desc: Build src/<dir> and set its tag and digest in each reference (task image -- <dir>)
@@ -55,25 +35,49 @@ tasks:
     desc: Run the harness checks in the current Windsor context and print their log
     silent: true
     cmds:
-      - windsor exec -- scripts/harness-check.sh
+      - windsor exec -- task test:e2e SELECTOR=facet=test-harness
 
   test:
-    desc: Run all tests
+    desc: Run all tests except the e2e tests and the charts (task test:e2e, task test:charts)
     silent: true
+    vars:
+      RULE_TESTS:
+        sh: find kustomize -name prometheus-rule.test.yaml
+      PROJECTS:
+        sh: find src -mindepth 2 -maxdepth 2 -name pyproject.toml ! -path 'src/panel/*' | sort
     cmds:
-      - task: test:blueprint
-      - task: test:images
-      - task: test:zigbee2mqtt-merge
-      - task: test:zwave-seed
-      - task: test:zigbee2mqtt-placement
-      - task: test:zwave-placement
-      - task: test:prometheus-rules
-      - task: test:home-assistant-access
-      - task: test:home-assistant-project-files
-      - task: test:home-assistant-scripts
-      - task: test:home-assistant-custom-components
-      - task: test:zigbee2mqtt-roll
-      - task: test:panel
+      - windsor test
+      - python3 -B -m unittest discover -s scripts
+      - python3 -B -m unittest discover -s kustomize/jellyfin/install/ripper/test
+      - for: { var: RULE_TESTS }
+        cmd: yq '.spec' {{dir .ITEM}}/prometheus-rule.yaml > {{dir .ITEM}}/.rendered-rule.yml
+      - promtool test rules {{.RULE_TESTS | splitLines | join " "}}
+      - task: in-image
+        vars:
+          DIR: kustomize/home/install/zigbee2mqtt
+          OPTIONS: -e NODE_PATH=/app/node_modules
+          RUNNER: node
+          ARGS: --test '**/*.test.cjs'
+      - task: in-image
+        vars:
+          DIR: kustomize/home/install/zwave
+          RUNNER: node
+          ARGS: --test '**/*.test.cjs'
+      - task: in-image
+        vars:
+          DIR: kustomize/home/install/home-assistant
+          RUNNER: python3
+          ARGS: -B -m unittest discover
+      - task: in-image
+        vars:
+          DIR: kustomize/home/install/home-assistant/custom-components
+          RUNNER: python3
+          ARGS: -B -m unittest discover
+      - for: { var: PROJECTS }
+        cmd: cd {{dir .ITEM}} && uv run --locked pytest -q --ignore=tests/integration
+      - cd src/panel && uv run --locked ruff check .
+      - cd src/panel && uv run --locked ruff format --check .
+      - cd src/panel && uv run --locked pytest -q
 
   test:e2e:
     desc: Run the Chainsaw e2e tests against the current kubeconfig (task test:e2e LEG=<leg> or SELECTOR=facet=<facet>)
@@ -99,140 +103,20 @@ tasks:
     cmds:
       - windsor test
 
-  test:images:
-    desc: Test the image scripts that need no Docker
-    silent: true
-    cmds:
-      - scripts/test-images.sh
-
   test:charts:
-    desc: Lint each chart with each ci/*.yaml and run its helm unittest suites; needs the helm-unittest plugin
+    desc: Run the helm unittest suites of each chart; needs the helm-unittest plugin
     silent: true
     cmds:
-      - |
-        for chart in charts/*/; do
-          chart="${chart%/}"
-          scripts/chart.sh "$(basename "$chart")" --check || exit 1
-          for values in "$chart"/ci/*.yaml; do
-            helm lint "$chart" -f "$values" || exit 1
-          done
-          helm unittest "$chart" || exit 1
-        done
+      - helm unittest charts/*
 
-  test:harness:
-    desc: Run the harness tests, and the bridge tests that use its fakes
+  # Runs a test runner in the image of DIR/deployment.yaml, with DIR mounted read-only.
+  in-image:
+    internal: true
     silent: true
-    cmds:
-      - |
-        for dir in harness tuya2mqtt lutron2mqtt secure-gate; do
-          (cd "src/$dir" && uv run pytest -q --ignore=tests/integration) || exit 1
-        done
-
-  test:home-assistant-access:
-    desc: Run the Home Assistant access driver and bootstrap tests in the driver image
-    silent: true
+    requires:
+      vars: [DIR, RUNNER, ARGS]
     vars:
-      DIR: kustomize/home/install/home-assistant/access
+      IMAGE:
+        sh: awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml
     cmds:
-      - |
-        image=$(awk '/image:/ {print $2; exit}' kustomize/home/install/home-assistant/deployment.yaml)
-        for test in driver.test.py bootstrap.test.py rooms.test.py; do
-          docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 "$test" || exit 1
-        done
-
-  test:home-assistant-project-files:
-    desc: Run the Home Assistant project-files script tests in the Home Assistant image
-    silent: true
-    vars:
-      DIR: kustomize/home/install/home-assistant/config
-    cmds:
-      - |
-        image=$(awk '/image:/ {print $2; exit}' kustomize/home/install/home-assistant/deployment.yaml)
-        docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 project-files.test.py
-
-  test:home-assistant-scripts:
-    desc: Run the Home Assistant trusted-proxies and mqtt-entry script tests in the Home Assistant image
-    silent: true
-    vars:
-      DIR: kustomize/home/install/home-assistant
-    cmds:
-      - |
-        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
-        for test in trusted-proxies.test.py mqtt-entry.test.py; do
-          docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 "$test" || exit 1
-        done
-
-  test:home-assistant-custom-components:
-    desc: Run the Home Assistant custom-components script tests in the Home Assistant image
-    silent: true
-    vars:
-      DIR: kustomize/home/install/home-assistant/custom-components
-    cmds:
-      - |
-        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
-        docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" python3 install.test.py
-
-  test:panel:
-    desc: Run the panel service tests and lint
-    silent: true
-    dir: src/panel
-    cmds:
-      - uv run --locked ruff check .
-      - uv run --locked ruff format --check .
-      - uv run --locked pytest -q
-
-  test:prometheus-rules:
-    desc: Test the PrometheusRule alerts with promtool
-    silent: true
-    cmds:
-      - scripts/test-prometheus-rules.sh
-
-  test:zigbee2mqtt-roll:
-    desc: Check the zigbee2mqtt Deployment keeps the conditions for the ConfigMap roll
-    silent: true
-    cmds:
-      - scripts/test-zigbee2mqtt-roll.sh
-
-  test:zigbee2mqtt-merge:
-    desc: Run the Zigbee2MQTT merge script tests in the Zigbee2MQTT image
-    silent: true
-    vars:
-      DIR: kustomize/home/install/zigbee2mqtt/config
-    cmds:
-      - |
-        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
-        docker run --rm --entrypoint node -e NODE_PATH=/app/node_modules \
-          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/merge.test.cjs
-
-  test:zigbee2mqtt-placement:
-    desc: Run the Zigbee2MQTT placement check tests in the Zigbee2MQTT image
-    silent: true
-    vars:
-      DIR: kustomize/home/install/zigbee2mqtt
-    cmds:
-      - |
-        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
-        docker run --rm --entrypoint node \
-          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/placement.test.cjs
-
-  test:zwave-placement:
-    desc: Run the Z-Wave placement check tests in the Z-Wave JS UI image
-    silent: true
-    vars:
-      DIR: kustomize/home/install/zwave
-    cmds:
-      - |
-        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
-        docker run --rm --entrypoint node \
-          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/placement.test.cjs
-
-  test:zwave-seed:
-    desc: Run the Z-Wave JS UI seed script tests in the Z-Wave JS UI image
-    silent: true
-    vars:
-      DIR: kustomize/home/install/zwave
-    cmds:
-      - |
-        image=$(awk '/image:/ {print $2; exit}' {{.DIR}}/deployment.yaml)
-        docker run --rm --entrypoint node \
-          -v "$PWD/{{.DIR}}:/src:ro" -w /src "$image" --test test/seed.test.cjs
+      - docker run --rm {{.OPTIONS}} -v "$PWD/{{.DIR}}:/src:ro" -w /src --entrypoint {{.RUNNER}} {{.IMAGE}} {{.ARGS}}

@@ -26,7 +26,7 @@ import logging
 import math
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from enum import StrEnum
 from importlib import resources
@@ -79,6 +79,8 @@ class DpType(StrEnum):
     STRING = "string"
     BITFIELD = "bitfield"
     RAW = "raw"
+    COLOR = "color"
+    """A `colour_data_v2` string: hue, saturation, and value as four hex digits each."""
 
 
 class Component(StrEnum):
@@ -94,7 +96,13 @@ class Component(StrEnum):
 
 type DpValue = bool | int | str
 
-_WRITABLE_TYPES: Final = frozenset({DpType.BOOLEAN, DpType.INTEGER, DpType.ENUM})
+_WRITABLE_TYPES: Final = frozenset({DpType.BOOLEAN, DpType.INTEGER, DpType.ENUM, DpType.COLOR})
+MAX_HUE: Final = 360
+MAX_PERCENT: Final = 100
+MAX_COLOR_LEVEL: Final = 1000
+"""The top saturation and value of a `colour_data_v2` string."""
+_COLOR_RE: Final = re.compile(r"[0-9a-fA-F]{12}")
+_HS_RE: Final = re.compile(r"([0-9]{1,3}),([0-9]{1,3})")
 _WRITABLE_COMPONENTS: Final = frozenset({"switch", "number", "select"})
 _SUPPORTED: Final = frozenset(c.value for c in Component)
 _PRIMARY_DP: Final = {
@@ -135,7 +143,18 @@ _REPORTED_TYPES: Final = {
     DpType.STRING: (str,),
     DpType.BITFIELD: (int,),
     DpType.RAW: (int, str),
+    DpType.COLOR: (str,),
 }
+
+
+def parse_color(raw: object) -> tuple[int, int, int] | None:
+    """Split a `colour_data_v2` string into hue, saturation, and value, or return None."""
+    if not isinstance(raw, str) or not _COLOR_RE.fullmatch(raw):
+        return None
+    hue, saturation, value = (int(raw[i : i + 4], 16) for i in (0, 4, 8))
+    if hue > MAX_HUE or saturation > MAX_COLOR_LEVEL or value > MAX_COLOR_LEVEL:
+        return None
+    return hue, saturation, value
 
 
 @dataclass(frozen=True)
@@ -167,6 +186,8 @@ class Entity:
 
         A boolean payload is `ON` or `OFF`. An integer payload is a plain decimal in
         display units; the method applies `scale` and checks `minimum`, `maximum`, and `step`.
+        A color payload is `hue,saturation`, from `0,0` to `360,100`; the method returns the
+        first eight hex digits of the DP value, and the caller adds the four digits of the value.
         An enum payload is one of `options`; the method returns the matching raw value.
 
         Args:
@@ -196,8 +217,19 @@ class Entity:
                     if label == payload:
                         return raw
                 return payload
+            case DpType.COLOR:
+                return self._validate_color(payload)
             case _:
                 raise ValidationError("DP type is not writable")
+
+    def _validate_color(self, payload: str) -> str:
+        match = _HS_RE.fullmatch(payload)
+        if match is None:
+            raise ValidationError("payload is not hue,saturation")
+        hue, saturation = int(match[1]), int(match[2])
+        if hue > MAX_HUE or saturation > MAX_PERCENT:
+            raise ValidationError("payload is above the maximum")
+        return f"{hue:04x}{saturation * MAX_COLOR_LEVEL // MAX_PERCENT:04x}"
 
     def _validate_integer(self, payload: str) -> int:
         if not _NUMBER_RE.fullmatch(payload):
@@ -235,6 +267,11 @@ class Entity:
                 if isinstance(raw, bool) or not isinstance(raw, int):
                     raise FormatError(f"expected an integer, got {kind}")
                 return f"{Decimal(raw).scaleb(-self.scale):.{self.scale}f}"
+            case DpType.COLOR:
+                color = parse_color(raw)
+                if color is None:
+                    raise FormatError("value is not a color of 12 hex digits")
+                return f"{color[0]},{round(color[1] * MAX_PERCENT / MAX_COLOR_LEVEL)}"
             case _:
                 if isinstance(raw, bool) or not isinstance(raw, (int, str)):
                     raise FormatError(f"expected a string or an integer, got {kind}")
@@ -285,13 +322,24 @@ class Entity:
 
 @dataclass(frozen=True)
 class Light:
-    """A Home Assistant light made from a switch, a brightness, and a colour temperature DP."""
+    """A Home Assistant light made from a switch and optional brightness, warmth, and color DPs.
+
+    `mode` and `color` are both set or both None.
+    """
 
     key: str
     name: str
     switch: Entity
     brightness: Entity | None = None
     color_temp: Entity | None = None
+    mode: Entity | None = None
+    color: Entity | None = None
+
+    @property
+    def members(self) -> tuple[Entity, ...]:
+        """Every entity of the light."""
+        parts = (self.switch, self.brightness, self.color_temp, self.mode, self.color)
+        return tuple(e for e in parts if e is not None)
 
 
 @dataclass(frozen=True)
@@ -314,13 +362,7 @@ class Profile:
     @property
     def light_members(self) -> frozenset[str]:
         """The keys of the entities that belong to a light. Discovery skips these."""
-        keys: set[str] = set()
-        for light in self.lights:
-            keys.add(light.switch.key)
-            for member in (light.brightness, light.color_temp):
-                if member is not None:
-                    keys.add(member.key)
-        return frozenset(keys)
+        return frozenset(e.key for light in self.lights for e in light.members)
 
     @property
     def forced_dps(self) -> frozenset[int]:
@@ -929,6 +971,7 @@ def _build_entity(
             DpType.BOOLEAN: Component.SWITCH,
             DpType.INTEGER: Component.NUMBER,
             DpType.ENUM: Component.SELECT,
+            DpType.COLOR: Component.SENSOR,
         }[dp_type]
     else:
         component = _read_only_component(dp_type)
@@ -988,15 +1031,57 @@ def _build_light(
     color_temp = _light_level(spec, temp_dp, mapping, keys, f"{base}_color_temp")
     if color_temp is not None and (color_temp.minimum or 0) >= (color_temp.maximum or 0):
         color_temp = None
-    members = [switch] + [m for m in (brightness, color_temp) if m is not None]
+    mode, color = _light_color(spec, mapping, keys, reported, base)
+    levels = (brightness, color_temp, mode, color)
+    members = [switch] + [m for m in levels if m is not None]
     light = Light(
         key=keys.take(base, switch_dp.dp),
         name=spec.name or _title(spec.hint or "light"),
         switch=switch,
         brightness=brightness,
         color_temp=color_temp,
+        mode=mode,
+        color=color,
     )
     return members, light
+
+
+def _light_color(
+    spec: EntitySpec,
+    mapping: Mapping[int, MappingDp],
+    keys: _Keys,
+    reported: Mapping[int, object] | None,
+    base: str,
+) -> tuple[Entity | None, Entity | None]:
+    """Make the mode and color entities. A device gets them only when it reports both DPs.
+
+    Unlike the other optional DPs of a light, they are not assumed before the device reports,
+    because many bulbs of one category have no color.
+    """
+    by_name = {d.name: d for d in spec.dps}
+    mode_dp, color_dp = by_name.get("work_mode"), by_name.get("color")
+    if mode_dp is None or color_dp is None or not reported:
+        return None, None
+    if mode_dp.dp not in reported or parse_color(reported.get(color_dp.dp)) is None:
+        return None, None
+    mode_shape = _resolve(mode_dp, mapping.get(mode_dp.dp))
+    color_shape = _resolve(color_dp, mapping.get(color_dp.dp))
+    if mode_shape is None or mode_shape.dp_type is not DpType.ENUM or color_shape is None:
+        return None, None
+    mode = _build_entity(
+        spec, mode_dp, mode_shape, keys, key_hint=f"{base}_mode", force_writable=True
+    )
+    color = _build_entity(
+        spec,
+        color_dp,
+        replace(color_shape, dp_type=DpType.COLOR),
+        keys,
+        key_hint=f"{base}_color",
+        force_writable=True,
+    )
+    if mode is None or not mode.writable or color is None or not color.writable:
+        return None, None
+    return mode, color
 
 
 def _light_level(

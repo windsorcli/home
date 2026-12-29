@@ -31,7 +31,7 @@ Set the keys below `home.panel` in the context values. The facet is
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Run the panel. Needs `mqtt.enabled` and `home.tuya2mqtt` or `home.zigbee2mqtt`. |
+| `enabled` | `false` | Run the panel. Needs `mqtt.enabled` and `home.tuya2mqtt`, `home.zigbee2mqtt`, or `home.zwave`. |
 | `client_namespace` | `kiosk` | The namespace whose pods may reach the panel. |
 | `dashboard` | `default` | The dashboard that `/` opens: `default`, or a name in `dashboards`. |
 | `dashboards` | none | The names of your dashboards, at most four. Each is the folder `dashboard/<name>/`. |
@@ -55,8 +55,9 @@ ConfigMap of the panel namespace.
 
 - `areas` gives the rooms: id, name, and icon.
 - `devices` maps a device key to a room and a label. The key is
-  `tuya2mqtt/<name>` or `zigbee2mqtt/<ieee address>`. The panel sends a Zigbee command to
-  `zigbee2mqtt/<friendly name>/set`, and the friendly name MUST start with `home/`.
+  `tuya2mqtt/<name>`, `zigbee2mqtt/<ieee address>`, or `zwave/<node name>`. The panel sends a
+  Zigbee command to `zigbee2mqtt/<friendly name>/set`, and the friendly name MUST start with
+  `home/`. A Z-Wave node MUST have the location `home`.
 - The label `light`, `strip`, or `plug` sets the kind. A device with another
   label or another bridge is ignored.
 
@@ -64,22 +65,27 @@ tuya2mqtt topics use the device ID, not the name. The facet writes the map of
 names to IDs from `home.tuya2mqtt.devices` into the `panel-devices`
 ConfigMap. The map holds no local key.
 
+A Z-Wave value topic carries the node number, so the panel asks Z-Wave JS UI for its nodes and
+matches them by name. It asks when it connects and then each minute, and it reads the answer on
+`zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes`. A Z-Wave strip is ignored.
+
 The panel builds its rooms and devices once at start. Restart it after a
 change to `rooms.yaml`.
 
 ## MQTT access
 
 The facet creates an `MQTTUser` named `panel` with these filters, and no
-others:
+others. The `panel/zwave` component adds the `zwave` filters only when
+`home.zwave.enabled` is `true`:
 
 | Direction | Filters |
 | --- | --- |
-| Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/home/+`, `zigbee2mqtt/bridge/devices` |
-| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/home/+/set`, and `panel/action/+` when `actions` is not empty |
+| Subscribe | `tuya2mqtt/+/+/state`, `zigbee2mqtt/home/+`, `zigbee2mqtt/bridge/devices`, `zwave/home/+/38/0/currentValue`, `zwave/home/+/37/0/currentValue`, `zwave/home/+/51/0/currentColor/+`, and the `getNodes` answer |
+| Publish | `tuya2mqtt/+/+/set`, `zigbee2mqtt/home/+/set`, `zwave/home/+/38/0/targetValue/set`, `zwave/home/+/37/0/targetValue/set`, `zwave/home/+/51/0/targetColor/+/set`, the `getNodes` request, and `panel/action/+` when `actions` is not empty |
 
-The panel borrows the bridge filters from the tuya2mqtt and zigbee2mqtt bridges.
+The panel borrows the bridge filters from the tuya2mqtt, zigbee2mqtt, and zwave users.
 The facet adds the `panel` namespace to `exports.borrowers` of each bridge
-user through the `tuya2mqtt/panel` and `zigbee2mqtt/panel` components. The
+user through the `tuya2mqtt/panel`, `zigbee2mqtt/panel`, and `zwave/panel` components. The
 broker listeners do not change.
 
 The panel owns `panel/action/+`. When `actions` is not empty, the
@@ -91,7 +97,8 @@ under `exports.borrowers`, so a routine can set `mqtt.subscribe:
 [panel/action/+]`.
 
 The panel cannot publish to a `get` topic, a bridge request topic, or the
-Home Assistant discovery root. A compromised page or a compromised panel
+Home Assistant discovery root. The `getNodes` request is the one gateway API
+call it has. A compromised page or a compromised panel
 process can switch lights and plugs, and publish a room id to a
 `panel/action/<name>` topic when `actions` is set. It can do nothing else on
 the broker.
@@ -129,6 +136,7 @@ A command is a JSON object of at most 4096 bytes with the content type
 {"type": "room", "room": "kitchen", "on": true}
 {"type": "room", "room": "kitchen", "brightness": 40}
 {"type": "room", "room": "kitchen", "temp": 400}
+{"type": "room", "room": "kitchen", "color": {"h": 200, "s": 80}}
 {"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "on": false}
 {"type": "device", "device": "tuya2mqtt/bulb-6e7cfa", "temp": 400}
 {"type": "device", "device": "tuya2mqtt/strip-2a91c4", "outlet": "lantern_switch", "on": true}
@@ -146,21 +154,36 @@ coolest. A room command sends it only to the devices that support it, and the
 panel answers 409 when the room has none. The panel sends `temp` without a
 switch command, and answers 400 for `temp` with `on` or `brightness`.
 
-Each device in `/api/info` has a `supports` list, which contains `temp` when
-tuya2mqtt has published `light_color_temp` for the device. In the state, that
-device has a `temp`, and so does its room. The `temp` of a room is the
-average of the devices that are on, or `null` when they are all off.
+`color` is an object with a hue `h` from 0 to 359 and a saturation `s` from 0
+to 100, both integers. Like `temp`, it goes only to the devices that support
+it, does not switch them, and does not go with `on`, `brightness`, or `temp`.
+
+Each device in `/api/info` has a `supports` list and a `dimmable` flag:
+
+| Device | `dimmable` | `temp` | `color` |
+| --- | --- | --- | --- |
+| Tuya light | Always | tuya2mqtt has published `light_color_temp` | tuya2mqtt has published `light_color` |
+| Zigbee light | The definition exposes `brightness` | It exposes `color_temp` | It exposes `color_hs` or `color_xy` |
+| Z-Wave light | The node has a Multilevel Switch value | The node has the Color Switch channels warm white and cold white | The node has the Color Switch channels red, green, and blue |
+
+The panel reads the definition of a Zigbee device from
+`zigbee2mqtt/bridge/devices`. A plug or a strip has neither feature.
+
+A device with `temp` has a `temp` in the state, and so does its room. The
+`temp` of a room is the average of the devices that are on, or `null` when
+they are all off. A device with `color` has a `color` in the state, which is
+`null` when the bulb shows white light.
 
 `supports` and the optional air specs come from messages that the panel has
 received, so they can be incomplete in the first seconds after the panel
 starts. A page that keeps `/api/info` for a long time can test each device in
-the state for `temp`, or read `/api/info` again after a reconnect.
+the state for `temp` and `color`, or read `/api/info` again after a reconnect.
 
 A device command without `outlet` switches every outlet of a strip together.
 With `outlet`, it switches one outlet of a strip. The value is an outlet key
 that the strip has published, such as `lantern_switch`. `outlet` takes only
-`on`: the panel answers 400 for `outlet` with `brightness` or `temp`, or with
-a room command, 404 for an outlet the strip has not published, and 409 when the
+`on`: the panel answers 400 for `outlet` with `brightness`, `temp`, or
+`color`, or with a room command, 404 for an outlet the strip has not published, and 409 when the
 device is not a strip.
 
 The state of a strip has an `outlets` object that maps each outlet key to
@@ -169,8 +192,13 @@ builds `outlets` from the outlet keys that tuya2mqtt has published, so a key
 appears after the strip first reports it. The dashboard chooses the outlet
 names to show.
 
-Commands go through a paced queue that coalesces by topic, so dragging a
-slider sends only the latest value. Responses carry a Content-Security-Policy
+Commands go through a paced queue, so dragging a slider sends only the latest
+value. The queue replaces a message with a later one for the same topic. Two
+Zigbee messages for one bulb merge only when they set the same attributes.
+A Z-Wave command that turns a dimmer off or restores its last level does not
+replace a queued level.
+
+Responses carry a Content-Security-Policy
 with `connect-src 'self'`, so a dashboard can reach only this API.
 
 ## Room actions
@@ -380,7 +408,7 @@ uv run pytest -q
 uv run ruff check .
 ```
 
-`task test:panel` from the repository root runs the same commands. Start the
+`task test` from the repository root also runs them, with a format check. Start the
 panel against a local broker with `uv run python -m panel <config.yaml>`.
 
 ## Not yet covered

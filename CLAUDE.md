@@ -16,7 +16,7 @@ Skills are in `.claude/skills/`. Claude Code, Cursor, and other tools find them 
 
 4. **Facet authoring.** Follow `facet-author` for facet YAML structure, config layering, and `when:` and `requires:` conventions.
 
-5. **Testing.** Follow `windsor-test` for the `.test.yaml` format. Run `task test` before you call work done.
+5. **Testing.** A test of cluster behavior is a Chainsaw test in `tests/e2e/`. Do not add a shell test script. A facet test stays a `.test.yaml` file. Follow `windsor-test` for both. Run `task test` before you call work done.
 
 6. **PRs.** Use `create-pr` to push and open or update a PR. Use `address-pr-feedback` to work through review comments and CI failures one finding at a time.
 

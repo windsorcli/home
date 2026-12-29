@@ -77,7 +77,7 @@ Some apps need hardware or more settings:
 | tuya2mqtt | The ID, local key, and IP of each device, in `home.tuya2mqtt.devices`. |
 | lutron2mqtt | Your hub's address and fingerprint (`hub_ip`, `hub_fingerprint`), and the `ca`, `cert`, and `key` you get when you pair with it. |
 | Automation runner | Your routines, in `home.automations.routines`. See [Automations](automations.md). |
-| Panel | tuya2mqtt or Zigbee2MQTT, for devices to show. |
+| Panel | tuya2mqtt, Zigbee2MQTT, or Z-Wave JS UI, for devices to show. |
 | Frigate | No special hardware: it decodes video on the CPU. To use an Intel GPU, turn on `devices.enabled` and add `intel` to `devices.gpu.drivers`, for the cluster or for a node. |
 | Immich | A Postgres database: set `database.postgres.enabled`. For OIDC sign-in, see [Immich sign-in](immich.md). |
 

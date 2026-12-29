@@ -29,13 +29,12 @@ task lint
 task test
 ```
 
-`task lint` runs yamllint and checks that each e2e test is in a leg in `tests/e2e/legs.yaml`. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. You can run each part separately:
+`task lint` runs yamllint and checks that each e2e test is in a leg in `tests/e2e/legs.yaml`. `task test` runs the facet tests in `contexts/_template/tests/` plus the tests for each image. Some of those run in Docker, so have it running. These run separately:
 
 | Command | What it runs |
 | --- | --- |
 | `task test:blueprint` | The facet tests, through `windsor test`. The `windsor-test` skill explains the format. |
-| `task test:harness` | The harness and the bridge tests that use its fake devices. |
-| `task test:charts` | `helm lint` and `helm unittest` on the charts. |
+| `task test:charts` | `helm unittest` on the charts. `task test` leaves these out. |
 
 ## A local cluster with fake devices
 

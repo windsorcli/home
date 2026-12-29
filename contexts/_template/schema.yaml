@@ -33,7 +33,7 @@ properties:
               - internal
               - external
               - both
-            description: Gateway that carries each Home Assistant route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
+            description: Gateway that carries each Home Assistant route. Unset means internal. external and both fail composition in home v0.1.0, because home does not support dns.public_domain.
           domain:
             type: string
             description: Main host name of Home Assistant, such as the bare dns.private_domain. It MUST be dns.private_domain or one label under it. home-assistant.<dns.private_domain> also stays.
@@ -287,7 +287,7 @@ properties:
           enabled:
             type: boolean
             default: false
-            description: Run the touch panel service. It serves a web page that shows rooms and air quality and switches lights and plugs over MQTT, with no login. Needs mqtt.enabled and tuya2mqtt or zigbee2mqtt.
+            description: Run the touch panel service. It serves a web page that shows rooms and air quality and switches lights and plugs over MQTT, with no login. Needs mqtt.enabled and tuya2mqtt, zigbee2mqtt, or zwave.
           client_namespace:
             type: string
             default: kiosk
@@ -599,7 +599,7 @@ properties:
               - internal
               - external
               - both
-            description: Gateway that carries each Frigate route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
+            description: Gateway that carries each Frigate route. Unset means internal. external and both fail composition in home v0.1.0, because home does not support dns.public_domain.
           storage_class:
             type: string
             enum:
@@ -649,13 +649,27 @@ properties:
           - internal
           - external
           - both
-        description: Gateway that carries each Jellyfin route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
+        description: Gateway that carries each Jellyfin route. Unset means internal. external and both fail composition in home v0.1.0, because home does not support dns.public_domain.
       storage_class:
         type: string
         enum:
           - single
           - replicated
-        description: StorageClass for each Jellyfin volume. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+        description: StorageClass for each Jellyfin volume except jellyfin-media when media_storage_class is set. Unset uses the cluster default, single. replicated needs a csi driver that creates it, such as longhorn HA or mayastor.
+      media_storage_class:
+        type: string
+        pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+        maxLength: 253
+        description: Name of the StorageClass for the jellyfin-media volume, such as bulk. Overrides storage_class for that volume only. A volume keeps its class after creation, so set it before the first apply. Unset uses storage_class.
+      media_size:
+        type: string
+        pattern: ^[0-9]+(Mi|Gi|Ti)$
+        description: Size of the jellyfin-media volume, as a Kubernetes quantity such as 100Gi. Unset uses 500Gi.
+      node_selector:
+        type: object
+        additionalProperties:
+          type: string
+        description: Node labels the Jellyfin pod must match, such as disk=ssd. The ripper pod follows the Jellyfin pod. Unset schedules on any node.
       ripper:
         type: object
         properties:
@@ -685,6 +699,30 @@ properties:
             sensitive: true
             description: TMDB API key that the ripper uses to name rips. Unset leaves the key empty in arm.yaml.
         additionalProperties: false
+      share:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Serve the jellyfin-media volume as an SMB share named media on the home network. It needs jellyfin.enabled, share.ip, share.username, and share.password. The share pod runs on the Jellyfin node. Not available on aws, azure, gcp, or hetzner.
+          writable:
+            type: boolean
+            default: false
+            description: Let the share user add, change, and delete files in the library. Unset serves the share read-only.
+          ip:
+            type: string
+            pattern: ^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$
+            description: Load balancer address of the share, on the LAN. It must be free and inside the address pool of the load balancer, network.loadbalancer_ips. The DNS name share.<dns.private_domain> points to it.
+          username:
+            type: string
+            sensitive: true
+            description: Name that a client signs in with. Set it from a secret, such as a sops reference.
+          password:
+            type: string
+            sensitive: true
+            description: Password of the share user. Set it from a secret, such as a sops reference. A change takes effect when the share pod restarts.
+        additionalProperties: false
     additionalProperties: false
 
   immich:
@@ -700,7 +738,7 @@ properties:
           - internal
           - external
           - both
-        description: Gateway that carries each Immich route. Unset means internal. external and both fail composition in home v0.1.0, because home ADR 0001 forbids dns.public_domain.
+        description: Gateway that carries each Immich route. Unset means internal. external and both fail composition in home v0.1.0, because home does not support dns.public_domain.
       storage_class:
         type: string
         enum:
