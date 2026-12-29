@@ -15,7 +15,7 @@ requires:
   - when: (jellyfin.storage_class ?? 'single') == 'replicated' && !(storage_effective.driver == 'mayastor' || (storage_effective.driver == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: jellyfin.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove jellyfin.storage_class.
   - when: (jellyfin.gateway ?? 'internal') == 'external' || (jellyfin.gateway ?? 'internal') == 'both'
-    message: jellyfin.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set jellyfin.gateway to internal, or remove it.
+    message: jellyfin.gateway is external or both, but home v0.1.0 has no external gateway, because home does not support dns.public_domain. Set jellyfin.gateway to internal, or remove it.
 
   - when: (jellyfin.ripper.enabled ?? false) == true && (devices.enabled ?? false) != true
     message: The ripper gets the optical drive from the core device plugin. Set devices.enabled to true, and add the drive under devices.optical.<name>.block in core.
