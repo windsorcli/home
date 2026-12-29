@@ -124,19 +124,10 @@ jobs:
       - name: Install cosign
         if: env.RELEASE == 'true'
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-
-      # Signs with the GitHub OIDC identity of this workflow on main.
-      - name: Sign the chart
-        if: env.RELEASE == 'true'
-        env:
-          REPO: ${{ steps.chart.outputs.repo }}
-          PINNED: ${{ steps.chart.outputs.digest }}
-        run: |
-          if cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "${REPO}@${PINNED}" >/dev/null 2>&1; then
-            echo "${REPO}@${PINNED} is signed. Skipping the signature."
-            exit 0
-          fi
-          cosign sign --yes "${REPO}@${PINNED}"
+        with:
+          # Keep 3.1.6 or later: an older cosign verify accepts an attestation as a signature.
+          # renovate: datasource=github-releases depName=cosign package=sigstore/cosign
+          cosign-release: v3.1.7
 
       # A rerun after a partial failure attests again until the chart has its provenance attestation.
       - name: Check the attestation
@@ -158,6 +149,19 @@ jobs:
           subject-name: ${{ steps.chart.outputs.repo }}
           subject-digest: ${{ steps.chart.outputs.digest }}
           push-to-registry: true
+
+      # Signs after the provenance push, which can drop entries that the registry just took.
+      - name: Sign the chart
+        if: env.RELEASE == 'true'
+        env:
+          REPO: ${{ steps.chart.outputs.repo }}
+          PINNED: ${{ steps.chart.outputs.digest }}
+        run: |
+          if cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "${REPO}@${PINNED}" >/dev/null 2>&1; then
+            echo "${REPO}@${PINNED} is signed. Skipping the signature."
+            exit 0
+          fi
+          cosign sign --yes "${REPO}@${PINNED}"
 
       - name: Verify the signature and the attestation
         if: env.RELEASE == 'true'
