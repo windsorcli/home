@@ -48,11 +48,14 @@ flux:
         - "${jellyfin.storage_class == 'single' ? 'storage/single' : ''}"
         - "${jellyfin.storage_class == 'replicated' ? 'storage/replicated' : ''}"
         - "${(jellyfin.media_storage_class ?? '') != '' ? 'volume/media' : ''}"
+        # An empty selector adds no patch.
+        - "${len(jellyfin.node_selector ?? {}) > 0 ? 'node-selector' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
         jellyfin_media_size: ${jellyfin.media_size ?? '500Gi'}
         jellyfin_media_storage_class: ${jellyfin.media_storage_class ?? ''}
+        jellyfin_node_selector: '${replace(toJSON(jellyfin.node_selector ?? {}), "\n", "")}'
     resources:
       - name: routes
         components:

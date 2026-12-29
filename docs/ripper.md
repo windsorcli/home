@@ -8,6 +8,16 @@
 
 **Where the ripper runs.** The ripper always runs on the node that runs Jellyfin. A required pod affinity on the `jellyfin` pod, with the hostname as topology key, enforces this. Both pods then use the `ReadWriteOnce` `jellyfin-media` volume, and the facet needs no shared storage and no node name. The optical drive MUST be on that node. If it is not, the ripper pod stays `Pending`, because no node offers the device and the Jellyfin node does not have it. If Jellyfin is not running, the ripper pod stays `Pending`.
 
+To choose the node, set `jellyfin.node_selector` to labels of the node that has the drive. The Jellyfin pod runs only on a node with those labels, and the ripper follows it:
+
+```yaml
+jellyfin:
+  node_selector:
+    kubernetes.io/hostname: worker-1
+```
+
+A volume of a node-local StorageClass stays on the node where it was first used, so set the selector before the first apply. An unset key lets the scheduler choose the node.
+
 **Optical drive.** Core exposes the drive through its device plugin. In `values.yaml` of the core context, list the drive under `devices.optical`, with glob patterns for `/dev/disk/by-id/`:
 
 ```yaml
@@ -43,7 +53,7 @@ The ripper writes a finished movie as `Title (Year)` below the completed path. T
 
 ## Turn it on
 
-1. Connect the drive to the node that runs Jellyfin. For a VM worker, pass the drive through as a USB device. In loft, add an entry to `passthrough` of the worker, as for the Zigbee dongle, with the id from `lsusb` on the NUC. List the drive under `devices.optical` in core, as above.
+1. Connect the drive to the node that runs Jellyfin, and pin Jellyfin to it with `jellyfin.node_selector` if the cluster has more than one node. For a VM worker, pass the drive through as a USB device. In loft, add an entry to `passthrough` of the worker, as for the Zigbee dongle, with the id from `lsusb` on the NUC. List the drive under `devices.optical` in core, as above.
 2. Set the values in `values.yaml`:
 
 ```yaml
