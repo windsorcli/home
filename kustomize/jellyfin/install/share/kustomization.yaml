@@ -5,7 +5,25 @@ resources:
   - service.yaml
   - ingress.yaml
 patches:
-  - path: jellyfin-affinity.yaml
+  # Keeps a replaced Jellyfin pod with the share, which holds the ReadWriteOnce media volume.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: jellyfin
+        namespace: jellyfin
+      spec:
+        template:
+          spec:
+            affinity:
+              podAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      labelSelector:
+                        matchLabels:
+                          app: share
+                      topologyKey: kubernetes.io/hostname
 configMapGenerator:
   - name: share-config
     namespace: jellyfin
