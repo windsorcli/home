@@ -126,6 +126,16 @@ spec:
                 loadBalancer:
                   ingress:
                     - ip: 10.5.1.50
+        # external-dns ignores the alpha annotation prefix, so the share name would not publish.
+        - assert:
+            resource:
+              apiVersion: networking.k8s.io/v1
+              kind: Ingress
+              metadata:
+                name: share
+                namespace: jellyfin
+                annotations:
+                  external-dns.kubernetes.io/target: 10.5.1.50
       catch:
         - events:
             namespace: jellyfin
