@@ -110,9 +110,16 @@ spec:
                 fi
                 chgrp cdrom "$dev"
                 chmod 0660 "$dev"
-                # ARM's udev hook uses the host's name, such as sr1, so link that name too.
+                # ARM's udev hook uses the host's name, such as sr1, so add that name too.
                 name=$(basename "$(readlink -f "$sys")")
-                [ -e "/dev/$name" ] || ln -s "$dev" "/dev/$name"
+                [ "/dev/$name" != "$dev" ] || continue
+                if [ "$kind" = block ]; then
+                  # MakeMKV cannot open a block drive through a symlink.
+                  [ -e "/dev/$name" ] || mknod -m 0660 "/dev/$name" b "$major" "$minor"
+                  chgrp cdrom "/dev/$name"
+                else
+                  [ -e "/dev/$name" ] || ln -s "$dev" "/dev/$name"
+                fi
               done
               exec /sbin/my_init
           ports:

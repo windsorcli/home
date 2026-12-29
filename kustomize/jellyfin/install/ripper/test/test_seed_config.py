@@ -73,41 +73,72 @@ class SeedConfig(unittest.TestCase):
 
 class DriveAccess(unittest.TestCase):
     def run_script(self, tmp, host_names, types):
-        """Run the start script with fake nodes; host_names maps a pod node to its host name."""
+        """Run the start script with fake nodes; host_names maps a pod node to its host name.
+
+        The fake nodes are plain files, so the script takes sr0 as the one block device.
+        """
         query = '.spec.template.spec.containers[] | select(.name == "ripper") | .command[2]'
         script = subprocess.check_output(["yq", query, str(DEPLOYMENT)], text=True)
-        stubs = ['chgrp() { echo "chgrp $*"; }', 'chmod() { echo "chmod $*"; }']
+        stubs = [
+            'chgrp() { echo "chgrp $*"; }',
+            'chmod() { echo "chmod $*"; }',
+            'mknod() { echo "mknod $*"; : > "$3"; }',
+        ]
         cases = []
-        sysfs = Path(tmp, "sys-dev", "char")
-        sysfs.mkdir(parents=True)
+        for kind in ("block", "char"):
+            Path(tmp, "sys-dev", kind).mkdir(parents=True, exist_ok=True)
         for minor, (node, host_name) in enumerate(host_names.items()):
             Path(tmp, node).touch()
             device = Path(tmp, "sysfs", host_name, "device")
-            device.mkdir(parents=True)
+            device.mkdir(parents=True, exist_ok=True)
             device.joinpath("type").write_text(types.get(node, "5") + "\n")
-            sysfs.joinpath(f"11:{minor}").symlink_to(Path(tmp, "sysfs", host_name))
+            kind = "block" if node == "sr0" else "char"
+            entry = Path(tmp, "sys-dev", kind, f"11:{minor}")
+            entry.unlink(missing_ok=True)
+            entry.symlink_to(Path(tmp, "sysfs", host_name))
             cases.append(f'*{node}) [ "$2" = %t ] && echo b || echo {minor};;')
         stubs.append('stat() { case "$3" in ' + " ".join(cases) + " esac; }")
+        self.assertIn('[ ! -b "$dev" ]', script)
+        script = script.replace('[ ! -b "$dev" ]', '[ "${dev##*/}" != sr0 ]')
         body = script.replace("/sys/dev/", f"{tmp}/sys-dev/").replace("/dev/", f"{tmp}/")
         body = body.replace("exec /sbin/my_init", "echo my_init")
         return subprocess.check_output(["/bin/sh", "-c", "\n".join([*stubs, body])], text=True)
 
-    def test_opens_each_present_node_to_cdrom_and_links_its_host_name(self):
+    def test_opens_each_present_node_to_cdrom_and_adds_its_host_name(self):
         for host_names in ({"sr0": "sr1"}, {"sr0": "sr1", "sg0": "sg3"}, {"sr0": "sr0"}):
             with self.subTest(host_names=host_names), tempfile.TemporaryDirectory() as tmp:
                 output = self.run_script(tmp, host_names, {})
                 expected = []
                 for node, host_name in host_names.items():
                     expected += [f"chgrp cdrom {tmp}/{node}", f"chmod 0660 {tmp}/{node}"]
-                    link = Path(tmp, host_name)
-                    self.assertEqual(link.is_symlink(), node != host_name)
-                    self.assertTrue(link.samefile(Path(tmp, node)))
+                    alias = Path(tmp, host_name)
+                    if node == host_name:
+                        continue
+                    if node == "sr0":
+                        expected += [f"mknod -m 0660 {alias} b 11 0", f"chgrp cdrom {alias}"]
+                        self.assertFalse(alias.is_symlink())
+                    else:
+                        self.assertTrue(alias.is_symlink())
+                        self.assertTrue(alias.samefile(Path(tmp, node)))
                 self.assertEqual(output.splitlines(), [*expected, "my_init"])
+
+    def test_keeps_an_existing_host_name_on_a_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host_names = {"sr0": "sr1", "sg0": "sg3"}
+            first = self.run_script(tmp, host_names, {}).splitlines()
+            again = self.run_script(tmp, host_names, {}).splitlines()
+            self.assertEqual(again, [line for line in first if not line.startswith("mknod ")])
 
     def test_leaves_a_node_that_is_not_optical_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = self.run_script(tmp, {"sr0": "sr1", "sg0": "sg3"}, {"sg0": "0"})
-            expected = [f"chgrp cdrom {tmp}/sr0", f"chmod 0660 {tmp}/sr0", "my_init"]
+            expected = [
+                f"chgrp cdrom {tmp}/sr0",
+                f"chmod 0660 {tmp}/sr0",
+                f"mknod -m 0660 {tmp}/sr1 b 11 0",
+                f"chgrp cdrom {tmp}/sr1",
+                "my_init",
+            ]
             self.assertEqual(output.splitlines(), expected)
             self.assertFalse(Path(tmp, "sg3").exists())
 
