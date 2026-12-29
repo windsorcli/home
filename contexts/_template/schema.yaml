@@ -699,6 +699,30 @@ properties:
             sensitive: true
             description: TMDB API key that the ripper uses to name rips. Unset leaves the key empty in arm.yaml.
         additionalProperties: false
+      share:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: Serve the jellyfin-media volume as an SMB share named media on the home network. It needs jellyfin.enabled, share.ip, share.username, and share.password. The share pod runs on the Jellyfin node. Not available on aws, azure, gcp, or hetzner.
+          writable:
+            type: boolean
+            default: false
+            description: Let the share user add, change, and delete files in the library. Unset serves the share read-only.
+          ip:
+            type: string
+            pattern: ^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$
+            description: Load balancer address of the share, on the LAN. It must be free and inside the address pool of the load balancer, network.loadbalancer_ips. The DNS name share.<dns.private_domain> points to it.
+          username:
+            type: string
+            sensitive: true
+            description: Name that a client signs in with. Set it from a secret, such as a sops reference.
+          password:
+            type: string
+            sensitive: true
+            description: Password of the share user. Set it from a secret, such as a sops reference. A change takes effect when the share pod restarts.
+        additionalProperties: false
     additionalProperties: false
 
   immich:

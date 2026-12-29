@@ -24,6 +24,13 @@ immich:
 jellyfin:
   enabled: true
   media_size: 10Gi
+  # A test-only login on a throwaway cluster.
+  share:
+    enabled: true
+    writable: true
+    ip: 10.5.1.50
+    username: tester
+    password: test-only-password
 
 mqtt:
   enabled: true

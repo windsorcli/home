@@ -23,6 +23,7 @@ Each app is off until you turn it on in `values.yaml`.
 | [Frigate](https://frigate.video) | `home.frigate` |
 | [Jellyfin](https://jellyfin.org) | `jellyfin` |
 | [Automatic Ripping Machine](docs/ripper.md) | `jellyfin.ripper` |
+| [SMB share for the Jellyfin media](docs/smb-share.md) | `jellyfin.share` |
 | [Immich](https://immich.app) | `immich` |
 
 ## Run it locally

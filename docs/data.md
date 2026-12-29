@@ -13,6 +13,7 @@ Jellyfin has two more keys for its `jellyfin-media` volume. `jellyfin.media_size
 | Jellyfin | `jellyfin` | `jellyfin-media` | `/media` | Media files | Only from your own copy |
 | Ripper | `jellyfin` | `ripper-data` | `/home/arm`, `/etc/arm/config` | The ripper database, settings, and logs | No |
 | Ripper | `jellyfin` | `jellyfin-media` | `/home/arm/media/completed` | Finished rips, in the Jellyfin library | Only from your own copy |
+| [SMB share](smb-share.md) | `jellyfin` | `jellyfin-media` | `/media` | The Jellyfin library, served over SMB | Only from your own copy |
 | Immich | `app-immich` | `immich-library` | `/data` | Photos and videos | No |
 | Immich | `app-immich` | `immich-db-1` | | Albums, people, and photo metadata, in the `immich-db` PostgreSQL cluster | No |
 | Immich | `app-immich` | `immich-model-cache` | `/cache` | Machine learning models | Yes. Immich downloads them again. |

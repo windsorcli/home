@@ -1,4 +1,4 @@
-# Asserts that Jellyfin is ready on the CPU, with its volumes bound, and answers through its Service.
+# Asserts that Jellyfin answers on the CPU, and that the SMB share serves its media volume.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -103,3 +103,57 @@ spec:
                   spec:
                     (containers[?name == 'jellyfin']):
                       - (starts_with($info.Version, split(split(image, '@')[0], ':')[1])): true
+    - name: share-ready-on-its-address
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: share
+                namespace: jellyfin
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: share
+                namespace: jellyfin
+              status:
+                loadBalancer:
+                  ingress:
+                    - ip: 10.5.1.50
+      catch:
+        - events:
+            namespace: jellyfin
+        - podLogs:
+            namespace: jellyfin
+            selector: app=share
+            tail: 100
+    # The client runs in the share pod and connects through the load balancer address.
+    - name: share-writes-reach-jellyfin
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              kubectl exec -n jellyfin deploy/share -- sh -c '
+                cd /tmp && echo share-e2e > probe &&
+                smbclient //10.5.1.50/media -U "$SMB_USERNAME%$SMB_PASSWORD" -c "put probe share-e2e-probe"
+              ' && kubectl exec -n jellyfin deploy/jellyfin -- stat -c '%u:%g %a' /media/share-e2e-probe
+            check:
+              ($error == null): true
+              (contains($stdout, '1000:1000 644')): true
+      finally:
+        - script:
+            content: kubectl exec -n jellyfin deploy/jellyfin -- rm -f /media/share-e2e-probe
+    - name: share-refuses-a-guest
+      try:
+        - script:
+            timeout: 1m
+            content: kubectl exec -n jellyfin deploy/share -- smbclient //10.5.1.50/media -N -c ls
+            check:
+              ($error != null): true
+              (contains($stdout, 'NT_STATUS_ACCESS_DENIED')): true

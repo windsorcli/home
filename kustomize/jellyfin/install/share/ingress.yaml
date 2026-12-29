@@ -1,0 +1,21 @@
+# Publishes the private DNS name. No ingress controller claims the dns-only class.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: share
+  namespace: jellyfin
+  annotations:
+    external-dns.alpha.kubernetes.io/target: "${jellyfin_share_ip}"
+spec:
+  ingressClassName: dns-only
+  rules:
+    - host: ${jellyfin_share_hostname}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: share
+                port:
+                  name: smb

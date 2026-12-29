@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: share-config
+    namespace: jellyfin
+    files:
+      - smb.conf
+      - start.sh
+      - passwd
+      - group
+    options:
+      annotations:
+        # Flux substitution must leave the script and the Samba variables alone.
+        kustomize.toolkit.fluxcd.io/substitute: disabled
