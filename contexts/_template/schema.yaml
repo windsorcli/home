@@ -665,6 +665,11 @@ properties:
         type: string
         pattern: ^[0-9]+(Mi|Gi|Ti)$
         description: Size of the jellyfin-media volume, as a Kubernetes quantity such as 100Gi. Unset uses 500Gi.
+      node_selector:
+        type: object
+        additionalProperties:
+          type: string
+        description: Node labels the Jellyfin pod must match, such as disk=ssd. The ripper pod follows the Jellyfin pod. Unset schedules on any node.
       ripper:
         type: object
         properties:

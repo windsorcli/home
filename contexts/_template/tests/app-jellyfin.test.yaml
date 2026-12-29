@@ -329,8 +329,69 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
+        node_name: worker-1
+    expectError: true
+
+  - name: passes the node selector to the Jellyfin workload
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
         node_selector:
           disk: ssd
+          zone: a
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - node-selector
+            substitutions:
+              jellyfin_node_selector: '{  "disk": "ssd",  "zone": "a"}'
+
+  - name: passes the node selector to the ripper
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: ssd
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - ripper
+              - ripper-node-selector
+
+  - name: adds no node-selector component for an empty jellyfin selector
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector: {}
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - node-selector
+
+  - name: rejects a jellyfin.node_selector value that is not a string
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: 1
     expectError: true
 
   - name: fails composition without dns.private_domain
