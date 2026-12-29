@@ -4,7 +4,7 @@ metadata:
   name: app-jellyfin
   description: Jellyfin media server with Intel GPU transcoding where the cluster has one, and the Automatic Ripping Machine that rips discs into its library (opt-in)
 
-when: jellyfin.enabled == true || (jellyfin.ripper.enabled ?? false) == true
+when: jellyfin.enabled == true || (jellyfin.ripper.enabled ?? false) == true || (jellyfin.share.enabled ?? false) == true
 
 requires:
   - when: (jellyfin.ripper.enabled ?? false) == true && jellyfin.enabled != true
@@ -19,6 +19,17 @@ requires:
 
   - when: (jellyfin.ripper.enabled ?? false) == true && (devices.enabled ?? false) != true
     message: The ripper gets the optical drive from the core device plugin. Set devices.enabled to true, and add the drive under devices.optical.<name>.block in core.
+
+  - when: (jellyfin.share.enabled ?? false) == true && jellyfin.enabled != true
+    message: jellyfin.share.enabled is true, but jellyfin is off. The share serves the jellyfin-media volume. Set jellyfin.enabled to true, or set jellyfin.share.enabled to false.
+  - when: (jellyfin.share.enabled ?? false) == true
+    paths:
+      - jellyfin.share.ip
+      - jellyfin.share.username
+      - jellyfin.share.password
+    message: The media share needs its own load balancer address and a login. Set jellyfin.share.ip, jellyfin.share.username, and jellyfin.share.password from a secret.
+  - when: (jellyfin.share.enabled ?? false) == true && (platform ?? '') in ['aws', 'azure', 'gcp', 'hetzner']
+    message: jellyfin.share.enabled is true, but a load balancer on this platform can get a public address. The share is for a home network, so set jellyfin.share.enabled to false.
 
 config:
   - name: jellyfin_gateway
@@ -93,3 +104,22 @@ flux:
           makemkv-key: ${jellyfin.ripper.makemkv_key ?? ''}
           omdb-api-key: ${jellyfin.ripper.omdb_api_key ?? ''}
           tmdb-api-key: ${jellyfin.ripper.tmdb_api_key ?? ''}
+
+  # The SMB share joins the jellyfin Flux layer, and its pod affinity keeps it on the Jellyfin node.
+  - name: jellyfin
+    when: jellyfin.enabled == true && (jellyfin.share.enabled ?? false) == true
+    install:
+      components:
+        - share
+        # A selector change also restarts the share, which releases the media volume.
+        - "${len(jellyfin.node_selector ?? {}) > 0 ? 'share-node-selector' : ''}"
+      substitutions:
+        jellyfin_share_ip: ${jellyfin.share.ip ?? ''}
+        jellyfin_share_hostname: share.${dns.private_domain}
+        jellyfin_share_read_only: "${(jellyfin.share.writable ?? false) == true ? 'false' : 'true'}"
+    secrets:
+      jellyfin-share:
+        namespaces: [jellyfin]
+        data:
+          username: ${jellyfin.share.username ?? ''}
+          password: ${jellyfin.share.password ?? ''}
