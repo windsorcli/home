@@ -48,7 +48,7 @@ The share is read-only until you set `jellyfin.share.writable: true`. The share 
 
 ## Design choices
 
-**Where the share runs.** The `jellyfin-media` volume is `ReadWriteOnce`, so a required pod affinity keeps the share pod on the node that runs Jellyfin. When `jellyfin.node_selector` is set, the share pod gets the same selector. If Jellyfin is not running, the share pod stays `Pending`.
+**Where the share runs.** The `jellyfin-media` volume is `ReadWriteOnce`, so a required pod affinity keeps the share pod on the node that runs Jellyfin. When `jellyfin.node_selector` is set, the share pod gets the same selector. If Jellyfin is not running, the share pod stays `Pending`. Jellyfin also gets a preferred affinity to the share pod, so that an upgrade starts the new pod on the node that holds the volume. The scheduler MAY still choose another node when that one has no room, and Jellyfin then waits for the volume until you delete the share pod.
 
 **Network.** The share has its own `LoadBalancer` Service on port 445 and no route on a gateway. An Ingress with the class `dns-only` publishes the DNS name through external-dns. No ingress controller claims that class, so the Ingress carries no traffic.
 

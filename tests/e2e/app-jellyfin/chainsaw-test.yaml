@@ -157,3 +157,11 @@ spec:
             check:
               ($error != null): true
               (contains($stdout, 'NT_STATUS_ACCESS_DENIED')): true
+    - name: share-refuses-its-unix-name
+      try:
+        - script:
+            timeout: 1m
+            content: kubectl exec -n jellyfin deploy/share -- sh -c 'smbclient //10.5.1.50/media -U "share%$SMB_PASSWORD" -c ls'
+            check:
+              ($error != null): true
+              (contains($stdout, 'NT_STATUS_LOGON_FAILURE')): true

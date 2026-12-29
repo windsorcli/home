@@ -4,6 +4,8 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
+patches:
+  - path: jellyfin-affinity.yaml
 configMapGenerator:
   - name: share-config
     namespace: jellyfin
