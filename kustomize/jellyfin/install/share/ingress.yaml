@@ -5,7 +5,7 @@ metadata:
   name: share
   namespace: jellyfin
   annotations:
-    external-dns.alpha.kubernetes.io/target: "${jellyfin_share_ip}"
+    external-dns.kubernetes.io/target: "${jellyfin_share_ip}"
 spec:
   ingressClassName: dns-only
   rules:
