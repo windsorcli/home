@@ -350,6 +350,26 @@ cases:
             substitutions:
               jellyfin_node_selector: '{  "disk": "ssd",  "zone": "a"}'
 
+  - name: passes the node selector to the ripper
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: ssd
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - ripper
+              - ripper-node-selector
+
   - name: adds no node-selector component for an empty jellyfin selector
     values:
       dns:

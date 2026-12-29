@@ -72,6 +72,8 @@ flux:
       components:
         - ripper
         - "${(jellyfin.ripper.raw_io ?? false) == true ? 'ripper-rawio' : ''}"
+        # A selector change also restarts the ripper, which releases the media volume.
+        - "${len(jellyfin.node_selector ?? {}) > 0 ? 'ripper-node-selector' : ''}"
       substitutions:
         ripper_device: ${jellyfin.ripper.device ?? 'ripper'}
     resources:

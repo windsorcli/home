@@ -8,7 +8,7 @@
 
 **Where the ripper runs.** The ripper always runs on the node that runs Jellyfin. A required pod affinity on the `jellyfin` pod, with the hostname as topology key, enforces this. Both pods then use the `ReadWriteOnce` `jellyfin-media` volume, and the facet needs no shared storage and no node name. The optical drive MUST be on that node. If it is not, the ripper pod stays `Pending`, because no node offers the device and the Jellyfin node does not have it. If Jellyfin is not running, the ripper pod stays `Pending`.
 
-To choose the node, set `jellyfin.node_selector` to labels of the node that has the drive. The Jellyfin pod runs only on a node with those labels, and the ripper follows it:
+To choose the node, set `jellyfin.node_selector` to labels of the node that has the drive. Both pods then run only on a node with those labels, and a change to the key restarts both:
 
 ```yaml
 jellyfin:
