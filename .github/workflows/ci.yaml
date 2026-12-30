@@ -90,7 +90,7 @@ jobs:
           find tests/e2e -name chainsaw-test.yaml -print0 | xargs -0 -n1 chainsaw lint test -f
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
+        uses: windsorcli/core/.github/actions/setup-tools@ff52ca18a991cc614fd16e50682df43a8f5cc582 # main
         with:
           tools: task,yq
 
@@ -131,14 +131,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
+        uses: windsorcli/core/.github/actions/setup-tools@ff52ca18a991cc614fd16e50682df43a8f5cc582 # main
         with:
           tools: terraform,task,yq,promtool
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
+        uses: windsorcli/action@d025746e8466b83d7157f65cf962b5d02a88d332 # main
         with:
           ref: main
           context: local
@@ -348,15 +348,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Prepare runner
-        uses: windsorcli/core/.github/actions/prepare-runner@698e18dc9730edc2f90fb47e097de2a65094437b # main
+        uses: windsorcli/core/.github/actions/prepare-runner@ff52ca18a991cc614fd16e50682df43a8f5cc582 # main
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
+        uses: windsorcli/core/.github/actions/setup-tools@ff52ca18a991cc614fd16e50682df43a8f5cc582 # main
         with:
           tools: terraform,kubectl,task,flux,yq
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
+        uses: windsorcli/action@d025746e8466b83d7157f65cf962b5d02a88d332 # main
         with:
           ref: main
           context: ${{ matrix.leg }}
@@ -425,19 +425,19 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
+        uses: windsorcli/core/.github/actions/setup-tools@ff52ca18a991cc614fd16e50682df43a8f5cc582 # main
         with:
           tools: terraform
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
+        uses: windsorcli/action@d025746e8466b83d7157f65cf962b5d02a88d332 # main
         with:
           ref: main
           context: local
 
       - name: Publish OCI package
         id: publish
-        uses: windsorcli/core/.github/actions/publish-oci@33a24b76e25c30e1c9b1cfa04b1e627159a21a16 # main
+        uses: windsorcli/core/.github/actions/publish-oci@ff52ca18a991cc614fd16e50682df43a8f5cc582 # main
         with:
           image: ghcr.io/windsorcli/home
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -451,7 +451,7 @@ jobs:
       contents: write
     steps:
       - name: Add the blueprint digest to the release notes
-        uses: windsorcli/core/.github/actions/release-digest@33a24b76e25c30e1c9b1cfa04b1e627159a21a16 # main
+        uses: windsorcli/core/.github/actions/release-digest@ff52ca18a991cc614fd16e50682df43a8f5cc582 # main
         with:
           image: ghcr.io/windsorcli/home
           digest: ${{ needs.publish.outputs.digest }}
