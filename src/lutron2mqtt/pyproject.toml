@@ -6,6 +6,8 @@ requires-python = ">=3.13,<3.14"
 license = "MPL-2.0"
 dependencies = [
     "aiomqtt",
+    "meteorjson==3.13.0",
+    "meteorjson-orjson==0.1.0",
     "pylutron-caseta @ https://github.com/gurumitts/pylutron-caseta/archive/1c25f55bef14adf0bac81c2bba43ea4f7e6826b1.tar.gz",
     "pyyaml>=6.0.4",
 ]
@@ -30,6 +32,10 @@ dev = [
     "ruff",
     "types-pyyaml>=6.0.12.20261122",
 ]
+
+[tool.uv]
+# meteorjson replaces orjson, so keep orjson out of the lock file.
+override-dependencies = ["orjson ; python_version < '3'"]
 
 [tool.uv.sources]
 harness = { path = "../harness", editable = true }
@@ -65,5 +71,5 @@ files = ["lutron2mqtt", "tests"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["pylutron_caseta", "pylutron_caseta.*"]
+module = ["_meteorjson_orjson", "pylutron_caseta", "pylutron_caseta.*"]
 ignore_missing_imports = true
