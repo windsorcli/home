@@ -138,7 +138,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
+        uses: windsorcli/action@d025746e8466b83d7157f65cf962b5d02a88d332 # main
         with:
           ref: main
           context: local
@@ -356,7 +356,7 @@ jobs:
           tools: terraform,kubectl,task,flux,yq
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
+        uses: windsorcli/action@d025746e8466b83d7157f65cf962b5d02a88d332 # main
         with:
           ref: main
           context: ${{ matrix.leg }}
@@ -430,7 +430,7 @@ jobs:
           tools: terraform
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
+        uses: windsorcli/action@d025746e8466b83d7157f65cf962b5d02a88d332 # main
         with:
           ref: main
           context: local
