@@ -1,0 +1,76 @@
+# Asserts that lutron2mqtt is ready, and that each client may write only its set topics.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-lutron2mqtt
+  labels:
+    facet: app-lutron2mqtt
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: lutron2mqtt
+                namespace: lutron2mqtt
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                namespace: lutron2mqtt
+                labels:
+                  app.kubernetes.io/name: lutron2mqtt
+              status:
+                phase: Running
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - events:
+            namespace: lutron2mqtt
+        - podLogs:
+            namespace: lutron2mqtt
+            selector: app.kubernetes.io/name=lutron2mqtt
+            tail: 100
+    # The broker driver refuses a filter without a grant, so these entries bound every client.
+    - name: each-client-may-borrow-only-the-set-topics
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: lutron2mqtt
+                namespace: lutron2mqtt
+              spec:
+                exports:
+                  subscribe:
+                    - lutron2mqtt/#
+                  publish:
+                    - lutron2mqtt/+/+/set
+                  borrowers:
+                    - namespace: automations
+                      subscribe:
+                        - lutron2mqtt/#
+                      publish:
+                        - lutron2mqtt/+/+/set
+                    - namespace: home-assistant
+                      subscribe:
+                        - lutron2mqtt/#
+                      publish:
+                        - lutron2mqtt/+/+/set
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: lutron2mqtt
+            namespace: lutron2mqtt

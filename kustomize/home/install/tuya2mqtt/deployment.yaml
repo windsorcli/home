@@ -26,7 +26,7 @@ spec:
       containers:
         - name: tuya2mqtt
           # artifact: type=image name=ghcr.io/windsorcli/tuya2mqtt
-          image: ghcr.io/windsorcli/tuya2mqtt:0.3.0@sha256:64110dc29154db5fbc632f838bb2f295e89bfe47244b00f3266e12f85f281d99
+          image: ghcr.io/windsorcli/tuya2mqtt:0.4.1@sha256:f5512dabc7fc864f6f5bac5501a7f2cb2080d9da14d009810675ca43de40d106
           args:
             - --config
             - /run/config/tuya2mqtt.yaml
@@ -46,15 +46,18 @@ spec:
             exec:
               command: [python3, -m, tuya2mqtt, health, --live]
             periodSeconds: 5
+            timeoutSeconds: 10
             failureThreshold: 12
           livenessProbe:
             exec:
               command: [python3, -m, tuya2mqtt, health, --live]
             periodSeconds: 30
+            timeoutSeconds: 10
           readinessProbe:
             exec:
               command: [python3, -m, tuya2mqtt, health, --ready]
             periodSeconds: 30
+            timeoutSeconds: 10
           volumeMounts:
             - name: config
               mountPath: /run/config

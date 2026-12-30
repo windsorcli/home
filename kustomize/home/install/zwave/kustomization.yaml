@@ -8,6 +8,14 @@ resources:
   - service.yaml
   - network-policy.yaml
 configMapGenerator:
+  - name: zwave-placement
+    namespace: zwave
+    files:
+      - placement.cjs
+    options:
+      annotations:
+        # Flux substitution would rewrite the ${...} template strings in the script.
+        kustomize.toolkit.fluxcd.io/substitute: disabled
   - name: zwave-seed
     namespace: zwave
     files:

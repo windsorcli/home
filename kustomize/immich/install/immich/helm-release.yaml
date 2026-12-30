@@ -7,11 +7,14 @@ metadata:
 spec:
   interval: 5m
   timeout: 10m
+  # The chart schema refers to an external file, and Helm rejects external references.
   install:
+    disableSchemaValidation: true
     strategy:
       name: RetryOnFailure
       retryInterval: 5m
   upgrade:
+    disableSchemaValidation: true
     remediation:
       retries: 5
   chartRef:

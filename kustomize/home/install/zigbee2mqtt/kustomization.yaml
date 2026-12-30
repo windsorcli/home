@@ -7,3 +7,12 @@ resources:
   - deployment.yaml
   - service.yaml
   - network-policy.yaml
+configMapGenerator:
+  - name: zigbee2mqtt-placement
+    namespace: zigbee2mqtt
+    files:
+      - placement.cjs
+    options:
+      annotations:
+        # Flux substitution would rewrite the ${...} template strings in the script.
+        kustomize.toolkit.fluxcd.io/substitute: disabled

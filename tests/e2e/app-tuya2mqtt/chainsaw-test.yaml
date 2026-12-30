@@ -1,0 +1,81 @@
+# Asserts that tuya2mqtt is ready, and that each client may write only its set topics.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-tuya2mqtt
+  labels:
+    facet: app-tuya2mqtt
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: tuya2mqtt
+                namespace: tuya2mqtt
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                namespace: tuya2mqtt
+                labels:
+                  app.kubernetes.io/name: tuya2mqtt
+              status:
+                phase: Running
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - events:
+            namespace: tuya2mqtt
+        - podLogs:
+            namespace: tuya2mqtt
+            selector: app.kubernetes.io/name=tuya2mqtt
+            tail: 100
+    # The broker driver refuses a filter without a grant, so these entries bound every client.
+    - name: each-client-may-borrow-only-the-set-topics
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: tuya2mqtt
+                namespace: tuya2mqtt
+              spec:
+                exports:
+                  subscribe:
+                    - tuya2mqtt/#
+                  publish:
+                    - tuya2mqtt/+/+/set
+                  borrowers:
+                    - namespace: automations
+                      subscribe:
+                        - tuya2mqtt/#
+                      publish:
+                        - tuya2mqtt/+/+/set
+                    - namespace: home-assistant
+                      subscribe:
+                        - tuya2mqtt/#
+                      publish:
+                        - tuya2mqtt/+/+/set
+                    - namespace: panel
+                      subscribe:
+                        - tuya2mqtt/+/+/state
+                      publish:
+                        - tuya2mqtt/+/+/set
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: tuya2mqtt
+            namespace: tuya2mqtt

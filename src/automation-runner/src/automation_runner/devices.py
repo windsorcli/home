@@ -32,15 +32,15 @@ def _key(value: str, bridge: str | None = ZWAVE) -> str:
 def _send(device: Device, key: str, payload: Any) -> tuple[str, Any]:
     """Return the topic and the payload that set `key` of the device."""
     if device.bridge == ZIGBEE:
-        return f"{ZIGBEE}/{device.id}/set", {key: payload}
-    return f"{device.bridge}/{device.id}/{key}/set", payload
+        return f"{device.topic_prefix}/set", {key: payload}
+    return f"{device.topic_prefix}/{key}/set", payload
 
 
 def _messages(device: Device, steps: list[tuple[str, Any]]) -> list[tuple[str, Any]]:
     """Return the messages for `(property, value)` steps: one JSON object for Zigbee2MQTT."""
     if device.bridge == ZIGBEE:
-        return [(f"{ZIGBEE}/{device.id}/set", dict(steps))] if steps else []
-    return [(f"{device.bridge}/{device.id}/{key}/set", value) for key, value in steps]
+        return [(f"{device.topic_prefix}/set", dict(steps))] if steps else []
+    return [(f"{device.topic_prefix}/{key}/set", value) for key, value in steps]
 
 
 class DeviceRef:
@@ -69,20 +69,20 @@ class DeviceRef:
         return triggers.current.resolver.resolve(self.name, self.area)
 
     def topic(self, key: str, suffix: str = "set") -> str:
-        """Return `<base>/<id>/<key>/<suffix>`; a Zigbee device has `<base>/<id>/<suffix>`."""
+        """Return `<prefix>/<key>/<suffix>`; a Zigbee device has `<prefix>/<suffix>`."""
         device = self.resolve()
         _key(key, device.bridge)
         _level(suffix, "suffix")
         if device.bridge == ZIGBEE:
-            return f"{ZIGBEE}/{device.id}/{suffix}"
+            return f"{device.topic_prefix}/{suffix}"
         if device.bridge == ZWAVE:
-            return f"{ZWAVE}/{device.id}/{key}" + ("/set" if suffix == "set" else "")
-        return f"{device.bridge}/{device.id}/{key}/{suffix}"
+            return f"{device.topic_prefix}/{key}" + ("/set" if suffix == "set" else "")
+        return f"{device.topic_prefix}/{key}/{suffix}"
 
     async def publish(self, key: str, payload: Any) -> bool:
         """Send `payload` to the `set` topic of `key` with `mqtt.publish`.
 
-        A Zigbee device gets the JSON object `{key: payload}` on `<base>/<id>/set`.
+        A Zigbee device gets the JSON object `{key: payload}` on `zigbee2mqtt/<friendly_name>/set`.
         """
         device = self.resolve()
         _key(key, device.bridge)
@@ -177,7 +177,6 @@ class DeviceGroup:
 
     def member(self, topic: str) -> Device | None:
         """Return the member that `topic` addresses, or None."""
-        parts = topic.split("/")
         return next(
             (
                 d
@@ -185,7 +184,7 @@ class DeviceGroup:
                 if (
                     topic == f"{ZIGBEE}/{d.name}"
                     if d.bridge == ZIGBEE
-                    else parts[:2] == [d.bridge, d.id]
+                    else topic.startswith(f"{d.topic_prefix}/")
                 )
             ),
             None,
@@ -297,8 +296,8 @@ def _zigbee_filter(declared: tuple[str, ...]) -> str | None:
 def _zwave_filters(key: str) -> list[str]:
     """Return the topic filters of a Z-Wave key; `state` and `brightness` cover both switches."""
     if key in ("state", "brightness"):
-        return [f"{ZWAVE}/+/{cc}/0/currentValue" for cc in (38, 37)]
-    return [f"{ZWAVE}/+/{key}"]
+        return [f"{ZWAVE}/+/+/{cc}/0/currentValue" for cc in (38, 37)]
+    return [f"{ZWAVE}/+/+/{key}"]
 
 
 def _zwave_value(key: str, path: str, payload: Any) -> Any:
@@ -394,7 +393,7 @@ def on(
                     matched = target.member(event.topic) is not None
                 else:
                     device = target.resolve()
-                    matched = event.topic.split("/")[:2] == [device.bridge, device.id]
+                    matched = event.topic.startswith(f"{device.topic_prefix}/")
             except (DeviceError, ValueError) as error:
                 logger.error("skipped a message: %r does not resolve: %s", target, error)
                 return None
@@ -441,10 +440,14 @@ def on(
             except (DeviceError, ValueError) as error:
                 logger.error("skipped a message: %r does not resolve: %s", target, error)
                 return None
-            parts = event.topic.split("/")
-            if device is None or device.bridge != ZWAVE or parts[:2] != [ZWAVE, device.id]:
+            if (
+                device is None
+                or device.bridge != ZWAVE
+                or not event.topic.startswith(f"{device.topic_prefix}/")
+            ):
                 return None
-            value = _zwave_value(key, "/".join(parts[2:]), event.payload)
+            path = event.topic.removeprefix(f"{device.topic_prefix}/")
+            value = _zwave_value(key, path, event.payload)
             if value is None or (device.id in last and _same_value(last[device.id], value)):
                 return None
             last[device.id] = value

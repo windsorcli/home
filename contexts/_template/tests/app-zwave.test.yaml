@@ -20,6 +20,7 @@ cases:
             interval: 5m
             components:
               - zwave
+              - zwave/secure-gate
             substitutions:
               zwave_keys_secret: zwave-keys
       terraform:
@@ -34,6 +35,26 @@ cases:
             components:
               - zwave/device
               - home-assistant
+
+  - name: runs the placement check with the secure node list
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+          secure_nodes:
+            - "12"
+            - garage
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+            substitutions:
+              zwave_secure_nodes: 12,garage
 
   - name: deploys nothing when zwave is disabled
     values:
@@ -151,9 +172,8 @@ cases:
       platform: docker
       mqtt:
         enabled: true
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       home:
         zwave:
           enabled: true
@@ -176,9 +196,8 @@ cases:
       mqtt:
         enabled: true
       topology: ha
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       home:
         zwave:
           enabled: true
@@ -196,6 +215,29 @@ cases:
               - zwave/storage/single
 
   - name: uses the replicated storage class on mayastor
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      storage:
+        driver: mayastor
+      home:
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/replicated
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/storage/single
+
+  - name: uses the replicated storage class with the deprecated cluster.storage.driver key
     values:
       platform: docker
       mqtt:
@@ -259,3 +301,62 @@ cases:
           enabled: true
           storage_class: single
     expectError: true
+
+  - name: lets Home Assistant borrow the Z-Wave topics when Home Assistant is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - zwave
+              - zwave/home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - tuya2mqtt/home-assistant
+              - lutron2mqtt/home-assistant
+              - zigbee2mqtt/home-assistant
+              - home-assistant/frigate
+
+  - name: grants Home Assistant nothing on Z-Wave when Home Assistant is off
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: false
+        zwave:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - zwave/home-assistant

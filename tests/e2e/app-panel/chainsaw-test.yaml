@@ -1,0 +1,66 @@
+# Asserts that the panel is ready, and that its MQTT filters let it write only home-zone topics and its own actions.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-panel
+  labels:
+    facet: app-panel
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: panel
+                namespace: panel
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+      catch:
+        - events:
+            namespace: panel
+        - podLogs:
+            namespace: panel
+            selector: app.kubernetes.io/name=panel
+            tail: 100
+    # The broker driver refuses the whole user when one borrowed filter has no grant.
+    - name: panel-may-write-only-the-home-zone-and-its-actions
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: panel
+                namespace: panel
+              spec:
+                consumer: false
+                borrowAll: false
+                publish:
+                  - tuya2mqtt/+/+/set
+                  - zigbee2mqtt/home/+/set
+                  - zwave/home/+/38/0/targetValue/set
+                  - zwave/home/+/37/0/targetValue/set
+                  - zwave/home/+/51/0/targetColor/+/set
+                  - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
+                  - panel/action/+
+                subscribe:
+                  - tuya2mqtt/+/+/state
+                  - zigbee2mqtt/home/+
+                  - zigbee2mqtt/bridge/devices
+                  - zwave/home/+/38/0/currentValue
+                  - zwave/home/+/37/0/currentValue
+                  - zwave/home/+/51/0/currentColor/+
+                  - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: panel
+            namespace: panel

@@ -1,0 +1,53 @@
+# Asserts that the pico-light routine runs, and that Home Assistant may borrow only its status and controls.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-automations
+  labels:
+    facet: app-automations
+spec:
+  steps:
+    - name: runner-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: automation-pico-light
+                namespace: automations
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+      catch:
+        - events:
+            namespace: automations
+        - podLogs:
+            namespace: automations
+            tail: 100
+    - name: home-assistant-may-borrow-only-the-status-and-the-controls
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: pico-light
+                namespace: automations
+              spec:
+                exports:
+                  (length(borrowers)): 1
+                  (borrowers[?namespace == 'home-assistant'].subscribe[]):
+                    - automations-pico-light/status
+                    - automations-pico-light/control/#
+                  (borrowers[?namespace == 'home-assistant'].publish[]):
+                    - automations-pico-light/control/+/set
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: pico-light
+            namespace: automations

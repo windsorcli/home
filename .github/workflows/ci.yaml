@@ -1,19 +1,24 @@
 # =============================================================================
 # CI workflow
 # =============================================================================
-# Runs on push-to-main, tagged releases, PRs against main, and manual dispatch.
+# Runs on pushes to main and release/** lines, tagged releases, PRs against them, and manual dispatch.
+# A release/vX.Y.x line builds no image and no chart; it pins those that main released.
 # Draft PRs skip every job except the image and chart jobs until marked ready.
-#   code-checks: yamllint and shellcheck
+#   code-checks: yamllint, shellcheck, chainsaw lint of tests/e2e, and the leg lint
 #   checkov:     Checkov scan of Terraform and Kubernetes manifests, sent to code scanning
 #   tests:       blueprint facet tests
-#   changes:     lists the src/<dir> images and the charts/<chart> charts that the change affects
+#   changes:     lists the src/<dir> images and the charts/<chart> charts that the change affects,
+#                none on a release line, and the integration legs to run
 #   image:       builds, scans, and pushes each listed image (image.yaml)
 #   chart:       tests, packages, pushes, and signs each listed chart (chart.yaml)
-#   Images:      waits for the image and chart jobs and checks their pins; the required check
-#   integration: brings up the local context and runs task harness:check; runs on
-#                same-repo PRs that change src, kustomize, or contexts, and on pushes to main
-#   publish:     push the blueprint to ghcr.io/windsorcli/home on main and v*.*.* tags
-#                after tests and images succeed; a v*.*.* tag already in the registry fails the job
+#   Images:      waits for the image and chart jobs and checks their pins; the required check;
+#                on pushes and release line PRs, also checks each pinned digest is in the registry
+#   integration: one job per leg of tests/e2e/legs.yaml, which brings up the context of that name
+#                and runs the Chainsaw tests of its facets; a same-repo PR runs the legs whose paths
+#                it changes, and a push or manual dispatch runs all legs
+#   publish:     push and sign the blueprint at ghcr.io/windsorcli/home on main and v*.*.* tags
+#                after tests, images, and integration succeed; a v*.*.* tag already in the registry fails the job
+#   release-digest: on a v*.*.* tag, write the blueprint digest and its verify command into the release notes
 #
 # Runner prep and tool installs come from Core's composite actions
 # (windsorcli/core/.github/actions/*). The Windsor CLI comes from windsorcli/action.
@@ -24,12 +29,14 @@ on:
   push:
     branches:
       - main
+      - 'release/**'
     tags:
       - 'v*.*.*'
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
     branches:
       - main
+      - 'release/**'
   workflow_dispatch:
 
 permissions:
@@ -71,6 +78,24 @@ jobs:
           else
             echo "No shell scripts found to check"
           fi
+
+      - name: Install Chainsaw
+        uses: kyverno/action-install-chainsaw@1223ef75bedeb59c4e7b5455463d4316e76dff01 # v0.2.15
+        with:
+          release: v0.2.15 # renovate: depName=kyverno/chainsaw
+
+      - name: Lint the Chainsaw tests
+        run: |
+          chainsaw lint configuration -f tests/e2e/.chainsaw.yaml
+          find tests/e2e -name chainsaw-test.yaml -print0 | xargs -0 -n1 chainsaw lint test -f
+
+      - name: Setup tools
+        uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
+        with:
+          tools: task,yq
+
+      - name: Lint the integration legs
+        run: task lint:legs
 
   checkov:
     name: checkov
@@ -127,20 +152,25 @@ jobs:
     outputs:
       images: ${{ steps.images.outputs.images }}
       charts: ${{ steps.charts.outputs.charts }}
-      integration: ${{ steps.integration.outputs.integration }}
+      legs: ${{ steps.legs.outputs.legs }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      # A tag push builds no image; workflow_dispatch builds every image.
+      # A tag push or a release line builds no image; workflow_dispatch builds every image.
       - name: List the changed images
         id: images
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          LINE: ${{ startsWith(github.base_ref, 'release/') || startsWith(github.ref, 'refs/heads/release/') }}
         run: |
+          if [ "$LINE" = true ]; then
+            echo "images=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           case "$EVENT" in
             workflow_dispatch) images=$(scripts/changed-images.sh --all) ;;
             pull_request) images=$(scripts/changed-images.sh "$BASE" HEAD) ;;
@@ -156,13 +186,18 @@ jobs:
           esac
           echo "images=${images}" >> "$GITHUB_OUTPUT"
 
-      # A tag push packages no chart; workflow_dispatch packages every chart.
+      # A tag push or a release line packages no chart; workflow_dispatch packages every chart.
       - name: List the changed charts
         id: charts
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          LINE: ${{ startsWith(github.base_ref, 'release/') || startsWith(github.ref, 'refs/heads/release/') }}
         run: |
+          if [ "$LINE" = true ]; then
+            echo "charts=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           case "$EVENT" in
             workflow_dispatch) charts=$(scripts/changed-charts.sh --all) ;;
             pull_request) charts=$(scripts/changed-charts.sh "$BASE" HEAD) ;;
@@ -178,18 +213,22 @@ jobs:
           esac
           echo "charts=${charts}" >> "$GITHUB_OUTPUT"
 
-      # The integration job runs when a change reaches what the local context deploys.
-      - name: Check for integration changes
-        id: integration
+      # A pull request runs the legs whose paths it changes; every other event runs all legs.
+      - name: List the integration legs
+        id: legs
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: |
-          if [ "$EVENT" = pull_request ] && git diff --quiet "$BASE" HEAD -- src charts kustomize contexts windsor.yaml; then
-            echo "integration=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "integration=true" >> "$GITHUB_OUTPUT"
-          fi
+          names=$(yq 'keys | .[]' tests/e2e/legs.yaml)
+          legs=()
+          for leg in $names; do
+            paths=$(LEG="$leg" yq '.[strenv(LEG)].paths[]' tests/e2e/legs.yaml)
+            if [ "$EVENT" != pull_request ] || ! git diff --quiet "$BASE" HEAD -- $paths; then
+              legs+=("$leg")
+            fi
+          done
+          echo "legs=$(jq -cn '$ARGS.positional' --args "${legs[@]}")" >> "$GITHUB_OUTPUT"
 
   image:
     name: Image ${{ matrix.dir }}
@@ -268,16 +307,16 @@ jobs:
           done
 
       - name: Login to GitHub Container Registry
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || startsWith(github.base_ref, 'release/')
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The blueprint on main and on a tag MUST NOT reference a digest that the registry lacks.
+      # The blueprint on main, a release line, or a tag MUST NOT pin a digest the registry lacks.
       - name: Check the pinned digests are in the registry
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || startsWith(github.base_ref, 'release/')
         run: |
           for dir in $(scripts/changed-images.sh --all | jq -r '.[]'); do
             ref="$(scripts/image.sh "$dir" --image)@$(scripts/image.sh "$dir" --digest)"
@@ -289,17 +328,21 @@ jobs:
           done
 
   integration:
-    name: Integration (local)
+    name: Integration (${{ matrix.leg }})
     needs: [changes, images]
     if: >-
-      ${{ !cancelled() && needs.images.result == 'success' && (
-        github.event_name == 'push' ||
-        (github.event_name == 'pull_request'
-          && !github.event.pull_request.draft
-          && github.event.pull_request.head.repo.full_name == github.repository
-          && needs.changes.outputs.integration == 'true')) }}
+      ${{ !cancelled() && needs.images.result == 'success' && needs.changes.outputs.legs != '[]' && (
+        github.event_name != 'pull_request' ||
+        (!github.event.pull_request.draft
+          && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: ${{ fromJSON(needs.changes.outputs.legs) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      LEG: ${{ matrix.leg }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -310,34 +353,51 @@ jobs:
       - name: Setup tools
         uses: windsorcli/core/.github/actions/setup-tools@698e18dc9730edc2f90fb47e097de2a65094437b # main
         with:
-          tools: terraform,kubectl,task,flux
+          tools: terraform,kubectl,task,flux,yq
 
       - name: Install Windsor CLI
         uses: windsorcli/action@94710676b47e8203e2b8a5f18f1e2f08e4b4cf62 # main
         with:
           ref: main
-          context: local
+          context: ${{ matrix.leg }}
 
-      - name: Initialize the local context
-        run: windsor init local
+      - name: Initialize the context
+        run: windsor init "$LEG"
 
       - name: Windsor up
         timeout-minutes: 25
         run: windsor up --verbose
 
-      - name: Run the harness checks
-        run: task harness:check
+      - name: Install Chainsaw
+        uses: kyverno/action-install-chainsaw@1223ef75bedeb59c4e7b5455463d4316e76dff01 # v0.2.15
+        with:
+          release: v0.2.15 # renovate: depName=kyverno/chainsaw
+
+      # test-harness runs the harness-check job, so its leg makes every harness check.
+      - name: Run the e2e tests
+        run: windsor exec -- task test:e2e "LEG=$LEG"
 
       - name: Collect diagnostics
         if: failure()
         run: |
           for cmd in \
             "kubectl get kustomizations -A" \
+            "kubectl get helmreleases -A" \
             "kubectl get pods -A" \
+            "kubectl get pvc -A" \
+            "kubectl get clusters.postgresql.cnpg.io -A" \
+            "kubectl get mqttusers -A" \
+            "kubectl -n home-assistant logs deploy/home-assistant --all-containers --tail=100" \
             "kubectl -n harness logs deploy/tuya-simulator --tail=100" \
             "kubectl -n harness logs deploy/lutron-simulator --tail=100" \
             "kubectl -n tuya2mqtt logs deploy/tuya2mqtt --tail=100" \
             "kubectl -n lutron2mqtt logs deploy/lutron2mqtt --tail=100" \
+            "kubectl -n secure-gate logs deploy/secure-gate --tail=100" \
+            "kubectl -n panel logs deploy/panel --tail=100" \
+            "kubectl -n immich logs deploy/immich-server --tail=100" \
+            "kubectl -n immich logs deploy/immich-machine-learning --tail=100" \
+            "kubectl -n jellyfin logs deploy/jellyfin --tail=100" \
+            "kubectl -n frigate logs deploy/frigate --tail=100" \
             "kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp"; do
             echo "# $cmd"
             windsor exec -- $cmd 2>&1 | tail -n 100 || true
@@ -351,11 +411,15 @@ jobs:
   publish:
     name: Publish OCI Package
     runs-on: ubuntu-latest
-    needs: [tests, images]
-    if: ${{ !cancelled() && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') && needs.tests.result == 'success' && needs.images.result == 'success' }}
+    needs: [tests, images, integration]
+    if: ${{ !cancelled() && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') && needs.tests.result == 'success' && needs.images.result == 'success' && needs.integration.result == 'success' }}
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -371,21 +435,24 @@ jobs:
           ref: main
           context: local
 
-      - name: Refuse to re-push a release tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          if docker manifest inspect "ghcr.io/windsorcli/home:${TAG}" >/dev/null 2>&1; then
-            echo "ghcr.io/windsorcli/home:${TAG} exists; a release tag is never pushed again." >&2
-            exit 1
-          fi
-
       - name: Publish OCI package
-        uses: windsorcli/core/.github/actions/publish-oci@698e18dc9730edc2f90fb47e097de2a65094437b # main
+        id: publish
+        uses: windsorcli/core/.github/actions/publish-oci@33a24b76e25c30e1c9b1cfa04b1e627159a21a16 # main
         with:
           image: ghcr.io/windsorcli/home
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  release-digest:
+    name: Release notes digest
+    runs-on: ubuntu-latest
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    permissions:
+      contents: write
+    steps:
+      - name: Add the blueprint digest to the release notes
+        uses: windsorcli/core/.github/actions/release-digest@33a24b76e25c30e1c9b1cfa04b1e627159a21a16 # main
+        with:
+          image: ghcr.io/windsorcli/home
+          digest: ${{ needs.publish.outputs.digest }}
           token: ${{ secrets.GITHUB_TOKEN }}

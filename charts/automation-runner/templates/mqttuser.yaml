@@ -39,6 +39,15 @@ spec:
       - {{ printf "%s/control/#" $root | quote }}
     publish:
       - {{ printf "%s/control/+/set" $root | quote }}
+    {{- if $.Values.discovery.enabled }}
+    borrowers:
+      - namespace: home-assistant
+        subscribe:
+          - {{ printf "%s/status" $root | quote }}
+          - {{ printf "%s/control/#" $root | quote }}
+        publish:
+          - {{ printf "%s/control/+/set" $root | quote }}
+    {{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

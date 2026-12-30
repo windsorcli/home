@@ -1,0 +1,100 @@
+# Asserts the harness simulators and runs the harness-check job, which makes every check of `harness check`.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: test-harness
+  labels:
+    facet: test-harness
+spec:
+  steps:
+    - name: simulators-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: tuya-simulator
+                namespace: harness
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: lutron-simulator
+                namespace: harness
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+        - assert:
+            resource:
+              apiVersion: batch/v1
+              kind: CronJob
+              metadata:
+                name: harness-check
+                namespace: harness
+              spec:
+                suspend: true
+    # The job is made from the suspended CronJob, so the test runs what the cluster deploys.
+    - name: harness-check
+      bindings:
+        - name: job
+          value: (join('-', ['harness-check', $namespace]))
+      try:
+        - create:
+            bindings:
+              - name: cronjob
+                value: (x_k8s_get($client, 'batch/v1', 'CronJob', 'harness', 'harness-check'))
+            resource:
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: ($job)
+                namespace: harness
+              spec: ($cronjob.spec.jobTemplate.spec)
+        # A failed job ends this wait at once. The last assert then reports the failure.
+        - assert:
+            timeout: 5m
+            resource:
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: ($job)
+                namespace: harness
+              status:
+                (length(conditions[?(type == 'Complete' || type == 'Failed') && status == 'True'] || `[]`) > `0`): true
+        - podLogs:
+            namespace: harness
+            selector: (join('=', ['job-name', $job]))
+            tail: 100
+        - assert:
+            timeout: 10s
+            resource:
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: ($job)
+                namespace: harness
+              status:
+                (conditions[?type == 'Complete']):
+                  - status: 'True'
+      catch:
+        - events:
+            namespace: harness
+        - podLogs:
+            namespace: harness
+            tail: 100
+        - podLogs:
+            namespace: tuya2mqtt
+            selector: app.kubernetes.io/name=tuya2mqtt
+            tail: 100
+        - podLogs:
+            namespace: lutron2mqtt
+            selector: app.kubernetes.io/name=lutron2mqtt
+            tail: 100
+        - podLogs:
+            namespace: automations
+            tail: 100

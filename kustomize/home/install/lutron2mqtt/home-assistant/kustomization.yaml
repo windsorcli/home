@@ -1,0 +1,17 @@
+# Windsor sorts the components of the home layer, so this one applies after lutron2mqtt.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: MQTTUser
+      name: lutron2mqtt
+      namespace: lutron2mqtt
+    patch: |-
+      - op: add
+        path: /spec/exports/borrowers/-
+        value:
+          namespace: home-assistant
+          subscribe:
+            - lutron2mqtt/#
+          publish:
+            - lutron2mqtt/+/+/set

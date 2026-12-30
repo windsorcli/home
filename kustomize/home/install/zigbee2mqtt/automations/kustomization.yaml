@@ -12,5 +12,5 @@ patches:
           subscribe:
             - zigbee2mqtt/#
           publish:
-            - zigbee2mqtt/+/set
-            - zigbee2mqtt/+/get
+            - zigbee2mqtt/home/+/set
+            - zigbee2mqtt/home/+/get

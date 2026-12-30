@@ -31,10 +31,8 @@ tests:
           path: spec
           value:
             access: control
-            services: [light.turn_on, light.turn_off]
-            entities: [light.porch]
 
-  - it: builds a read claim when the routine declares no services
+  - it: builds a read claim without services, and never copies services or entities
     set:
       routines:
         - name: watcher
@@ -48,7 +46,6 @@ tests:
           path: spec
           value:
             access: read
-            entities: [sensor.temp]
 
   - it: renders no claim for a routine with no home-assistant connection
     set:

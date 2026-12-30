@@ -69,13 +69,27 @@ types:
 | `switch`        | boolean                                                       | Yes         |
 | `number`        | integer                                                       | Yes         |
 | `select`        | enum, or a string DP that has a list of options               | Yes         |
-| `light`         | boolean switch, integer brightness, integer color temperature | Yes         |
+| `light`         | boolean switch, integer brightness and warmth, color          | Yes         |
 | `binary_sensor` | boolean                                                       | No          |
 | `sensor`        | integer, enum, string, bitfield, or raw                       | No          |
 
 Each entity reads one DP, except `light`. A `light` needs a boolean
 `switch` DP. Its `brightness` and `color_temp` DPs are optional, and
 each one needs a DP range. The light leaves out a DP that has no range.
+
+A `light` takes color when the profile has a `work_mode` enum DP and a
+`color` DP in the `colour_data_v2` format, and the device reports both.
+The built-in profile of the `dj` category names DPs 21 and 24, so a bulb
+with color needs no configuration. The light then has two more keys:
+
+- `light_mode`: `white`, `colour`, `scene`, or `music`.
+- `light_color`: `<hue>,<saturation>`, from `0,0` to `360,100`. A `set`
+  message puts the light in `colour` mode at its current brightness and
+  does not switch it.
+
+In `colour` mode, `light_brightness` reads and writes the brightness of
+the color. A `set` message on `light_color_temp` puts the light back in
+`white` mode.
 
 A `number` needs a DP range with a minimum and a maximum, and a
 `select` needs a list of options. The bridge skips the entity when one
@@ -118,9 +132,11 @@ item has these fields:
   - `brightness` has `type` `numeric`, and `value_min` and `value_max` from the DP range.
   - `color_temp` has `type` `numeric`, `value_min` and `value_max` from the DP range,
     and `kelvin_min` 2700 and `kelvin_max` 6500.
+  - `color_hs` has `type` `composite`.
 
 A `brightness` feature appears only when the profile has a brightness DP with a range,
-and a `color_temp` feature only when it has a color temperature DP with a range.
+a `color_temp` feature only when it has a color temperature DP with a range, and a
+`color_hs` feature only when the device reports color.
 
 A `set` message of 1 or more on the brightness key of a light turns the light on. The
 bridge sends the switch DP and the brightness DP in one Tuya command.

@@ -17,14 +17,6 @@ metadata:
   {{- end }}
 spec:
   access: {{ ternary "control" "read" (not (empty $ha.services)) }}
-  {{- with $ha.services }}
-  services:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- with $ha.entities }}
-  entities:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
   {{- with $ha.events }}
   events:
     {{- toYaml . | nindent 4 }}

@@ -1,0 +1,31 @@
+kind: Facet
+apiVersion: blueprints.windsorcli.dev/v1alpha1
+metadata:
+  name: app-secure-gate
+  description: Gate that is the only client to write the secure zone of the Zigbee2MQTT and Z-Wave bridges
+
+# The gate runs with each bridge. It has no enabled key.
+when: ((home.zigbee2mqtt.enabled ?? false) == true) || ((home.zwave.enabled ?? false) == true)
+
+requires:
+  - when: mqtt.enabled != true
+    message: A bridge is on, so the secure gate needs the MQTT broker, but mqtt is off. Set mqtt.enabled to true, or turn the bridges off.
+
+# Flux
+# =============================================================================
+flux:
+  - name: home
+    path: home
+    dependsOn:
+      - mqtt-install
+    install:
+      components:
+        - secure-gate
+        - "${'homeassistant' in (mqtt.shared_roots ?? []) ? 'secure-gate/discovery' : ''}"
+      timeout: 10m
+      interval: 5m
+      substitutions:
+        secure_gate_zigbee: ${(home.zigbee2mqtt.enabled ?? false) == true}
+        secure_gate_zwave: ${(home.zwave.enabled ?? false) == true}
+        secure_gate_discovery: ${'homeassistant' in (mqtt.shared_roots ?? [])}
+        secure_gate_unlock: '${replace(toJSON(home.secure_gate.unlock ?? {}), "\n", "")}'

@@ -4,8 +4,12 @@
 !/_template/
 !/_template/**
 
-# The local context and its fixture files
+# The contexts of the CI integration legs
 !/local/
 /local/*
 !/local/blueprint.yaml
 !/local/values.yaml
+!/media/
+/media/*
+!/media/blueprint.yaml
+!/media/values.yaml

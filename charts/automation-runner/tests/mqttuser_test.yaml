@@ -70,6 +70,34 @@ tests:
           path: spec.publish
           value: [automations-lights/#, homeassistant/device/automations-lights/config]
 
+  - it: exports only the status and the controls to Home Assistant when discovery is enabled
+    set:
+      discovery.enabled: true
+      routines:
+        - name: lights
+          connections:
+            mqtt: {}
+    asserts:
+      - equal:
+          path: spec.consumer
+          value: false
+      - equal:
+          path: spec.exports.borrowers
+          value:
+            - namespace: home-assistant
+              subscribe: [automations-lights/status, "automations-lights/control/#"]
+              publish: ["automations-lights/control/+/set"]
+
+  - it: exports nothing to Home Assistant when discovery is disabled
+    set:
+      routines:
+        - name: lights
+          connections:
+            mqtt: {}
+    asserts:
+      - notExists:
+          path: spec.exports.borrowers
+
   - it: renders no claim for a routine with no mqtt connection
     set:
       routines:

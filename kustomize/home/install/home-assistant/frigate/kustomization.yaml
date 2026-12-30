@@ -1,0 +1,15 @@
+# Windsor sorts the components of the home layer, so this one applies after frigate.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: MQTTUser
+      name: frigate
+      namespace: frigate
+    patch: |-
+      - op: add
+        path: /spec/exports/borrowers/-
+        value:
+          namespace: home-assistant
+          subscribe:
+            - frigate/#

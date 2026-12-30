@@ -1,0 +1,91 @@
+# Asserts that the gate may write only the secure zone, and that each client may write only its own gate topic.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: app-secure-gate
+  labels:
+    facet: app-secure-gate
+spec:
+  steps:
+    - name: workload-ready
+      try:
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: secure-gate
+                namespace: secure-gate
+              status:
+                (conditions[?type == 'Available']):
+                  - status: 'True'
+      catch:
+        - events:
+            namespace: secure-gate
+        - podLogs:
+            namespace: secure-gate
+            selector: app.kubernetes.io/name=secure-gate
+            tail: 100
+    # The broker driver refuses a filter without a grant, so these entries bound every client.
+    - name: each-client-may-borrow-only-its-own-topic
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: secure-gate
+                namespace: secure-gate
+              spec:
+                exports:
+                  (length(publish || `[]`)): 0
+                  (length(borrowers)): 3
+                  (borrowers[?namespace == 'home-assistant'].publish[]):
+                    - secure-gate/home-assistant/+/set
+                  (borrowers[?namespace == 'panel'].publish[]):
+                    - secure-gate/panel/+/set
+                  (borrowers[?namespace == 'automations'].publish[]):
+                    - secure-gate/automations/+/+/set
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: secure-gate
+            namespace: secure-gate
+    - name: gate-may-write-only-the-secure-zone
+      try:
+        - assert:
+            resource:
+              apiVersion: mqtt.windsorcli.dev/v1alpha1
+              kind: MQTTUser
+              metadata:
+                name: secure-gate
+                namespace: secure-gate
+              spec:
+                consumer: false
+                borrowAll: false
+                publish:
+                  - secure-gate/#
+                  - homeassistant/+/secure-gate/+/config
+                  - zigbee2mqtt/secure/+/set
+                  - zigbee2mqtt/secure/+/get
+                  - zwave/secure/+/98/+/targetMode/set
+                  - zwave/secure/+/102/+/targetState/set
+                  - zwave/_CLIENTS/ZWAVE_GATEWAY-zwave/api/getNodes/set
+                subscribe:
+                  - secure-gate/+/+/set
+                  - secure-gate/automations/+/+/set
+                  - zigbee2mqtt/#
+                  - zwave/#
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: 'True'
+      catch:
+        - describe:
+            apiVersion: mqtt.windsorcli.dev/v1alpha1
+            kind: MQTTUser
+            name: secure-gate
+            namespace: secure-gate

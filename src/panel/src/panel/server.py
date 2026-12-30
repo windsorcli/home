@@ -74,9 +74,16 @@ class App:
         state.watch(self.hub.notify)
 
     def info(self) -> dict[str, Any]:
+        registry = self.state.registry
+        public = registry.public()
+        for device in public["devices"]:
+            found = registry.devices[device["id"]]
+            device["dimmable"] = self.state.dimmable(found)
+            device["supports"] = self.state.supports(found)
         return {
-            **self.state.registry.public(),
+            **public,
             "air": self.state.air_specs(),
+            "meters": self.state.meter_specs(),
             "units": self.state.units,
             "dashboards": [{"id": d.id, "title": d.title} for d in self.dashboards.values()],
             "active": self.active,

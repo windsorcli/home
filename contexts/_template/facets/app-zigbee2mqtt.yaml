@@ -14,7 +14,7 @@ requires:
   - paths:
       - dns.private_domain
     message: Zigbee2MQTT publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
-  - when: (home.zigbee2mqtt.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+  - when: (home.zigbee2mqtt.storage_class ?? 'single') == 'replicated' && !(storage_effective.driver == 'mayastor' || (storage_effective.driver == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: home.zigbee2mqtt.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.zigbee2mqtt.storage_class.
   - when: (home.zigbee2mqtt.gateway ?? 'internal') == 'external' || (home.zigbee2mqtt.gateway ?? 'internal') == 'both'
     message: home.zigbee2mqtt.gateway is external or both, but home v0.1.0 has no external gateway. Set home.zigbee2mqtt.gateway to internal, or remove it.
@@ -46,7 +46,9 @@ flux:
     install:
       components:
         - zigbee2mqtt
+        - zigbee2mqtt/secure-gate
         - "${(home.automations.enabled ?? false) == true ? 'zigbee2mqtt/automations' : ''}"
+        - "${(home.homeassistant.enabled ?? false) == true ? 'zigbee2mqtt/home-assistant' : ''}"
         - "${(home.panel.enabled ?? false) == true ? 'zigbee2mqtt/panel' : ''}"
         - "${(telemetry.metrics.enabled ?? true) == true ? 'zigbee2mqtt/prometheus' : ''}"
         - zigbee2mqtt/config
@@ -55,7 +57,7 @@ flux:
       timeout: 10m
       interval: 5m
       substitutions:
-        zigbee2mqtt_availability: ${home.zigbee2mqtt.availability ?? true}
+        zigbee2mqtt_secure_models: "${join(home.zigbee2mqtt.secure_models ?? [], ',')}"
     resources:
       - components:
           - zigbee2mqtt/gateway

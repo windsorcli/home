@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  # The core device plugin advertises the Intel GPU as gpu.intel.com/i915.
+  - target:
+      kind: HelmRelease
+      name: frigate
+      namespace: frigate
+    patch: |-
+      - op: add
+        path: /spec/values/resources/limits/gpu.intel.com~1i915
+        value: "1"

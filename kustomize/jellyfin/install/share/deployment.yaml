@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: share
+  namespace: jellyfin
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: share
+  template:
+    metadata:
+      labels:
+        app: share
+    spec:
+      automountServiceAccountToken: false
+      # The jellyfin-media volume is ReadWriteOnce, so the share runs on the Jellyfin node.
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: jellyfin
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: samba
+          # artifact: type=image name=ghcr.io/crazy-max/samba
+          image: ghcr.io/crazy-max/samba:4.23.15@sha256:d66989d317fcff49f28f8d88427db186fbe38162bb2ca2e08aba4ee125767801
+          # The image entrypoint needs root, so smbd starts from this script.
+          command: ["sh", "/scripts/start.sh"]
+          env:
+            - name: SMB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: jellyfin-share
+                  key: username
+            - name: SMB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: jellyfin-share
+                  key: password
+          ports:
+            - name: smb
+              containerPort: 1445
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            tcpSocket:
+              port: smb
+          livenessProbe:
+            tcpSocket:
+              port: smb
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: media
+              mountPath: /media
+              readOnly: ${jellyfin_share_read_only:=true}
+            - name: files
+              mountPath: /etc/samba/smb.conf
+              subPath: smb.conf
+              readOnly: true
+            - name: files
+              mountPath: /etc/passwd
+              subPath: passwd
+              readOnly: true
+            - name: files
+              mountPath: /etc/group
+              subPath: group
+              readOnly: true
+            - name: files
+              mountPath: /scripts/start.sh
+              subPath: start.sh
+              readOnly: true
+            - name: state
+              mountPath: /state
+            - name: log
+              mountPath: /var/log/samba
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: jellyfin-media
+        - name: files
+          configMap:
+            name: share-config
+        - name: state
+          emptyDir: {}
+        - name: log
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

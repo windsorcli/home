@@ -531,6 +531,67 @@ cases:
             components:
               - home-assistant/custom-components
 
+  - name: borrows the Frigate topics when Frigate is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+        frigate:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+              - home-assistant/frigate
+              - frigate
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - lutron2mqtt/home-assistant
+              - tuya2mqtt/home-assistant
+              - zigbee2mqtt/home-assistant
+              - zwave/home-assistant
+
+  - name: borrows no topics when no bridge and no Frigate is on
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+        shared_roots:
+          - homeassistant
+      dns:
+        private_domain: home.example.com
+      home:
+        homeassistant:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant
+    exclude:
+      flux:
+        - name: home
+          install:
+            components:
+              - home-assistant/frigate
+              - lutron2mqtt/home-assistant
+              - tuya2mqtt/home-assistant
+              - zigbee2mqtt/home-assistant
+              - zwave/home-assistant
+
   - name: gives the automation runner control access when the runner is on
     values:
       platform: docker
@@ -1546,9 +1607,8 @@ cases:
         shared_roots:
           - homeassistant
       topology: ha
-      cluster:
-        storage:
-          driver: mayastor
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       home:
@@ -1570,9 +1630,8 @@ cases:
         shared_roots:
           - homeassistant
       topology: ha
-      cluster:
-        storage:
-          driver: longhorn
+      storage:
+        driver: longhorn
       dns:
         private_domain: home.example.com
       home:
@@ -1613,9 +1672,8 @@ cases:
         enabled: true
         shared_roots:
           - homeassistant
-      cluster:
-        storage:
-          driver: mayastor
+      storage:
+        driver: mayastor
       dns:
         private_domain: home.example.com
       home:

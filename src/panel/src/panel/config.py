@@ -8,6 +8,8 @@ from typing import Any
 import yaml
 
 ACTION_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
+METER_NAME = ACTION_NAME
+METER_DEVICE = re.compile(r"tuya2mqtt/[A-Za-z0-9_.-]+")
 
 
 class ConfigError(ValueError):
@@ -48,6 +50,7 @@ class Config:
     weather: Weather = field(default_factory=Weather)
     publish_rate: float = 20.0
     actions: tuple[str, ...] = ()
+    meters: dict[str, str] = field(default_factory=dict)
 
 
 def _section(doc: dict[str, Any], key: str) -> dict[str, Any]:
@@ -80,6 +83,17 @@ def load(path: Path) -> Config:
         isinstance(a, str) and ACTION_NAME.fullmatch(a) for a in raw
     ):
         raise ConfigError("actions must be a list of names of lowercase letters, digits, _ and -")
+    meters = _section(doc, "meters")
+    if not all(
+        isinstance(name, str)
+        and METER_NAME.fullmatch(name)
+        and isinstance(device, str)
+        and METER_DEVICE.fullmatch(device)
+        for name, device in meters.items()
+    ):
+        raise ConfigError(
+            "meters must map names of lowercase letters, digits, _ and - to tuya2mqtt/<name>"
+        )
     return Config(
         mqtt=mqtt,
         listen_host=str(doc.get("listen_host", base.listen_host)),
@@ -93,4 +107,5 @@ def load(path: Path) -> Config:
         weather=weather,
         publish_rate=float(doc.get("publish_rate", base.publish_rate)),
         actions=tuple(dict.fromkeys(raw)),
+        meters=dict(meters),
     )

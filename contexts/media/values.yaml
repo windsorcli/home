@@ -1,0 +1,41 @@
+# The media apps, with no device, for the media integration leg.
+id: media
+platform: docker
+dev: true
+
+cluster:
+  controlplanes:
+    cpu: 4
+    memory: 12
+gitops:
+  concurrency: 2
+
+dns:
+  private_domain: home.test
+database:
+  postgres:
+    enabled: true
+devices:
+  enabled: false
+
+immich:
+  enabled: true
+
+jellyfin:
+  enabled: true
+  media_size: 10Gi
+  # A test-only login on a throwaway cluster.
+  share:
+    enabled: true
+    writable: true
+    ip: 10.5.1.50
+    username: tester
+    password: test-only-password
+
+mqtt:
+  enabled: true
+harness:
+  enabled: true
+home:
+  frigate:
+    enabled: true

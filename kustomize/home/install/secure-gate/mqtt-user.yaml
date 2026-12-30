@@ -1,0 +1,33 @@
+---
+# The gate borrows the secure-zone filters of each bridge (see zigbee2mqtt/secure-gate and
+# zwave/secure-gate in this install). Each client namespace may write only its own command topic.
+apiVersion: mqtt.windsorcli.dev/v1alpha1
+kind: MQTTUser
+metadata:
+  name: secure-gate
+  namespace: secure-gate
+spec:
+  topicRoots:
+    - secure-gate
+  publish:
+    - secure-gate/#
+  subscribe:
+    - secure-gate/+/+/set
+    - secure-gate/automations/+/+/set
+  exports:
+    borrowers:
+      - namespace: home-assistant
+        subscribe:
+          - secure-gate/#
+        publish:
+          - secure-gate/home-assistant/+/set
+      - namespace: panel
+        subscribe:
+          - secure-gate/#
+        publish:
+          - secure-gate/panel/+/set
+      - namespace: automations
+        subscribe:
+          - secure-gate/#
+        publish:
+          - secure-gate/automations/+/+/set

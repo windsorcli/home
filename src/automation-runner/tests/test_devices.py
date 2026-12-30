@@ -472,10 +472,26 @@ def test_both_keys_in_the_rooms_file_use_the_ieee_entry_and_warn(
 def test_zigbee_topic_and_publish(zigbee: triggers.Registry) -> None:
     sent = sink(zigbee)
     ref = devices.ref("Neon plug")
-    assert ref.topic("state") == "zigbee2mqtt/0x00124b0023b88a5b/set"
-    assert ref.topic("state", "get") == "zigbee2mqtt/0x00124b0023b88a5b/get"
+    assert ref.topic("state") == "zigbee2mqtt/Studio Neon/set"
+    assert ref.topic("state", "get") == "zigbee2mqtt/Studio Neon/get"
     assert asyncio.run(ref.publish("state", "ON"))
-    assert sent == [("zigbee2mqtt/0x00124b0023b88a5b/set", {"state": "ON"})]
+    assert sent == [("zigbee2mqtt/Studio Neon/set", {"state": "ON"})]
+
+
+def test_a_renamed_zigbee_device_gets_its_next_command_on_the_new_name(
+    zigbee: triggers.Registry,
+) -> None:
+    sent = sink(zigbee)
+    ref = devices.ref("zigbee2mqtt/0x00124b0023b88a5b")
+    assert asyncio.run(ref.publish("state", "ON"))
+    renamed = [{"ieee_address": "0x00124b0023b88a5b", "friendly_name": "home/Neon Sign"}]
+    zigbee.resolver.update("zigbee2mqtt", json.dumps(renamed).encode())
+    assert ref.topic("state") == "zigbee2mqtt/home/Neon Sign/set"
+    assert asyncio.run(ref.publish("state", "OFF"))
+    assert [topic for topic, _ in sent] == [
+        "zigbee2mqtt/Studio Neon/set",
+        "zigbee2mqtt/home/Neon Sign/set",
+    ]
 
 
 def test_group_publish_sends_one_message_for_each_zigbee_member(
@@ -493,7 +509,7 @@ def test_group_publish_sends_one_message_for_each_zigbee_member(
     )
     group = devices.select(area="studio")
     assert asyncio.run(group.publish("state", "OFF")) == []
-    assert sent == [("zigbee2mqtt/0x00124b0023b88a5b/set", {"state": "OFF"})]
+    assert sent == [("zigbee2mqtt/Studio Neon/set", {"state": "OFF"})]
     assert group.member("zigbee2mqtt/Studio Neon") is not None
     assert group.member("zigbee2mqtt/0x00124b0023b88a5b") is None
 
@@ -606,5 +622,5 @@ def test_run_routine_reads_the_zigbee_list(tmp_path: Path) -> None:
         publish=("zigbee2mqtt/+/set",),
     )
     assert [(m.topic, m.payload) for m in result.published] == [
-        ("zigbee2mqtt/0x00124b0023b88a5b/set", {"state": "OFF"})
+        ("zigbee2mqtt/Studio Neon/set", {"state": "OFF"})
     ]

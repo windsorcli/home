@@ -1,27 +1,24 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    "docker:pinDigests",
-    "github>aquaproj/aqua-renovate-config#2.13.0",
-    ":dependencyDashboard"
+    "github>aquaproj/aqua-renovate-config#2.16.0",
+    "github>windsorcli/.github//renovate/default#v2.2.0",
+    "docker:pinDigests"
+  ],
+  "baseBranchPatterns": [
+    "main"
   ],
   "packageRules": [
     {
-      "description": "Pin GitHub Actions to specific commit SHAs",
+      "description": "Merge GitHub Actions updates once CI passes; the shared preset pins their digests",
       "matchManagers": [
         "github-actions"
       ],
-      "pinDigests": true,
-      "enabled": true,
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash",
       "matchPackageNames": [
         "/.*/"
-      ],
-      "labels": [
-        "dependencies"
       ]
     },
     {
@@ -30,13 +27,9 @@
         "minor",
         "patch"
       ],
-      "enabled": true,
       "automerge": true,
       "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "labels": [
-        "dependencies"
-      ]
+      "automergeStrategy": "squash"
     },
     {
       "description": "Pin Docker image digests in Helm release values",
@@ -44,13 +37,9 @@
         "docker"
       ],
       "pinDigests": true,
-      "enabled": true,
       "automerge": true,
       "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "labels": [
-        "dependencies"
-      ]
+      "automergeStrategy": "squash"
     },
     {
       "description": "kustomize tags releases as kustomize/vX.Y.Z; strip the prefix so versions compare",
@@ -58,13 +47,6 @@
         "kubernetes-sigs/kustomize"
       ],
       "extractVersion": "^kustomize/(?<version>.+)$"
-    },
-    {
-      "description": "Hold new GitHub Actions releases for 7 days",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Hold new aqua package releases for 7 days",
@@ -101,6 +83,7 @@
       "matchPackageNames": [
         "ghcr.io/windsorcli/tuya2mqtt",
         "ghcr.io/windsorcli/lutron2mqtt",
+        "ghcr.io/windsorcli/secure-gate",
         "ghcr.io/windsorcli/home-harness",
         "ghcr.io/windsorcli/automation-runner-python",
         "ghcr.io/windsorcli/panel"
@@ -123,10 +106,7 @@
       "schedule": [
         "before 6am on monday"
       ],
-      "automerge": false,
-      "labels": [
-        "dependencies"
-      ]
+      "automerge": false
     },
     {
       "description": "Hold the Python builder image on 3.13 to match the distroless runtime",
@@ -174,6 +154,53 @@
         ".github/buildkit.yaml"
       ],
       "automerge": false
+    },
+    {
+      "description": "A patch line builds no image and no chart, so Renovate opens no PR for their files",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchFileNames": [
+        "src/**",
+        "charts/**",
+        ".github/buildkit.yaml"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Merge major updates by hand",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Merge every patch line update once CI passes; this rule MUST stay after the review rules",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash"
+    },
+    {
+      "description": "The core digest follows latest and can carry a new minor or major; keep after the patch line rule",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/windsorcli/core"
+      ],
+      "automerge": false
     }
   ],
   "lockFileMaintenance": {
@@ -182,18 +209,6 @@
   },
   "internalChecksFilter": "strict",
   "customManagers": [
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/ci\\.yaml$/"
-      ],
-      "datasourceTemplate": "github-commits",
-      "packageNameTemplate": "windsorcli/cli",
-      "versioningTemplate": "semver",
-      "matchStrings": [
-        "ref:\\s*(?<currentValue>main)"
-      ]
-    },
     {
       "customType": "regex",
       "managerFilePatterns": [
@@ -328,12 +343,5 @@
       ],
       "datasourceTemplate": "docker"
     }
-  ],
-  "platformAutomerge": true,
-  "addLabels": [
-    "dependencies"
-  ],
-  "labels": [
-    "dependencies"
   ]
 }

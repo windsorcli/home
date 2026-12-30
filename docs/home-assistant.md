@@ -73,6 +73,18 @@ These tokens and the driver have these risks:
 - The driver's ClusterRole grants `get`, `create` and `update` on Secrets in every namespace. Only the driver mounts a service account token in the Home Assistant pod.
 - The driver's admin user can do all that an admin can do. Its token is only in the memory of the Home Assistant pod.
 
+## Home Assistant access to MQTT
+
+Home Assistant signs in to the broker as the `MQTTUser` named `homeassistant`. It reads and writes `homeassistant/#` for discovery, and it writes `homeassistant-events/#`. It borrows the topics of the bridges, Frigate and the secure gate, and the status and controls of the routines. [Home Assistant grants](mqtt-bridges.md#home-assistant-grants) lists the filters for each app.
+
+Home Assistant has no grant for the room actions of the panel, `panel/action/<name>`. Use a routine for them.
+
+The `homeassistant` user has `consumer: false`, so the `exports.subscribe` and `exports.publish` lists of an `MQTTUser` do not give it access. This includes each `MQTTUser` that you add yourself.
+
+It also has `borrowAll: true`, so it gets the filters in each `exports.borrowers` entry for the namespace `home-assistant`, from every other ready `MQTTUser`. To let Home Assistant use the topics of another app, add an entry with the namespace `home-assistant` to `exports.borrowers` in the `MQTTUser` of the app. Home Assistant can read the filters in its `subscribe` and write the filters in its `publish`, so list only the topics that Home Assistant needs.
+
+If the `MQTTUser` of an app is not ready, Home Assistant loses only the topics of that app.
+
 ## Keep the volumes when the Kustomization changes
 
 The `home-assistant` and `zigbee2mqtt` claims and their Namespaces have the annotation `kustomize.toolkit.fluxcd.io/prune: disabled`. Flux never deletes an object with this annotation, even when it leaves the inventory of a Kustomization. The Namespaces need it too, because deleting a Namespace deletes the claims in it. The volumes have the reclaim policy `Delete`, so a deleted claim also deletes the Home Assistant state and the Zigbee2MQTT network key. The Mosquitto volume is in `core`, which MUST set the same annotation.

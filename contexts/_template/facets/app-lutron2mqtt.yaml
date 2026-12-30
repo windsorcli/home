@@ -30,6 +30,7 @@ flux:
       components:
         - lutron2mqtt
         - "${(home.automations.enabled ?? false) == true ? 'lutron2mqtt/automations' : ''}"
+        - "${(home.homeassistant.enabled ?? false) == true ? 'lutron2mqtt/home-assistant' : ''}"
         - "${(telemetry.metrics.enabled ?? true) == true ? 'lutron2mqtt/prometheus' : ''}"
       timeout: 10m
       interval: 5m

@@ -43,13 +43,17 @@ flux:
     install:
       components:
         - zwave
+        - zwave/secure-gate
         - "${(devices.enabled ?? false) == true ? 'zwave/device' : ''}"
         - "${(home.automations.enabled ?? false) == true ? 'zwave/automations' : ''}"
-        - "${((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha')) ? 'zwave/storage/replicated' : 'zwave/storage/single'}"
+        - "${(home.homeassistant.enabled ?? false) == true ? 'zwave/home-assistant' : ''}"
+        - "${(home.panel.enabled ?? false) == true ? 'zwave/panel' : ''}"
+        - "${(storage_effective.driver == 'mayastor' || (storage_effective.driver == 'longhorn' && (topology ?? 'single-node') == 'ha')) ? 'zwave/storage/replicated' : 'zwave/storage/single'}"
       timeout: 10m
       interval: 5m
       substitutions:
         zwave_keys_secret: ${home.zwave.keys_secret ?? 'zwave-keys'}
+        zwave_secure_nodes: "${join(home.zwave.secure_nodes ?? [], ',')}"
 
   # Admin password for the first start, from the user's value or the generated one.
   - name: home

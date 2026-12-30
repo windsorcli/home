@@ -1,0 +1,74 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: camera
+  namespace: harness
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: camera
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: camera
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mediamtx
+          # artifact: type=image name=docker.io/bluenviron/mediamtx
+          image: docker.io/bluenviron/mediamtx:1.23.0-ffmpeg@sha256:5eaaa67d61e2202458684c8b7da2c4f91f9536970a69db37858b3044a8b016d0
+          ports:
+            - name: rtsp
+              containerPort: 8554
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            tcpSocket:
+              port: rtsp
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: rtsp
+            periodSeconds: 30
+          volumeMounts:
+            - name: config
+              mountPath: /mediamtx.yml
+              subPath: mediamtx.yml
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: camera
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: camera
+  namespace: harness
+spec:
+  selector:
+    app.kubernetes.io/name: camera
+  ports:
+    - name: rtsp
+      port: 8554
+      targetPort: rtsp

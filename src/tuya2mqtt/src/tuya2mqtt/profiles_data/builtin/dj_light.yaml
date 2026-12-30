@@ -20,3 +20,16 @@ entities:
         range:
           min: 0
           max: 1000
+      - id: 21
+        name: work_mode
+        type: enum
+        optional: true
+        mapping:
+          - dps_val: white
+          - dps_val: colour
+          - dps_val: scene
+          - dps_val: music
+      - id: 24
+        name: color
+        type: string
+        optional: true

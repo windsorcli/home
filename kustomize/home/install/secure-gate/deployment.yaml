@@ -1,0 +1,80 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secure-gate
+  namespace: secure-gate
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: secure-gate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: secure-gate
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: secure-gate
+          # artifact: type=image name=ghcr.io/windsorcli/secure-gate
+          image: ghcr.io/windsorcli/secure-gate:0.1.0@sha256:7ed986987df390efc3b60997e2fa8a521608211059f98ac102908a95748a31b0
+          args:
+            - run
+            - --config
+            - /run/config/secure-gate.yaml
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            exec:
+              command: [python3, -m, secure_gate, health, --live]
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            exec:
+              command: [python3, -m, secure_gate, health, --live]
+            periodSeconds: 30
+            timeoutSeconds: 10
+          readinessProbe:
+            exec:
+              command: [python3, -m, secure_gate, health, --ready]
+            periodSeconds: 30
+            timeoutSeconds: 10
+          volumeMounts:
+            - name: config
+              mountPath: /run/config
+              readOnly: true
+            - name: mqtt
+              mountPath: /run/secrets/mqtt
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: secure-gate-config
+        - name: mqtt
+          secret:
+            secretName: mqtt-user-secure-gate
+        - name: tmp
+          emptyDir:
+            medium: Memory

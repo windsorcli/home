@@ -5,7 +5,8 @@ metadata:
   name: homeassistant
   namespace: home-assistant
 spec:
-  consumer: true
+  consumer: false
+  borrowAll: true
   topicRoots:
     - homeassistant-events
   publish:

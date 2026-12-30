@@ -12,21 +12,27 @@ requires:
   - paths:
       - dns.private_domain
     message: Frigate publishes an HTTPRoute on the internal gateway, which core provisions only when dns.private_domain is set.
-  - when: (home.frigate.storage_class ?? 'single') == 'replicated' && !((cluster.storage.driver ?? 'openebs') == 'mayastor' || ((cluster.storage.driver ?? 'openebs') == 'longhorn' && (topology ?? 'single-node') == 'ha'))
+  - when: (home.frigate.storage_class ?? 'single') == 'replicated' && !(storage_effective.driver == 'mayastor' || (storage_effective.driver == 'longhorn' && (topology ?? 'single-node') == 'ha'))
     message: home.frigate.storage_class is replicated, but this cluster has no replicated class. Use a replicated storage driver, or remove home.frigate.storage_class.
   - when: (home.frigate.gateway ?? 'internal') == 'external' || (home.frigate.gateway ?? 'internal') == 'both'
-    message: home.frigate.gateway is external or both, but home v0.1.0 has no external gateway, because home ADR 0001 forbids dns.public_domain. Set home.frigate.gateway to internal, or remove it.
+    message: home.frigate.gateway is external or both, but home v0.1.0 has no external gateway, because home does not support dns.public_domain. Set home.frigate.gateway to internal, or remove it.
   - when: (home.frigate.hostname ?? '') != '' && !(home.frigate.hostname endsWith ('.' + dns.private_domain))
     message: home.frigate.hostname must be a name under dns.private_domain, because core issues the gateway certificate and DNS records for that domain only. Use a name that ends in the private domain, or remove home.frigate.hostname.
 
 config:
   - name: frigate_gateway
     value: "${home.frigate.gateway ?? 'internal'}"
+  # core merges global, role and node drivers, but does not export the result.
+  - name: frigate_intel_gpu
+    value: >-
+      ${'intel' in (devices.gpu.drivers ?? [])
+        || any(concat(values(cluster.controlplanes.nodes ?? {}), values(cluster.workers.nodes ?? {}), [cluster.controlplanes ?? {}, cluster.workers ?? {}]),
+          'intel' in (get(get(get(#, 'devices') ?? {}, 'gpu') ?? {}, 'drivers') ?? []))}
 
 # Flux
 # =============================================================================
 # Core installs before home, so the csi, gateway, and devices layers exist when this applies.
-# Frigate needs devices.enabled and devices.gpu.drivers with intel in core.
+# With an intel GPU driver on any node, Frigate decodes with VAAPI.
 flux:
   - name: home
     path: home
@@ -37,12 +43,20 @@ flux:
         - frigate
         - "${home.frigate.storage_class == 'single' ? 'frigate/storage/single' : ''}"
         - "${home.frigate.storage_class == 'replicated' ? 'frigate/storage/replicated' : ''}"
+        - "${frigate_intel_gpu ? 'frigate/gpu/intel' : ''}"
       timeout: 10m
       interval: 5m
       substitutions:
         frigate_config_size: ${home.frigate.config_size ?? '1Gi'}
         frigate_media_size: ${home.frigate.media_size ?? '50Gi'}
         frigate_node_selector: '${replace(toJSON(home.frigate.node_selector ?? {}), "\n", "")}'
+        frigate_hwaccel_args: "${frigate_intel_gpu ? 'preset-vaapi' : '[]'}"
+        # The harness publishes the test pattern. Other contexts add no camera.
+        frigate_cameras: >-
+          ${replace(replace(toJSON((harness.enabled ?? false) == true
+            ? {"test": {"detect": {"width": 320, "height": 240, "fps": 5},
+              "ffmpeg": {"inputs": [{"path": "rtsp://camera.harness.svc:8554/test", "roles": ["detect"]}]}}}
+            : {}), "\n", ""), "  ", "")}
     resources:
       - components:
           - frigate/gateway
