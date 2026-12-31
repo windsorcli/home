@@ -10,6 +10,8 @@
 //   panel.setDeviceBrightness(deviceId, 30);
 //   panel.setRoomTemp(roomId, 400);         // 0 (warm) to 1000 (cool); does not switch bulbs on
 //   panel.setDeviceTemp(deviceId, 400);     // for a device whose info.supports has "temp"
+//   panel.setRoomColor(roomId, { h: 200, s: 80 });    // h 0 to 359, s 0 to 100
+//   panel.setDeviceColor(deviceId, { h: 200, s: 80 }); // for info.supports with "color"
 //   panel.setOutlet(stripId, "lantern_switch", true);  // one outlet of a power strip
 //   panel.allOff();
 //   panel.action("clean", roomId);          // an action in info.actions; the panel publishes it
@@ -80,6 +82,8 @@
     }
     setRoomTemp(room, temp) { return this._command({ type: "room", room, temp }); }
     setDeviceTemp(device, temp) { return this._command({ type: "device", device, temp }); }
+    setRoomColor(room, color) { return this._command({ type: "room", room, color }); }
+    setDeviceColor(device, color) { return this._command({ type: "device", device, color }); }
     allOff() { return this._command({ type: "all_off" }); }
     action(action, room) { return this._command({ type: "action", action, room }); }
   }

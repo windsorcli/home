@@ -11,6 +11,10 @@ When `telemetry.metrics.enabled` is not `false`, each enabled bridge adds Promet
 
 Zigbee2MQTT exports no metric for its broker connection, so it has no `Disconnected` alert.
 
+## Panel grants
+
+When `home.panel.enabled` is `true`, the tuya2mqtt, zigbee2mqtt, and zwave users list the namespace `panel` in `exports.borrowers`. See [MQTT access](../src/panel/README.md#mqtt-access) for the filters.
+
 ## Home Assistant grants
 
 When `home.homeassistant.enabled` is `true`, each enabled app in this table lists the namespace `home-assistant` in the `exports.borrowers` of its `MQTTUser`. The `homeassistant` user has `borrowAll: true`, so the broker gives it these filters.

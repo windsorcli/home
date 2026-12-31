@@ -466,3 +466,23 @@ cases:
             components:
               - panel
               - zigbee2mqtt/panel
+
+  - name: lets the panel borrow the Z-Wave topics
+    values:
+      platform: docker
+      mqtt:
+        enabled: true
+      home:
+        zwave:
+          enabled: true
+        panel:
+          enabled: true
+    expect:
+      flux:
+        - name: home
+          install:
+            components:
+              - panel
+              - zwave
+              - zwave/panel
+              - panel/zwave

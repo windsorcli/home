@@ -329,8 +329,69 @@ cases:
         private_domain: home.example.com
       jellyfin:
         enabled: true
+        node_name: worker-1
+    expectError: true
+
+  - name: passes the node selector to the Jellyfin workload
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
         node_selector:
           disk: ssd
+          zone: a
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - node-selector
+            substitutions:
+              jellyfin_node_selector: '{  "disk": "ssd",  "zone": "a"}'
+
+  - name: passes the node selector to the ripper
+    values:
+      devices:
+        enabled: true
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: ssd
+        ripper:
+          enabled: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - ripper
+              - ripper-node-selector
+
+  - name: adds no node-selector component for an empty jellyfin selector
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector: {}
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - node-selector
+
+  - name: rejects a jellyfin.node_selector value that is not a string
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: 1
     expectError: true
 
   - name: fails composition without dns.private_domain
@@ -656,4 +717,188 @@ cases:
         ripper:
           enabled: true
           privileged: false
+    expectError: true
+
+  - name: deploys the read-only share with its address and login
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - share
+            substitutions:
+              jellyfin_share_ip: 192.168.1.50
+              jellyfin_share_hostname: share.home.example.com
+              jellyfin_share_read_only: "true"
+          secrets:
+            jellyfin-share:
+              namespaces: [jellyfin]
+              data:
+                username: "${jellyfin.share.username ?? ''}"
+                password: "${jellyfin.share.password ?? ''}"
+
+  - name: makes the share writable
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+          writable: true
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            substitutions:
+              jellyfin_share_read_only: "false"
+
+  - name: pins the share with the Jellyfin node selector
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        node_selector:
+          disk: ssd
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+              - node-selector
+              - share
+              - share-node-selector
+
+  - name: deploys no share when the share is off
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: false
+    expect:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - jellyfin
+    exclude:
+      flux:
+        - name: jellyfin
+          install:
+            components:
+              - share
+
+  - name: fails composition for the share without jellyfin
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: false
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+    expectError: true
+
+  - name: fails composition for the share without share.ip
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          username: viewer
+          password: test-only-password
+    expectError: true
+
+  - name: fails composition for the share without share.username
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          password: test-only-password
+    expectError: true
+
+  - name: fails composition for the share without share.password
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+    expectError: true
+
+  - name: rejects an invalid share address
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: nas.local
+          username: viewer
+          password: test-only-password
+    expectError: true
+
+  - name: rejects an unknown share key
+    values:
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
+          guest: true
+    expectError: true
+
+  - name: fails composition for the share on a cloud platform
+    values:
+      platform: aws
+      aws:
+        region: us-east-2
+      dns:
+        private_domain: home.example.com
+      jellyfin:
+        enabled: true
+        share:
+          enabled: true
+          ip: 192.168.1.50
+          username: viewer
+          password: test-only-password
     expectError: true

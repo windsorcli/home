@@ -4,7 +4,15 @@ from pathlib import Path
 import pytest
 
 from tuya2mqtt import profiles
-from tuya2mqtt.profiles import Catalog, Component, ProfileError, ValidationError
+from tuya2mqtt.profiles import (
+    Catalog,
+    Component,
+    Light,
+    ProfileError,
+    ValidationError,
+    load_catalog,
+    select_profile,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "tuya_local"
 
@@ -371,3 +379,26 @@ def test_optional_brightness_needs_a_reported_dp() -> None:
     text = LIGHT.replace("brightness, type: integer,", "brightness, type: integer, optional: true,")
     light = profiles.build_profile(_doc(text), {}, "t", {1: True}).lights[0]
     assert light.brightness is None
+
+
+def light_of(reported: dict[int, object] | None) -> Light:
+    profile = select_profile(load_catalog(), device_id="b1", category="dj", reported=reported)
+    return profile.lights[0]
+
+
+def test_a_bulb_gets_color_only_when_it_reports_the_color_dps() -> None:
+    white = {20: True, 22: 500, 23: 0}
+    assert light_of(None).color is None
+    assert light_of(white).color is None
+    assert light_of({**white, 21: "white"}).color is None
+    color = light_of({**white, 21: "white", 24: "000003e803e8"}).color
+    assert color is not None
+    assert color.key == "light_color"
+
+
+@pytest.mark.parametrize("payload", ["", "361,0", "0,101", "-1,0", "1.5,2", "10"])
+def test_a_color_payload_out_of_range_is_rejected(payload: str) -> None:
+    color = light_of({20: True, 21: "white", 24: "000003e803e8"}).color
+    assert color is not None
+    with pytest.raises(ValidationError):
+        color.validate(payload)

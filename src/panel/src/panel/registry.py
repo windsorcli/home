@@ -1,7 +1,7 @@
 """Rooms and devices of the panel, from rooms.yaml.
 
 A room is an area that holds a device with the label `light`, `strip` or `plug` on the
-tuya2mqtt or zigbee2mqtt bridge. Any other device stays out, so the panel cannot command it.
+tuya2mqtt, zigbee2mqtt or zwave bridge. Any other device stays out, so the panel cannot command it.
 """
 
 import json
@@ -11,10 +11,12 @@ from typing import Any
 
 import yaml
 
-BRIDGES = ("tuya2mqtt", "zigbee2mqtt")
+BRIDGES = ("tuya2mqtt", "zigbee2mqtt", "zwave")
 KINDS = ("light", "strip", "plug")
 _ID = re.compile(r"[a-z0-9_]+")
 _REF = re.compile(r"[A-Za-z0-9_.-]+")
+# A Z-Wave node name is matched to a node and never put in a topic, so it may hold spaces.
+_NODE_NAME = re.compile(r"[^/]+")
 
 
 class RegistryError(ValueError):
@@ -114,7 +116,10 @@ def build(rooms_text: str, tuya_ids: dict[str, str] | None = None) -> Registry:
         if not isinstance(key, str) or area_id not in areas or not kinds:
             continue
         bridge, _, name = key.partition("/")
-        if bridge not in BRIDGES or not _REF.fullmatch(name):
+        allowed = _NODE_NAME if bridge == "zwave" else _REF
+        if bridge not in BRIDGES or not allowed.fullmatch(name):
+            continue
+        if bridge == "zwave" and kinds[0] == "strip":
             continue
         label = str(item.get("name_by_user") or name)
         devices[key] = Device(key, bridge, name, label, area_id, kinds[0])

@@ -1,5 +1,5 @@
-// Tests for placement.cjs. Run with:
-//   node --test kustomize/home/install/zwave/test/placement.test.cjs
+// Tests for placement.cjs.
+// Run with `task test`.
 "use strict";
 
 const assert = require("node:assert/strict");

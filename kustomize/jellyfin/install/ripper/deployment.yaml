@@ -35,11 +35,16 @@ spec:
             - /bin/sh
             - -c
             - |
-              set -eu
+              # No set -u: an optional key can be unset, and Flux would replace a braced default.
+              set -e
+              # ARM exits unless 1000:1000 owns these. Not recursive, so the media library keeps its owners.
+              chown 1000:1000 /home/arm /home/arm/media /home/arm/media/completed /home/arm/logs /home/arm/music /etc/arm/config
               cfg=/etc/arm/config/arm.yaml
               [ -f "$cfg" ] || cp /opt/arm/setup/arm.yaml "$cfg"
               set_key() {
-                [ -z "$2" ] || K="$1" V="$2" awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; gsub(/\047/, "\047\047", v) } index($0, k ":") == 1 { print k ": \047" v "\047"; next } { print }' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
+                [ -n "$2" ] || return 0
+                K="$1" V="$2" awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; gsub(/\047/, "\047\047", v) } index($0, k ":") == 1 { print k ": \047" v "\047"; next } { print }' "$cfg" > "$cfg.new"
+                mv "$cfg.new" "$cfg"
               }
               set_key MAKEMKV_PERMA_KEY "$MAKEMKV_PERMA_KEY"
               set_key OMDB_API_KEY "$OMDB_API_KEY"
@@ -68,12 +73,55 @@ spec:
             allowPrivilegeEscalation: false
           volumeMounts:
             - name: data
+              mountPath: /home/arm
+              subPath: home
+            - name: data
+              mountPath: /home/arm/logs
+              subPath: logs
+            - name: data
+              mountPath: /home/arm/music
+              subPath: music
+            - name: data
               mountPath: /etc/arm/config
               subPath: config
+            - name: library
+              mountPath: /home/arm/media/completed
       containers:
         - name: ripper
           # artifact: type=image name=docker.io/automaticrippingmachine/automatic-ripping-machine
           image: docker.io/automaticrippingmachine/automatic-ripping-machine:2.24.4@sha256:4c8fc93f05e29fede199bb14c96eb27c549bd4520af439fe4b07c6a55a5abe1f
+          # Talos makes the drive nodes 0600 root:root, and the arm user is in the cdrom group.
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              for dev in /dev/sr0 /dev/sg0; do
+                [ -e "$dev" ] || continue
+                kind=char
+                [ ! -b "$dev" ] || kind=block
+                major=$(printf %d "0x$(stat -c %t "$dev")")
+                minor=$(printf %d "0x$(stat -c %T "$dev")")
+                sys=/sys/dev/$kind/$major:$minor
+                # A wrong sg number can point at a disk, so open only SCSI type 5, optical.
+                if [ "$(cat "$sys/device/type")" != 5 ]; then
+                  echo "$dev is not an optical drive, so it stays closed" >&2
+                  continue
+                fi
+                chgrp cdrom "$dev"
+                chmod 0660 "$dev"
+                # ARM's udev hook uses the host's name, such as sr1, so add that name too.
+                name=$(basename "$(readlink -f "$sys")")
+                [ "/dev/$name" != "$dev" ] || continue
+                if [ "$kind" = block ]; then
+                  # MakeMKV cannot open a block drive through a symlink.
+                  [ -e "/dev/$name" ] || mknod -m 0660 "/dev/$name" b "$major" "$minor"
+                  chgrp cdrom "/dev/$name"
+                else
+                  [ -e "/dev/$name" ] || ln -s "$dev" "/dev/$name"
+                fi
+              done
+              exec /sbin/my_init
           ports:
             - name: http
               containerPort: 8080

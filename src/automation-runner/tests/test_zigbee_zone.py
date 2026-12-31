@@ -1,4 +1,4 @@
-"""No Zigbee2MQTT export or borrower entry reaches the secure zone or a bridge request."""
+"""No Zigbee2MQTT grant reaches a bridge request, and only secure-gate reaches the secure zone."""
 
 import asyncio
 import json
@@ -23,6 +23,9 @@ FORBIDDEN_TOPICS = (
 )
 # A device in the home zone.
 HOME_TOPIC = "zigbee2mqtt/home/bulb/set"
+GATE = "secure-gate borrower secure-gate"
+SECURE_ZONE = "zigbee2mqtt/secure/"
+GATE_FILTERS = ["zigbee2mqtt/secure/+/get", "zigbee2mqtt/secure/+/set"]
 
 
 def _matches(topic_filter: str, topic: str) -> bool:
@@ -45,9 +48,11 @@ def _publish_filters() -> list[tuple[str, str]]:
     found += [("exports", f) for b in exports.get("borrowers", []) for f in b.get("publish", [])]
     for component in sorted(ZIGBEE.glob("*/kustomization.yaml")):
         for patch in yaml.safe_load(component.read_text()).get("patches", []):
-            if not isinstance(patch, dict) or "patch" not in patch:
-                continue
-            for op in yaml.safe_load(patch["patch"]):
+            ops = yaml.safe_load(patch.get("patch", "")) if isinstance(patch, dict) else None
+            # A strategic merge patch replaces the borrowers list, so it must not set exports.
+            if isinstance(ops, dict):
+                assert "exports" not in ops.get("spec", {}), f"{component.parent.name} sets exports"
+            for op in ops if isinstance(ops, list) else []:
                 value = op.get("value")
                 if isinstance(value, dict) and "namespace" in value:
                     where = f"{component.parent.name} borrower {value['namespace']}"
@@ -60,9 +65,15 @@ def test_the_exports_and_each_borrower_entry_publish_filters() -> None:
     assert {"exports", "automations", "panel"} <= sources
 
 
+def test_the_secure_gate_publishes_only_to_secure_device_commands() -> None:
+    assert sorted(f for source, f in _publish_filters() if source == GATE) == GATE_FILTERS
+
+
 @pytest.mark.parametrize("topic", FORBIDDEN_TOPICS)
 def test_no_publish_filter_matches_a_secure_or_management_topic(topic: str) -> None:
     for source, topic_filter in _publish_filters():
+        if source == GATE and topic.startswith(SECURE_ZONE):
+            continue
         assert not _matches(topic_filter, topic), f"{source}: {topic_filter} matches {topic}"
 
 
@@ -74,7 +85,8 @@ def test_no_publish_filter_is_a_wildcard_or_names_a_request() -> None:
     for source, topic_filter in _publish_filters():
         assert not topic_filter.endswith("#"), f"{source}: {topic_filter}"
         assert "/request/" not in topic_filter, f"{source}: {topic_filter}"
-        assert topic_filter.startswith("zigbee2mqtt/home/"), f"{source}: {topic_filter}"
+        zone = SECURE_ZONE if source == GATE else "zigbee2mqtt/home/"
+        assert topic_filter.startswith(zone), f"{source}: {topic_filter}"
 
 
 IEEE = "0x00124b0023b88a5b"
