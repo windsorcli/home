@@ -16,4 +16,4 @@ spec:
     - backendRefs:
         - kind: Service
           name: frigate
-          port: 5000
+          port: 8971

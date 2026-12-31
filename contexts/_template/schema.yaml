@@ -623,6 +623,32 @@ properties:
             type: string
             pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$
             description: Hostname of the Frigate route. It must end in dns.private_domain. Unset uses frigate.<dns.private_domain>.
+          cameras:
+            type: object
+            additionalProperties:
+              type: object
+            description: Cameras in the format of the cameras section of the Frigate config, as a map of camera name to settings. Write a password as {FRIGATE_NAME} and set FRIGATE_NAME in home.frigate.secrets. Unset adds no camera.
+          go2rtc:
+            type: object
+            properties:
+              streams:
+                type: object
+                additionalProperties:
+                  type:
+                    - string
+                    - array
+                  items:
+                    type: string
+                description: Streams in the go2rtc format, as a map of stream name to one source URL or a list of them. A camera reads a stream at rtsp://127.0.0.1:8554/<stream name>. Write a password as {FRIGATE_NAME} and set FRIGATE_NAME in home.frigate.secrets. That value MUST be URL-encoded. Unset adds no stream.
+            additionalProperties: false
+          secrets:
+            type: object
+            propertyNames:
+              pattern: ^FRIGATE_[A-Z0-9_]+$
+            additionalProperties:
+              type: string
+              sensitive: true
+            description: Passwords for cameras and streams, as a map of FRIGATE_ name to string. Windsor creates the Secret frigate-secrets from the map, and Frigate reads each name as an environment variable. Use a secret() reference for each value. Each value is a string, so quote a number. The names FRIGATE_MQTT_USER and FRIGATE_MQTT_PASSWORD are reserved.
         additionalProperties: false
     additionalProperties: false
 
@@ -633,7 +659,7 @@ properties:
       enabled:
         type: boolean
         default: false
-        description: Run a simulator in the harness namespace for each of tuya2mqtt, lutron2mqtt, and Frigate that is enabled. With both bridges enabled, also add the suspended CronJob harness-check. Needs dev true and mqtt.enabled. With lutron2mqtt enabled, also needs home.lutron2mqtt.pairing.ca. The bridge NetworkPolicies also allow egress to the harness namespace.
+        description: Run a simulator in the harness namespace for each of tuya2mqtt, lutron2mqtt, and Frigate that is enabled. With both bridges enabled, also add the suspended CronJob harness-check. Needs dev true and mqtt.enabled. With lutron2mqtt enabled, also needs home.lutron2mqtt.pairing.ca. With Frigate enabled, also needs home.frigate.secrets.FRIGATE_HARNESS_PASSWORD, the password of the test camera. The bridge NetworkPolicies also allow egress to the harness namespace.
     additionalProperties: false
 
   jellyfin:

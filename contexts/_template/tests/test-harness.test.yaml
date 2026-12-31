@@ -226,6 +226,8 @@ cases:
       home:
         frigate:
           enabled: true
+          secrets:
+            FRIGATE_HARNESS_PASSWORD: fake-password
     expect:
       flux:
         - name: harness
@@ -233,6 +235,12 @@ cases:
             components:
               - harness
               - harness/camera
+          secrets:
+            camera:
+              namespaces:
+                - harness
+              data:
+                password: ${home.frigate.secrets.FRIGATE_HARNESS_PASSWORD}
     exclude:
       flux:
         - name: harness
@@ -244,6 +252,21 @@ cases:
         - name: harness
           secrets:
             lutron-simulator-pairing: {}
+
+  - name: fails composition for Frigate without the password of the test camera
+    values:
+      platform: docker
+      dev: true
+      dns:
+        private_domain: home.example.com
+      mqtt:
+        enabled: true
+      harness:
+        enabled: true
+      home:
+        frigate:
+          enabled: true
+    expectError: true
 
   - name: deploys no check job or pairing secret for Tuya with no Lutron bridge
     values:

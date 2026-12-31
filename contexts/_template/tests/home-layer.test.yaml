@@ -79,6 +79,8 @@ cases:
         frigate:
           enabled: true
           storage_class: single
+          secrets:
+            FRIGATE_FRONT_PASSWORD: fake-password
         automations:
           enabled: true
     expect:
@@ -101,6 +103,7 @@ cases:
               - zwave
               - frigate
               - frigate/storage/single
+              - frigate/secrets
               - automations
               - zigbee2mqtt/automations
               - tuya2mqtt/automations
@@ -130,6 +133,9 @@ cases:
             lutron2mqtt-pairing:
               namespaces:
                 - lutron2mqtt
+            frigate-secrets:
+              namespaces:
+                - frigate
 
   - name: rejects an unknown key under home
     values:

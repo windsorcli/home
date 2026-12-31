@@ -13,6 +13,8 @@ requires:
     message: harness.enabled is true, but mqtt is off. Set mqtt.enabled to true, or set harness.enabled to false.
   - when: (home.lutron2mqtt.enabled ?? false) == true && (home.lutron2mqtt.pairing.ca ?? '') == ''
     message: harness.enabled is true, but home.lutron2mqtt.pairing.ca is not set. The Lutron simulator needs the CA of the pairing. Set it, or set harness.enabled to false.
+  - when: (home.frigate.enabled ?? false) == true && (home.frigate.secrets.FRIGATE_HARNESS_PASSWORD ?? '') == ''
+    message: harness.enabled is true, but home.frigate.secrets.FRIGATE_HARNESS_PASSWORD is not set. The test camera needs a password. Set it, or set harness.enabled to false.
 
 # Flux
 # =============================================================================
@@ -40,6 +42,15 @@ flux:
         namespaces: [harness]
         data:
           ca.crt: ${home.lutron2mqtt.pairing.ca}
+
+  # The password that the test camera asks for.
+  - name: harness
+    when: (home.frigate.enabled ?? false) == true
+    secrets:
+      camera:
+        namespaces: [harness]
+        data:
+          password: ${home.frigate.secrets.FRIGATE_HARNESS_PASSWORD}
 
   # Egress from each bridge to the simulators. The radio bridges have no simulator and run no pod.
   # The Home Assistant component removes the user claim of the runner, which needs onboarding.

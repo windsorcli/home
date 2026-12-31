@@ -1,4 +1,6 @@
-# Asserts that Frigate is ready, may use only its own MQTT topics, reads the harness camera, and publishes its availability on MQTT.
+# Asserts that Frigate is ready, may use only its own MQTT topics, and publishes its availability on MQTT.
+# Also asserts that Frigate reads the harness camera with passwords that only the Secret holds, and that
+# port 8971 refuses a request with no login.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -57,6 +59,7 @@ spec:
             kind: MQTTUser
             name: frigate
             namespace: frigate
+    # The camera test logs in directly. The camera restream logs in through go2rtc with the URL-encoded password.
     - name: camera-frames-arrive
       try:
         - script:
@@ -65,13 +68,65 @@ spec:
               set -u
               for _ in $(seq 1 30); do
                 stats=$(kubectl -n frigate exec deploy/frigate -- curl -sf http://127.0.0.1:5000/api/stats)
-                echo "$stats" | jq -e '.cameras.test.camera_fps > 0' >/dev/null && exit 0
+                echo "$stats" | jq -e '[.cameras.test, .cameras.restream] | all(.camera_fps > 0)' >/dev/null && exit 0
                 sleep 4
               done
-              echo "no frames from camera test"
+              echo "no frames from camera test or restream"
               echo "$stats" | jq '.cameras'
               exit 1
       catch: *catch
+    - name: camera-requires-login
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              set -u
+              out=$(kubectl -n harness exec deploy/camera -- \
+                ffmpeg -loglevel error -rtsp_transport tcp -i rtsp://localhost:8554/test -frames:v 1 -f null - 2>&1)
+              echo "$out" | grep -q '401 Unauthorized' || { echo "camera without a login: $out"; exit 1; }
+      catch: *catch
+    - name: password-only-in-secret
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              set -eu
+              read_key() { kubectl -n frigate get secret frigate-secrets -o jsonpath="{.data.$1}" | base64 -d; }
+              raw=$(read_key FRIGATE_HARNESS_PASSWORD)
+              encoded=$(read_key FRIGATE_HARNESS_PASSWORD_URL)
+              [ -n "$raw" ] && [ -n "$encoded" ] || { echo "frigate-secrets has an empty password"; exit 1; }
+              out=$(kubectl get configmaps,helmreleases,kustomizations.kustomize.toolkit.fluxcd.io -A -o yaml)
+              echo "$out" | grep -q '{FRIGATE_HARNESS_PASSWORD}' || { echo "the reference is not in the config"; exit 1; }
+              for password in "$raw" "$encoded"; do
+                if echo "$out" | grep -qF "$password"; then echo "a password is outside the Secret"; exit 1; fi
+              done
+      catch: *catch
+    - name: login-required
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              set -eu
+              for path in /api/config /api/stats /live/mse/api/ws /recordings/; do
+                code=$(kubectl -n frigate exec deploy/frigate -- \
+                  curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8971$path")
+                [ "$code" = 401 ] || { echo "$path without a login: $code"; exit 1; }
+              done
+      catch: *catch
+    - name: route-uses-login-port
+      try:
+        - assert:
+            resource:
+              apiVersion: gateway.networking.k8s.io/v1
+              kind: HTTPRoute
+              metadata:
+                name: frigate
+                namespace: frigate
+              spec:
+                rules:
+                  - backendRefs:
+                      - name: frigate
+                        port: 8971
     - name: availability-published
       try:
         - script:

@@ -20,7 +20,7 @@ Each app is off until you turn it on in `values.yaml`.
 | [tuya2mqtt](src/tuya2mqtt) | `home.tuya2mqtt` |
 | [lutron2mqtt](src/lutron2mqtt) | `home.lutron2mqtt` |
 | [Automation runner](src/automation-runner) | `home.automations` |
-| [Frigate](https://frigate.video) | `home.frigate` |
+| [Frigate](docs/frigate.md) | `home.frigate` |
 | [Jellyfin](https://jellyfin.org) | `jellyfin` |
 | [Automatic Ripping Machine](docs/ripper.md) | `jellyfin.ripper` |
 | [SMB share for the Jellyfin media](docs/smb-share.md) | `jellyfin.share` |
@@ -123,6 +123,7 @@ Each limit stays until Core adds the capability.
 - [Automations](docs/automations.md): routines, their connections, location, and Home Assistant events.
 - [Zigbee2MQTT](docs/zigbee2mqtt.md): device and group names in Git, and the move of the volume to its own namespace.
 - [MQTT bridges](docs/mqtt-bridges.md): the Prometheus alerts of each bridge, and the MQTT topics that Home Assistant can use.
+- [Frigate cameras and sign-in](docs/frigate.md): camera passwords, two Reolink examples, and the admin password.
 - [Immich sign-in with OIDC](docs/immich.md): sign-in with the Keycloak of Core or an external provider.
 - [The home layer](docs/home-layer.md): how the apps share one Flux layer, and why one app can hold the others.
 - [Where each app keeps its data](docs/data.md): the volume, namespace, and path of each app.

@@ -13,6 +13,15 @@ data:
     webrtc: false
     srt: false
     moq: false
+    # The Deployment sets the password of viewer from the Secret camera.
+    authInternalUsers:
+      - user: any
+        ips: ["127.0.0.1", "::1"]
+        permissions:
+          - action: publish
+      - user: viewer
+        permissions:
+          - action: read
     paths:
       test:
         # FFmpeg publishes its test pattern at 5 frames each second.

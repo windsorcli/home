@@ -39,3 +39,21 @@ harness:
 home:
   frigate:
     enabled: true
+    # A fake password for the test camera, in plain text and URL-encoded.
+    secrets:
+      FRIGATE_HARNESS_PASSWORD: fake-p@ss#word
+      FRIGATE_HARNESS_PASSWORD_URL: fake-p%40ss%23word
+    go2rtc:
+      streams:
+        restream: rtsp://viewer:{FRIGATE_HARNESS_PASSWORD_URL}@camera.harness.svc:8554/test
+    cameras:
+      restream:
+        detect:
+          width: 320
+          height: 240
+          fps: 5
+        ffmpeg:
+          inputs:
+            - path: rtsp://127.0.0.1:8554/restream
+              roles:
+                - detect

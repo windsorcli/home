@@ -17,7 +17,7 @@ Jellyfin has two more keys for its `jellyfin-media` volume. `jellyfin.media_size
 | Immich | `app-immich` | `immich-library` | `/data` | Photos and videos | No |
 | Immich | `app-immich` | `immich-db-1` | | Albums, people, and photo metadata, in the `immich-db` PostgreSQL cluster | No |
 | Immich | `app-immich` | `immich-model-cache` | `/cache` | Machine learning models | Yes. Immich downloads them again. |
-| Frigate | `frigate` | `frigate-config` | `/config` | Event database | No |
+| Frigate | `frigate` | `frigate-config` | `/config` | Event database, users, and the admin password | No |
 | Frigate | `frigate` | `frigate-media` | `/media/frigate` | Recordings, clips, and snapshots | No |
 
 Flux does not delete the Home Assistant and Zigbee2MQTT claims when you turn those two apps off. The Jellyfin, ripper, Immich and Frigate claims have no such protection. See [Keep the volumes when the Kustomization changes](home-assistant.md#keep-the-volumes-when-the-kustomization-changes) for how to delete them.

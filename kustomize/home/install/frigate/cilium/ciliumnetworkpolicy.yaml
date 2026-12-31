@@ -1,0 +1,18 @@
+---
+# The Cilium gateway proxy runs in the Cilium agent, so a NetworkPolicy cannot select it.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-gateway-frigate
+  namespace: frigate
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: frigate
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8971"
+              protocol: TCP
