@@ -29,8 +29,12 @@ fi
 if [ -n "${COMMENTED_AT:-}" ]; then
   PUSHED_AT="$(gh api "repos/$GH_REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request" \
     --jq '[.workflow_runs[].created_at] | min // empty')"
-  if [ -z "$PUSHED_AT" ] || [[ "$PUSHED_AT" > "$COMMENTED_AT" ]]; then
-    echo "::error::Head $HEAD_SHA has no push recorded before the /review comment. Comment /review again to review it."
+  if [ -z "$PUSHED_AT" ]; then
+    echo "::error::Head $HEAD_SHA has no pull_request run. Fix any merge conflict, push a commit that starts CI, then comment /review again."
+    exit 1
+  fi
+  if [[ "$PUSHED_AT" > "$COMMENTED_AT" ]]; then
+    echo "::error::Head $HEAD_SHA was pushed after the /review comment. Comment /review again to review it."
     exit 1
   fi
 fi
