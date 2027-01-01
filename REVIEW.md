@@ -21,6 +21,6 @@ Report as a nit:
 - A new `when:` condition or schema key with no facet test.
 - A new shell test script. A test of cluster behavior is a Chainsaw test in `tests/e2e/`.
 
-The shared workflow that `claude-code-review.yaml` calls sets the job conditions, permissions, concurrency, and credential scan. Do not report one as missing from the caller.
+The shared workflow that `claude-code-review.yaml` calls sets the job conditions, the permissions of each job, concurrency, and the credential scan. Do not report one as missing from the caller. Do report a caller that removes `contents: write` or `pull-requests: write`, or grants more.
 
 Do not report the style of YAML or Python.
