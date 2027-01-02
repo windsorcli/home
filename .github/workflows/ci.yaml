@@ -411,8 +411,9 @@ jobs:
         if: always()
         run: windsor down --destroy || true
 
+  # Require `Integration result`; a draft run uses another name, so it can't satisfy that.
   integration-result:
-    name: Integration result
+    name: ${{ github.event.pull_request.draft && 'Integration result (draft)' || 'Integration result' }}
     needs: [changes, integration]
     if: always()
     runs-on: ubuntu-latest
