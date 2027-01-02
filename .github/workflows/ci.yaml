@@ -16,13 +16,14 @@
 #   integration: one job per leg of tests/e2e/legs.yaml, which brings up the context of that name
 #                and runs the Chainsaw tests of its facets; a same-repo PR runs the legs whose paths
 #                it changes, and a push or manual dispatch runs all legs
+#   Integration result: fails unless each listed leg passed
 #   publish:     push and sign the blueprint at ghcr.io/windsorcli/home on main and v*.*.* tags
 #                after tests, images, and integration succeed; a v*.*.* tag already in the registry fails the job
 #   release-digest: on a v*.*.* tag, write the blueprint digest and its verify command into the release notes
 #
 # Runner prep and tool installs come from Core's composite actions
 # (windsorcli/core/.github/actions/*). The Windsor CLI comes from windsorcli/action.
-# Both are pinned to a commit SHA on main; Renovate bumps the SHA when main moves.
+# Both are pinned to a commit SHA of their main branch; Renovate bumps each SHA when main moves.
 name: CI
 
 on:
@@ -138,9 +139,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@a4ae90f63e2148990e933dad0e2026df494ac9bb # main
+        uses: windsorcli/action@2417af8cd0a381a4f35cdd1e60e95dc7b4ec4091 # main
         with:
-          ref: main
+          # renovate: windsor-cli
+          ref: 8043f8d3b0e6a7441a927b6a424313ed0e640ddc
           context: local
 
       - name: Run Tests
@@ -356,9 +358,10 @@ jobs:
           tools: terraform,kubectl,task,flux,yq
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@a4ae90f63e2148990e933dad0e2026df494ac9bb # main
+        uses: windsorcli/action@2417af8cd0a381a4f35cdd1e60e95dc7b4ec4091 # main
         with:
-          ref: main
+          # renovate: windsor-cli
+          ref: 8043f8d3b0e6a7441a927b6a424313ed0e640ddc
           context: ${{ matrix.leg }}
 
       - name: Initialize the context
@@ -408,6 +411,34 @@ jobs:
         if: always()
         run: windsor down --destroy || true
 
+  integration-result:
+    name: Integration result
+    needs: [changes, integration]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Drafts and fork PRs run no leg, so a skipped integration job passes there.
+      - name: Require the integration legs to succeed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          LEGS: ${{ needs.changes.outputs.legs }}
+          INTEGRATION: ${{ needs.integration.result }}
+          RUNS_LEGS: >-
+            ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft
+            && github.event.pull_request.head.repo.full_name == github.repository) }}
+        run: |
+          [ "$CHANGES" = success ] || { echo "The changes job ${CHANGES}." >&2; exit 1; }
+          case "$INTEGRATION" in
+            success) ;;
+            skipped)
+              if [ "$LEGS" != '[]' ] && [ "$RUNS_LEGS" = true ]; then
+                echo "The integration legs ${LEGS} did not run." >&2
+                exit 1
+              fi ;;
+            *) echo "The integration jobs ${INTEGRATION}." >&2; exit 1 ;;
+          esac
+
   publish:
     name: Publish OCI Package
     runs-on: ubuntu-latest
@@ -430,9 +461,10 @@ jobs:
           tools: terraform
 
       - name: Install Windsor CLI
-        uses: windsorcli/action@a4ae90f63e2148990e933dad0e2026df494ac9bb # main
+        uses: windsorcli/action@2417af8cd0a381a4f35cdd1e60e95dc7b4ec4091 # main
         with:
-          ref: main
+          # renovate: windsor-cli
+          ref: 8043f8d3b0e6a7441a927b6a424313ed0e640ddc
           context: local
 
       - name: Publish OCI package
