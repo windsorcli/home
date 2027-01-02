@@ -91,7 +91,7 @@ jobs:
           find tests/e2e -name chainsaw-test.yaml -print0 | xargs -0 -n1 chainsaw lint test -f
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@e6800e4544b1e1847b7b0fcd3ebf42cc88c5a7ae # main
+        uses: windsorcli/core/.github/actions/setup-tools@28b67784b90c5ebf6eb2d4a2f2cef0171a6d6b31 # main
         with:
           tools: task,yq
 
@@ -132,7 +132,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@e6800e4544b1e1847b7b0fcd3ebf42cc88c5a7ae # main
+        uses: windsorcli/core/.github/actions/setup-tools@28b67784b90c5ebf6eb2d4a2f2cef0171a6d6b31 # main
         with:
           tools: terraform,task,yq,promtool
 
@@ -350,10 +350,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Prepare runner
-        uses: windsorcli/core/.github/actions/prepare-runner@e6800e4544b1e1847b7b0fcd3ebf42cc88c5a7ae # main
+        uses: windsorcli/core/.github/actions/prepare-runner@28b67784b90c5ebf6eb2d4a2f2cef0171a6d6b31 # main
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@e6800e4544b1e1847b7b0fcd3ebf42cc88c5a7ae # main
+        uses: windsorcli/core/.github/actions/setup-tools@28b67784b90c5ebf6eb2d4a2f2cef0171a6d6b31 # main
         with:
           tools: terraform,kubectl,task,flux,yq
 
@@ -457,7 +457,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup tools
-        uses: windsorcli/core/.github/actions/setup-tools@e6800e4544b1e1847b7b0fcd3ebf42cc88c5a7ae # main
+        uses: windsorcli/core/.github/actions/setup-tools@28b67784b90c5ebf6eb2d4a2f2cef0171a6d6b31 # main
         with:
           tools: terraform
 
@@ -470,7 +470,7 @@ jobs:
 
       - name: Publish OCI package
         id: publish
-        uses: windsorcli/core/.github/actions/publish-oci@e6800e4544b1e1847b7b0fcd3ebf42cc88c5a7ae # main
+        uses: windsorcli/core/.github/actions/publish-oci@28b67784b90c5ebf6eb2d4a2f2cef0171a6d6b31 # main
         with:
           image: ghcr.io/windsorcli/home
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -484,7 +484,7 @@ jobs:
       contents: write
     steps:
       - name: Add the blueprint digest to the release notes
-        uses: windsorcli/core/.github/actions/release-digest@e6800e4544b1e1847b7b0fcd3ebf42cc88c5a7ae # main
+        uses: windsorcli/core/.github/actions/release-digest@28b67784b90c5ebf6eb2d4a2f2cef0171a6d6b31 # main
         with:
           image: ghcr.io/windsorcli/home
           digest: ${{ needs.publish.outputs.digest }}
